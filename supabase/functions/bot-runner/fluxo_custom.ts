@@ -26,6 +26,7 @@ export type PassoCustom = {
   id?: unknown; tipo?: unknown; baloes?: unknown; opcoes?: unknown; salvarEm?: unknown;
   reprompt?: unknown; dado?: unknown; etiqueta?: unknown; chamarHumano?: unknown; entregarIa?: unknown;
   midiaTipo?: unknown; url?: unknown; legenda?: unknown; semMenu?: unknown;
+  etiquetaId?: unknown; moverEtapaId?: unknown;
 };
 
 export type Saida =
@@ -33,7 +34,7 @@ export type Saida =
   | { tipo: 'midia'; midiaTipo: 'imagem' | 'video'; url: string; legenda: string };
 
 export interface EstadoCf { passo: number; dados: Record<string, string>; tentativas: number; concluido: boolean }
-export interface AcaoCf { etiqueta?: string; chamarHumano?: boolean; entregarIa?: boolean }
+export interface AcaoCf { etiqueta?: string; etiquetaId?: string; moverEtapaId?: string; chamarHumano?: boolean; entregarIa?: boolean }
 export interface ColetaCf { dado: DadoColeta; chave: string; valor: string; digits?: string }
 
 export interface TurnoCf {
@@ -50,6 +51,21 @@ const MAX_TENTATIVAS = 2;
 const MAX_SAIDAS_TURNO = 6;   // teto de itens (texto+mídia) por turno — lease de 30s
 
 const semAcento = (s: string): string => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export type Gatilho = { tipo: 'sempre' | 'palavra_chave'; palavras?: string[] };
+
+/** o fluxo COMEÇA nesta conversa? 'sempre' => sempre; 'palavra_chave' => só se o texto contém uma das
+    palavras (sem acento/caixa, substring). Palavras vazias/tipo desconhecido => começa (fail-open,
+    pra nunca deixar o canal MUDO por um gatilho malformado). Espelhado no simulador do painel. */
+export function gatilhoBate(gatilho: unknown, texto: string): boolean {
+  const g = (gatilho ?? {}) as { tipo?: unknown; palavras?: unknown };
+  if (g.tipo !== 'palavra_chave') return true;
+  const palavras = (Array.isArray(g.palavras) ? g.palavras : [])
+    .map((w) => semAcento(String(w ?? '')).trim()).filter(Boolean);
+  if (!palavras.length) return true;
+  const t = semAcento(String(texto ?? ''));
+  return palavras.some((w) => t.includes(w));
+}
 
 /** interpola {chave} nos balões a partir dos dados coletados. {primeiro_nome} = 1ª palavra do nome.
     variável sem valor vira vazio (some da frase). Espelhado no simulador do painel. */
@@ -159,6 +175,10 @@ export function avancarCf(passos: PassoCustom[], estadoIn: EstadoCf): TurnoCf {
       const a: AcaoCf = {};
       const et = String(p.etiqueta ?? '').trim();
       if (et) a.etiqueta = et.slice(0, 60);
+      const eid = String(p.etiquetaId ?? '').trim();
+      if (eid) a.etiquetaId = eid.slice(0, 64);          // etiqueta EXISTENTE (por id) — motor resolve o nome
+      const mid = String(p.moverEtapaId ?? '').trim();
+      if (mid) a.moverEtapaId = mid.slice(0, 64);        // mover a oportunidade pra coluna do Kanban (por id)
       if (p.chamarHumano === true) a.chamarHumano = true;
       if (p.entregarIa === true) a.entregarIa = true;
       if (Object.keys(a).length) acoes.push(a);

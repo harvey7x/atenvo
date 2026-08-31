@@ -26,7 +26,7 @@ import { proximoPasso, proximoPassoSuporte, chaveTel, deveHandoff48h, telaComoTe
 // Puro; quem envia e fecha é o runner. Serve DOIS fluxos, roteados por fluxo_slug (PERFIS_MIDIA):
 // caf_video_juros_v1 (VSL de juros, vídeo) e caf_emprestimo_v1 (campanha de empréstimo, imagem).
 import { proximoPassoVideo, montarCopyVideo, type CopyVideo } from './fluxo_video.ts';
-import { avancarCf, responderCf, interpolar, type EstadoCf, type PassoCustom } from './fluxo_custom.ts';
+import { avancarCf, responderCf, interpolar, gatilhoBate, type EstadoCf, type PassoCustom } from './fluxo_custom.ts';
 import { montarCopyEmprestimo } from './fluxo_emprestimo.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -1346,7 +1346,7 @@ async function tratarComFluxoCustom(p: {
 }) {
   const { admin, conversaId, conv, canal, estado, fluxoId, min, max, inboundMsgId, dryRun, logRunner } = p;
 
-  const { data: fluxo } = await admin.from('ia_fluxos').select('id, nome, passos, ativo, atualizado_em').eq('id', fluxoId).maybeSingle();
+  const { data: fluxo } = await admin.from('ia_fluxos').select('id, nome, passos, ativo, atualizado_em, gatilho').eq('id', fluxoId).maybeSingle();
   if (!fluxo || fluxo.ativo !== true) {
     // fluxo sumiu/desligado: bot MUDO neste canal (nunca cair no trilho de fábrica em silêncio)
     await logRunner('fluxo_custom', fluxo ? 'fluxo_inativo' : 'fluxo_sumiu', { fluxo_id: fluxoId });
@@ -1368,6 +1368,14 @@ async function tratarComFluxoCustom(p: {
     // fluxo já terminou pra esta conversa: o bot cala e o humano segue
     await logRunner('fluxo_custom', 'pos_conclusao_silencio', { fluxo_id: fluxoId });
     return json({ ok: true, fluxo: 'custom', skipped: 'pos_conclusao', conversa_id: conversaId });
+  }
+  // GATILHO: só controla o INÍCIO. Se a conversa nunca entrou NESTE fluxo (primeira vez), o gatilho
+  // decide se começa agora. 'palavra_chave' que não bate = bot fica quieto (re-testa na próxima
+  // mensagem). Conversa já engajada neste fluxo (mesmo id, mesmo que versão nova) NUNCA é re-gateada.
+  const jaNesteFluxo = dq.cf_fluxo === fluxoId;
+  if (!jaNesteFluxo && !gatilhoBate(fluxo.gatilho, p.inboundText)) {
+    await logRunner('fluxo_custom', 'gatilho_nao_bateu', { fluxo_id: fluxoId, tipo: (fluxo.gatilho as { tipo?: string })?.tipo ?? 'sempre' });
+    return json({ ok: true, fluxo: 'custom', skipped: 'gatilho_nao_bateu', conversa_id: conversaId });
   }
   const cf: EstadoCf = mesmoFluxo
     ? {
@@ -1515,6 +1523,50 @@ async function tratarComFluxoCustom(p: {
     if (a.etiqueta) {
       if (dryRunEfetivo) await logRunner('fluxo_custom', 'etiqueta_simulada', { etiqueta: a.etiqueta });
       else await aplicarEtiquetaBot(admin, conv.organizacao_id, a.etiqueta, conv.contato_id, conversaId);
+    }
+    if (a.etiquetaId) {
+      // etiqueta EXISTENTE (por id): resolve o NOME e aplica pelo MESMO caminho de sempre (arrays
+      // text[] que o painel inteiro usa) — não mexe na junção por id, então nada dessincroniza.
+      if (dryRunEfetivo) await logRunner('fluxo_custom', 'etiqueta_id_simulada', { etiqueta_id: a.etiquetaId });
+      else {
+        try {
+          const { data: et } = await admin.from('etiquetas').select('nome')
+            .eq('organizacao_id', conv.organizacao_id).eq('id', a.etiquetaId).maybeSingle();
+          if (et?.nome) await aplicarEtiquetaBot(admin, conv.organizacao_id, et.nome, conv.contato_id, conversaId);
+          else await logRunner('fluxo_custom', 'etiqueta_id_sumiu', { etiqueta_id: a.etiquetaId });
+        } catch (e) { await logRunner('fluxo_custom', 'etiqueta_id_falhou', { erro: String((e as Error)?.message ?? '').slice(0, 200) }); }
+      }
+    }
+    if (a.moverEtapaId) {
+      // move a oportunidade da conversa pra coluna escolhida (só colunas NEUTRAS: ganho/perdido
+      // exigem motivo — automação de fechamento é outra história). Best-effort, respeita dry_run.
+      if (dryRunEfetivo) await logRunner('fluxo_custom', 'mover_etapa_simulada', { etapa_id: a.moverEtapaId });
+      else {
+        try {
+          let oppId = (estado?.oportunidade_id as string | null) ?? null;
+          if (!oppId) {
+            const { data: o } = await admin.from('oportunidades').select('id')
+              .eq('organizacao_id', conv.organizacao_id).eq('contato_id', conv.contato_id).eq('status', 'em_andamento')
+              .order('criado_em', { ascending: false }).limit(1).maybeSingle();
+            oppId = o?.id ?? null;
+          }
+          if (!oppId) { await logRunner('fluxo_custom', 'mover_etapa_sem_opp', { etapa_id: a.moverEtapaId }); }
+          else {
+            const { data: opp } = await admin.from('oportunidades').select('id, funil_id, coluna_id, status').eq('id', oppId).maybeSingle();
+            const { data: col } = await admin.from('funil_colunas').select('id, funil_id, resultado, arquivada')
+              .eq('organizacao_id', conv.organizacao_id).eq('id', a.moverEtapaId).maybeSingle();
+            if (!opp || opp.status !== 'em_andamento') await logRunner('fluxo_custom', 'mover_etapa_opp_fechada', { etapa_id: a.moverEtapaId });
+            else if (!col || col.arquivada) await logRunner('fluxo_custom', 'mover_etapa_col_invalida', { etapa_id: a.moverEtapaId });
+            else if (col.funil_id !== opp.funil_id) await logRunner('fluxo_custom', 'mover_etapa_outro_funil', { etapa_id: a.moverEtapaId });
+            else if (col.resultado !== 'neutro') await logRunner('fluxo_custom', 'mover_etapa_terminal_ignorada', { etapa_id: a.moverEtapaId, resultado: col.resultado });
+            else if (col.id === opp.coluna_id) { await logRunner('fluxo_custom', 'mover_etapa_ja_na_coluna', { etapa_id: a.moverEtapaId }); }
+            else {
+              await admin.from('oportunidades').update({ coluna_id: col.id }).eq('id', oppId).eq('status', 'em_andamento');
+              await logRunner('fluxo_custom', 'etapa_movida', { oportunidade_id: oppId, coluna_anterior: opp.coluna_id, coluna_nova: col.id });
+            }
+          }
+        } catch (e) { await logRunner('fluxo_custom', 'mover_etapa_falhou', { erro: String((e as Error)?.message ?? '').slice(0, 200) }); }
+      }
     }
     if (a.entregarIa) {
       pediuIa = true;
