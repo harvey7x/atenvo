@@ -1456,9 +1456,10 @@ async function tratarComFluxoCustom(p: {
         let sent;
         if (sd.tipo === 'midia') {
           const mtype = sd.midiaTipo === 'video' ? 'video' : 'image';
-          const u = sd.url.toLowerCase();
-          const mime = sd.midiaTipo === 'video' ? 'video/mp4' : (u.endsWith('.png') ? 'image/png' : 'image/jpeg');
-          const fname = sd.url.split('/').pop() || (sd.midiaTipo === 'video' ? 'video.mp4' : 'imagem.jpg');
+          const ext = (sd.url.toLowerCase().split('.').pop() || '').split(/[?#]/)[0];
+          const MIMES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp' };
+          const mime = MIMES[ext] || (sd.midiaTipo === 'video' ? 'video/mp4' : 'image/jpeg');
+          const fname = (sd.url.split('/').pop() || '').split(/[?#]/)[0] || (sd.midiaTipo === 'video' ? 'video.mp4' : 'imagem.jpg');
           sent = await tx.sendMedia(destino, mtype, mime, sd.url, fname, sd.legenda || undefined);
         } else {
           sent = await tx.sendText(destino, sd.texto);
@@ -1468,15 +1469,23 @@ async function tratarComFluxoCustom(p: {
         await admin.from('mensagens').insert({
           organizacao_id: conv.organizacao_id, conversa_id: conversaId, direcao: 'saida',
           tipo: sd.tipo === 'midia' ? (sd.midiaTipo === 'video' ? 'video' : 'imagem') : 'texto',
-          conteudo: sd.tipo === 'midia' ? (sd.legenda || '') : sd.texto,
+          conteudo: sd.tipo === 'midia' ? (sd.legenda || (sd.midiaTipo === 'video' ? '🎬 vídeo' : '🖼 imagem')) : sd.texto,
           autor_id: null, origem: 'bot', status: 'enviada', id_externo: idExterno,
           metadados: { fluxo: 'custom', fluxo_id: fluxoId, passo: t.estado.passo, ...(sd.tipo === 'midia' ? { media_url: sd.url, midia_tipo: sd.midiaTipo } : {}) },
         });
         enviados++;
       } catch (e) {
-        erro = String((e as Error)?.message ?? 'falha_envio').slice(0, 300);
+        const msg = String((e as Error)?.message ?? 'falha_envio').slice(0, 300);
+        if (sd.tipo === 'midia') {
+          // MÍDIA NUNCA TRAVA O FUNIL (paridade byte-a-byte com o fluxo de vídeo vivo): a mídia
+          // pode falhar (URL, download síncrono do Baileys), mas a PERGUNTA/próximos balões ainda
+          // saem. Loga e segue — não escala humano só porque a mídia caiu.
+          await logRunner('fluxo_custom', 'midia_falhou', { ordem: i, url: sd.url, erro: msg });
+          continue;
+        }
+        erro = msg;
         await logRunner('fluxo_custom', 'envio_falhou', { ordem: i, tipo: sd.tipo, erro });
-        break;   // não derrama os próximos itens após falha
+        break;   // TEXTO falhou: não derrama os próximos itens e escala humano
       }
     }
   }
@@ -1532,8 +1541,8 @@ async function tratarComFluxoCustom(p: {
     try { await admin.from('bot_conversa_estado').update({ concluido_em: new Date().toISOString() }).eq('conversa_id', conversaId); } catch { /* best-effort */ }
   }
   await logRunner('fluxo_custom', t.estado.concluido ? 'concluido' : `passo_${t.estado.passo}`, {
-    fluxo_id: fluxoId, dry_run: dryRunEfetivo, baloes: t.baloes.length, enviados, erro,
+    fluxo_id: fluxoId, dry_run: dryRunEfetivo, itens: t.saidas.length, baloes: t.baloes.length, enviados, erro,
     ia_assumiu: iaAssumiu, aguardando: t.aguardando,
   });
-  return json({ ok: true, fluxo: 'custom', dry_run: dryRunEfetivo, baloes: t.baloes.length, enviados_reais: enviados, erro, conversa_id: conversaId });
+  return json({ ok: true, fluxo: 'custom', dry_run: dryRunEfetivo, itens: t.saidas.length, enviados_reais: enviados, erro, conversa_id: conversaId });
 }

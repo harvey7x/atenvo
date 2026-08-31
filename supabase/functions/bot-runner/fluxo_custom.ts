@@ -47,7 +47,7 @@ export interface TurnoCf {
 }
 
 const MAX_TENTATIVAS = 2;
-const MAX_SAIDAS_TURNO = 8;   // teto de itens (texto+mídia) por turno — lease de 30s
+const MAX_SAIDAS_TURNO = 6;   // teto de itens (texto+mídia) por turno — lease de 30s
 
 const semAcento = (s: string): string => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -195,7 +195,8 @@ export function responderCf(passos: PassoCustom[], estadoIn: EstadoCf, resposta:
     if (op === null) {
       e = { ...e, tentativas: e.tentativas + 1 };
       if (e.tentativas > MAX_TENTATIVAS) return turno([], [], e, false, true);
-      const rp = String(p.reprompt ?? '').trim() || 'Não entendi — responda com o número de uma das opções 🙂';
+      const semMenu = p.semMenu === true;
+      const rp = String(p.reprompt ?? '').trim() || (semMenu ? 'Não entendi — pode responder de novo? 🙂' : 'Não entendi — responda com o número de uma das opções 🙂');
       return turno([{ tipo: 'texto', texto: rp }], [], e, true);
     }
     const chave = String(p.salvarEm ?? '').trim();
