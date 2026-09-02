@@ -76,8 +76,9 @@ export const INSTRUCAO_ETAPA: Record<string, string> = {
   coleta_docs: `OBJETIVO DA ETAPA: fechar o checklist da documentação SEGUINDO ESTA ORDEM, sem pular:
 1º) DOCUMENTO DE IDENTIDADE completo (RG ou CNH — os DOIS lados);
 2º) COMPROVANTE de residência;
-3º) e-mail.
-Peça SEMPRE o PRIMEIRO item que ainda falta nessa ordem. É PROIBIDO pedir um item seguinte (ex.: e-mail) enquanto um anterior (ex.: a identidade) não estiver completo — mesmo que o cliente mande as coisas fora de ordem.
+3º) SELFIE (uma foto do ROSTO — autofoto);
+4º) e-mail.
+Peça SEMPRE o PRIMEIRO item que ainda falta nessa ordem. É PROIBIDO pedir um item seguinte (ex.: a selfie ou o e-mail) enquanto um anterior (ex.: a identidade) não estiver completo — mesmo que o cliente mande as coisas fora de ordem.
 {NOTA_BENEFICIARIO}CHECKLIST AGORA (a fonte da verdade do que falta):
 {CHECKLIST}
 {RESULTADO_ARQUIVOS}
@@ -88,6 +89,7 @@ Peça SEMPRE o PRIMEIRO item que ainda falta nessa ordem. É PROIBIDO pedir um i
 - Se chegar algo que NÃO é identidade nem comprovante (o RESULTADO_ARQUIVOS avisa "não parece ser…"), diga com jeitinho que não era esse o documento e reforce o que você precisa agora — sem falar de qualidade de foto.
 - A identidade só está COMPLETA com os DOIS lados. Se veio só um, peça o outro lado (o CHECKLIST diz qual). Nunca dê a identidade por pronta com um lado só.
 - Se a pessoa disser que NÃO TEM o comprovante de residência (ou não consegue agora): tranquilize — o analista resolve essa parte junto com ela depois — marque dados_extraidos.sem_comprovante=true e SIGA o atendimento normalmente, sem insistir.
+- SELFIE (depois do comprovante, ANTES do e-mail): peça uma selfie do ROSTO da pessoa cujos documentos você está coletando (no caso normal, o próprio cliente; no caso do FAMILIAR, o titular do benefício) — uma autofoto simples, pra confirmar que é ela mesma, pela mesma segurança. Uma foto do rosto basta — NÃO exija segurar documento nem pose específica. Quando a selfie chegar (o CHECKLIST/RESULTADO_ARQUIVOS avisa), confirme ("recebi sua selfie, obrigado") e siga pro e-mail. Se a pessoa estranhar, explique com leveza: é só pra confirmar que é ela mesma, contra golpe.
 - O e-mail pode vir escrito ou soletrado em áudio; quando entender, preencha dados_extraidos.email (escreva-o normalizado, ex.: nome@gmail.com) e confirme com a pessoa na resposta.
 - Quando NÃO faltar mais nada no checklist, acao="avancar": agradeça e confirme que a documentação básica está completa (a próxima pergunta será emendada automaticamente — não a faça você).`,
 
@@ -260,7 +262,8 @@ export const SCHEMA_LOTE_COLETA = {
       },
       required: ['presente'],
     },
-    outros_arquivos: { type: 'integer', description: 'imagens que não são identidade nem comprovante de residência' },
+    selfie: { type: 'boolean', description: 'true se ALGUMA imagem do conjunto for uma SELFIE — foto do ROSTO de uma pessoa (autofoto), NÃO um documento' },
+    outros_arquivos: { type: 'integer', description: 'imagens que não são identidade, comprovante NEM selfie' },
   },
   required: ['identidades', 'comprovante'],
 };
@@ -269,8 +272,9 @@ export const PROMPT_LOTE_COLETA = `Você é um extrator de dados de documentos b
 - Identidade (RG ou CNH): frente e verso da MESMA pessoa formam UM item — combine as informações dos dois lados (o nome pode estar só num deles; no RG antigo os dados ficam no verso). dados_completos=true quando dá para confirmar que é um documento de identidade legível. CNH ABERTA (uma foto com o documento inteiro) conta como frente_presente=true E verso_presente=true; o mesmo vale para RG aberto.
 - Comprovante de residência: conta de luz, água, telefone, internet, gás etc. — vale FOTO ou PDF (conta digital baixada do app/site é comum). Extraia nome_titular, tipo_conta e mes_referencia/ano (mês de REFERÊNCIA; se não houver, o do vencimento).
 - Seja GENEROSO AO EXTREMO com qualidade: foto escura, com reflexo, tremida ou parcial de um RG/CNH AINDA É o documento — marque o tipo e os lados presentes normalmente (a qualidade fina é conferida depois por um analista humano). dados_completos=false SÓ quando não dá nem para dizer que aquilo é um documento de identidade.
+- SELFIE: uma foto do ROSTO de uma pessoa (autofoto), com ou sem segurar um documento — o ponto é o rosto. É DIFERENTE de uma foto que é só o documento (essa é identidade). Se houver uma selfie no conjunto, selfie=true.
 - ANTI-ALUCINAÇÃO (regra dura): campo que não está claramente legível fica FORA do JSON — NUNCA deduza, complete ou "adivinhe" dígitos de CPF, números ou nomes. Preencha analise_legibilidade ANTES dos campos extraídos.
-- outros_arquivos: quantas imagens não são nem identidade nem comprovante.`;
+- outros_arquivos: quantas imagens não são identidade, comprovante NEM selfie.`;
 
 // ---------- extração de extrato do Meu INSS (inalterada na lógica) ----------
 export const SCHEMA_EXTRATO = {

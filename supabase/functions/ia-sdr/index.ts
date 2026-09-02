@@ -998,14 +998,15 @@ async function etapaRetorno(ctx: Ctx): Promise<Turno> {
 // ---- coleta por CHECKLIST DINÂMICO: identidade FRENTE+VERSO + comprovante + e-mail ----
 // VALIDAÇÃO LEVE (regra do dono, fase 1.3): só confirmamos O QUE o documento é — nunca DE QUEM é.
 // Nome/CPF extraídos vão pra observação interna; nenhuma comparação bloqueia o cliente.
-interface Checklist { identidadeOk: boolean; comprovanteOk: boolean; emailOk: boolean; completo: boolean }
+interface Checklist { identidadeOk: boolean; comprovanteOk: boolean; selfieOk: boolean; emailOk: boolean; completo: boolean }
 function checklistDe(docs: Record<string, unknown>, dados: Record<string, unknown>, emailNovo: string | null): Checklist {
   const dp = (docs.doc_pessoal ?? {}) as Record<string, unknown>;
   // completo por CONTAGEM (2 fotos) ou pelos dois lados — nunca depende de acertar frente x verso
   const identidadeOk = Number(dp.qtd_fotos ?? 0) >= 2 || (dp.frente === true && dp.verso === true);
   const comprovanteOk = !!docs.comprovante;
+  const selfieOk = !!docs.selfie;
   const emailOk = !!(dados.email || emailNovo);
-  return { identidadeOk, comprovanteOk, emailOk, completo: identidadeOk && comprovanteOk && emailOk };
+  return { identidadeOk, comprovanteOk, selfieOk, emailOk, completo: identidadeOk && comprovanteOk && selfieOk && emailOk };
 }
 function checklistTexto(c: Checklist, docs: Record<string, unknown>, meses: string): string {
   const dp = (docs.doc_pessoal ?? {}) as Record<string, unknown>;
@@ -1022,6 +1023,7 @@ function checklistTexto(c: Checklist, docs: Record<string, unknown>, meses: stri
   return [
     linhaId,
     linhaComp,
+    linha(c.selfieOk, 'selfie do rosto (autofoto da pessoa)'),
     linha(c.emailOk, 'e-mail do cliente'),
   ].join('\n');
 }
@@ -1033,6 +1035,7 @@ function docRecebidoNoTurno(dp: Record<string, unknown>): boolean {
   if (doc && (doc.frente === true || doc.verso === true)) return true;
   const comp = dp.comprovante as Record<string, unknown> | undefined;
   if (comp && comp.pendente_analista !== true) return true;
+  if (dp.selfie) return true;
   if (dp.consignado) return true;
   return false;
 }
@@ -1124,7 +1127,12 @@ async function etapaColetaDocs(ctx: Ctx): Promise<Turno> {
         notas.push(`→ comprovante de residência (${String(comp.tipo_conta ?? 'conta')}${temMes ? `, ${comp.mes_referencia}/${comp.ano}` : ', mês não deu para ler — aceito assim mesmo'}) confirmado ✓ registrado.`);
       }
     }
-    if (Number(lote.outros ?? 0) > 0) notas.push(`→ ${lote.outros} arquivo(s) não parecem ser identidade nem comprovante — pergunte com jeitinho o que era e reforce o que precisa agora.`);
+    if (lote.selfie === true && !(ctx.docs.selfie ?? docsPatch.selfie)) {
+      docsPatch.selfie = { recebida: true, em: new Date().toISOString() };
+      retomar = true;
+      notas.push('→ selfie do rosto recebida ✓ registrada.');
+    }
+    if (Number(lote.outros ?? 0) > 0) notas.push(`→ ${lote.outros} arquivo(s) não parecem ser identidade, comprovante nem selfie — pergunte com jeitinho o que era e reforce o que precisa agora.`);
   }
   if (emailNovo) notas.push(`→ e-mail recebido no texto: ${emailNovo} ✓ (confirme com a pessoa).`);
 
@@ -1214,6 +1222,7 @@ async function chamarHumanoColeta(ctx: Ctx, motivo: string, dadosPatch: Record<s
 interface LoteColeta {
   identidades: Array<Record<string, unknown>>;
   comprovante: Record<string, unknown> | null;
+  selfie: boolean;
   outros: number;
   grandes: boolean;
   excedeu?: boolean;
@@ -1241,7 +1250,7 @@ async function extrairLoteColeta(ctx: Ctx): Promise<LoteColeta> {
     anexadas++;
     partes.push({ inline_data: { mime_type: arq.mime, data: arq.b64 } });
   }
-  if (!partes.length) return { identidades: [], comprovante: null, outros: 0, grandes, excedeu: excedeu6, corte: ctx.arquivos[5]?.criado_em };
+  if (!partes.length) return { identidades: [], comprovante: null, selfie: false, outros: 0, grandes, excedeu: excedeu6, corte: ctx.arquivos[5]?.criado_em };
   partes.push({ text: `São ${anexadas} imagem(ns) do mesmo cliente, enviadas juntas. Extraia no JSON pedido.` });
   const j = await geminiSessao(ctx, 'extracao_lote', {
     system: PROMPT_LOTE_COLETA, partes, schema: SCHEMA_LOTE_COLETA, temperatura: 0, maxTokens: 8192, semPensar: true,
@@ -1250,14 +1259,15 @@ async function extrairLoteColeta(ctx: Ctx): Promise<LoteColeta> {
   const comprovante = ((j as { comprovante?: unknown }).comprovante && typeof (j as { comprovante?: unknown }).comprovante === 'object')
     ? (j as { comprovante: Record<string, unknown> }).comprovante : null;
   const outros = Number((j as { outros_arquivos?: unknown }).outros_arquivos ?? 0) || 0;
+  const selfie = (j as { selfie?: unknown }).selfie === true;
   // observabilidade SEM PII: só flags — foi exatamente a falta disso que escondeu o bug do 1º teste
   await evento(ctx.admin, ctx.sessao, 'extracao_resultado', {
     imagens: anexadas,
     identidades: identidades.map((i) => ({ tipo: i.tipo_documento, ok: i.dados_completos === true, frente: i.frente_presente === true, verso: i.verso_presente === true, problema: i.problema ?? null })),
     comprovante: comprovante ? { presente: comprovante.presente === true, ok: comprovante.dados_completos === true, problema: comprovante.problema ?? null } : null,
-    outros,
+    selfie, outros,
   });
-  return { identidades, comprovante, outros, grandes, excedeu: excedeu6, corte: ctx.arquivos[5]?.criado_em };
+  return { identidades, comprovante, selfie, outros, grandes, excedeu: excedeu6, corte: ctx.arquivos[5]?.criado_em };
 }
 
 async function etapaTriagem(ctx: Ctx): Promise<Turno> {
@@ -1743,7 +1753,7 @@ function montarContexto(ctx: Ctx, audios?: { carregados: Set<string>; falhados: 
   linhas.push(`- CPF: ${ctx.contatoCpf ? 'já informado no início ✓' : '(não veio)'}`);
   if (ctx.dados.email) linhas.push(`- E-mail: ${ctx.dados.email} ✓`);
   if (ctx.dados.titular_comprovante) linhas.push(`- Titular do comprovante: ${ctx.dados.titular_comprovante}`);
-  const docsOk = ['doc_pessoal', 'comprovante', 'declarante_doc', 'consignado'].filter((k) => ctx.docs[k]);
+  const docsOk = ['doc_pessoal', 'comprovante', 'selfie', 'declarante_doc', 'consignado'].filter((k) => ctx.docs[k]);
   linhas.push(`- Documentos já validados: ${docsOk.length ? docsOk.join(', ') : 'nenhum ainda'}`);
   linhas.push('');
   linhas.push('HISTÓRICO DA CONVERSA (o que está como [você] foi VOCÊ que mandou — não repita):');
@@ -2034,7 +2044,7 @@ function pareceSenha(t: string): boolean {
 }
 function notaContexto(ctx: Ctx, motivo: string): string {
   const d = ctx.dados;
-  const docs = ['doc_pessoal', 'comprovante', 'declarante_doc', 'consignado'].filter((k) => ctx.docs[k]);
+  const docs = ['doc_pessoal', 'comprovante', 'selfie', 'declarante_doc', 'consignado'].filter((k) => ctx.docs[k]);
   const cob = ctx.cobertura;
   const ultimas = ctx.textos.slice(-2).filter((t) => !pareceSenha(t));
   const linhaUltimas = ultimas.length
