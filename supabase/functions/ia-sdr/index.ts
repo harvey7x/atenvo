@@ -472,25 +472,34 @@ async function processarSessao(admin: Admin, sessao: Sessao, canal: Record<strin
     // capacidade do Google, resolve em minutos. NUNCA vira falha técnica (foi o que travou a
     // Roseli). Espera curto (2min) e reprocessa; só vira handoff se persistir ~1h (raro).
     if (msg.includes('gemini 429') || msg.includes('sobrecarga_transitoria') || ehSobrecarga(msg)) {
-      const ehQuota = msg.includes('gemini 429') && /quota|billing|plan/.test(msg);
-      const esperaMs = ehQuota ? 10 * 60_000 : 2 * 60_000;
+      // CRÉDITO PRÉ-PAGO ESGOTADO (429 "prepayment credits are depleted", apagão de 03-04/09: 560 erros,
+      // 30 sessões, 25 leads largados pro humano sem a IA falar): NÃO é sobrecarga passageira — só a
+      // RECARGA no AI Studio resolve, e pode levar horas. Antes caía como 'sobrecarga_transitoria'
+      // (retry a cada 2min = tempestade) e o handoff de 45min jogava o lead pro humano. Regra do dono:
+      // a IA é quem atende quando voltar — então PARK longo (15min), sem handoff até 6h, nota honesta.
+      const ehCredito = msg.includes('gemini 429') && /credit|prepayment|depleted/i.test(msg);
+      const ehQuota = ehCredito || (msg.includes('gemini 429') && /quota|billing|plan/.test(msg));
+      const esperaMs = ehCredito ? 15 * 60_000 : ehQuota ? 10 * 60_000 : 2 * 60_000;
       await admin.from('ia_sessoes').update({ processar_apos: new Date(Date.now() + esperaMs).toISOString() }).eq('id', sessao.id).eq('status', 'ativa');
-      await evento(admin, sessao, ehQuota ? 'quota_gemini' : 'sobrecarga_transitoria', { erro: msg.slice(0, 120) });
+      await evento(admin, sessao, ehQuota ? 'quota_gemini' : 'sobrecarga_transitoria',
+        { erro: msg.slice(0, 120), ...(ehCredito ? { motivo: 'credito_esgotado' } : {}) });
       // preso há muito tempo não pode ser silêncio eterno: entrega ao humano com o motivo real.
       // DOIS gatilhos (auditoria 30/08): (a) muitos eventos numa hora — pega sobrecarga rápida (2min);
       // (b) por TEMPO preso — a QUOTA espaça 10min e NUNCA alcançaria 20/h (limiar inalcançável), então
-      // se o 1º evento preso da sessão já tem >= ~45min, faz o handoff igual.
+      // se o 1º evento preso da sessão já tem >= ~45min, faz o handoff igual. Crédito esgotado: 6h.
       const { count: presos1h } = await admin.from('ia_eventos').select('id', { count: 'exact', head: true })
         .eq('sessao_id', sessao.id).in('tipo', ['quota_gemini', 'sobrecarga_transitoria'])
         .gte('criado_em', new Date(Date.now() - 3_600_000).toISOString());
       const { data: primeiroPreso } = await admin.from('ia_eventos').select('criado_em')
         .eq('sessao_id', sessao.id).in('tipo', ['quota_gemini', 'sobrecarga_transitoria'])
-        .gte('criado_em', new Date(Date.now() - 6 * 3_600_000).toISOString())
+        .gte('criado_em', new Date(Date.now() - 12 * 3_600_000).toISOString())
         .order('criado_em', { ascending: true }).limit(1).maybeSingle();
       const presoDesdeMs = primeiroPreso?.criado_em ? Date.now() - Date.parse(String(primeiroPreso.criado_em)) : 0;
-      if ((presos1h ?? 0) >= 20 || presoDesdeMs >= 45 * 60_000) {
-        await fazerHandoff(admin, sessao, canal, 'falha_tecnica', [MSG_HANDOFF_FINAL],
-          '🤖 IA SDR — a API do Gemini ficou sobrecarregada/sem cota por muito tempo. NÃO foi o cliente. Atendimento entregue ao humano; ver ia_eventos (quota_gemini/sobrecarga_transitoria).');
+      const tetoMs = ehCredito ? 6 * 3_600_000 : 45 * 60_000;
+      if ((!ehCredito && (presos1h ?? 0) >= 20) || presoDesdeMs >= tetoMs) {
+        await fazerHandoff(admin, sessao, canal, 'falha_tecnica', [MSG_HANDOFF_FINAL], ehCredito
+          ? '🤖 IA SDR — o CRÉDITO pré-pago do Gemini (Google AI Studio) está ESGOTADO há mais de 6h. NÃO foi o cliente. Recarregar o crédito e devolver este lead pra IA (script supabase/scripts/recuperar_vitimas_apagao_gemini_*.sql).'
+          : '🤖 IA SDR — a API do Gemini ficou sobrecarregada/sem cota por muito tempo. NÃO foi o cliente. Atendimento entregue ao humano; ver ia_eventos (quota_gemini/sobrecarga_transitoria).');
       }
       return;
     }
