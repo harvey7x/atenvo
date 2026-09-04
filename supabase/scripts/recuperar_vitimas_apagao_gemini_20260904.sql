@@ -24,10 +24,15 @@ conv as (
 sess as (
   update ia_sessoes s
      set status = 'ativa',
+         -- TODOS recebem a abertura de RETOMADA (pede desculpa pela demora e retoma): os 25 já ouviram
+         -- "vou passar pra um colega, ele já continua" e ninguém veio — reabrir sem reconhecer isso
+         -- seria estranho. retomada=true + abertura_enviada=false; teve_inbound=true libera a escada
+         -- de nudge depois (retomada fria não ganha escada). Quem já tinha respondido o benefício
+         -- ouve a pergunta de novo — aceitável ("vai recomeçar", palavras do dono).
          dados = (s.dados - 'aguardando_humano')
-                 || jsonb_build_object('falhas_tecnicas', 0, 'turnos_vazios', 0, 'nudge_n', 0)
-                 || case when v.ja_cumprimentado then '{}'::jsonb
-                         else jsonb_build_object('abertura_enviada', false) end,
+                 || jsonb_build_object('falhas_tecnicas', 0, 'turnos_vazios', 0, 'nudge_n', 0,
+                                       'retomada', true, 'retomada_dias', 0, 'teve_inbound', true,
+                                       'abertura_enviada', false),
          processar_apos = now() + (v.rn * interval '3 minutes') + (random() * interval '60 seconds'),
          atualizado_em = now()
     from vitimas v where s.id = v.sessao_id
