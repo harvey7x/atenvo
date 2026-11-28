@@ -148,12 +148,6 @@ Deno.serve(async (req) => {
     }
     return json({ ok: true, mensagens, avisos, falhas, grupo: cfg.grupo_nome });
   } catch (e) {
-        const msg = String((e as Error)?.message ?? e).slice(0, 300);
-        await admin.from('equipe_avisos_grupo').update({ erro: msg, tentativas: a.tentativas + 1, status: a.tentativas + 1 >= 5 ? 'falhou' : 'aguardando' }).eq('id', a.id);
-        falhas++;
-      }
-    }
-  } catch (e) {
     return json({ error: String((e as Error)?.message ?? e).slice(0, 300) }, 500);
   }
 });
