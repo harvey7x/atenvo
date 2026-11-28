@@ -402,3 +402,11 @@ describe('aplicarIaNaLista (refresh enxuto de IA)', () => {
     expect(aplicarIaNaLista(igual, ia, () => false).lista).toBe(igual);
   });
 });
+
+describe('agente da IA (28/11: Henrique mora no Remarketing)', () => {
+  it('lê dados->>agente só quando existe', () => {
+    expect(iaDaLinha({ status: 'ativa', agente: 'henrique' }).iaAgente).toBe('henrique');
+    expect(iaDaLinha({ status: 'ativa', agente: '' })).not.toHaveProperty('iaAgente');
+    expect(iaDaLinha({ status: 'ativa', agente: null })).not.toHaveProperty('iaAgente');
+  });
+});

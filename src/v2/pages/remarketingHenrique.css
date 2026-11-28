@@ -1,0 +1,94 @@
+/* ============================================================
+   Remarketing do Henrique (28/11) — o painel. Prefixo .rh-
+   Só os tokens da casa: --txt, --txt-2, --txt-3, --linha, tinta em alpha;
+   cor só como sentido (verde = deu certo, rubro = recusou, âmbar = com o atendente).
+   Tabela: colunas centralizadas, a 1ª à esquerda (regra do dono).
+   ============================================================ */
+.v2 .rh-pagina { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.v2 .rh-ph { flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
+.v2 .rh-ph .acoes { flex-wrap: wrap; }
+.v2 .rh-sub { max-width: 620px; }
+.v2 .rh-carregando { display: flex; flex-direction: column; gap: 14px; }
+.v2 .rh-nota { margin: 12px 2px 0; font-size: 12px; color: var(--txt-3); line-height: 1.5; text-align: center; }
+.v2 .rh-nota b { color: var(--txt-2); font-weight: 600; }
+.v2 .rh-mudo { color: var(--txt-3); }
+.v2 .rh-vazio { padding: 26px 12px; text-align: center; color: var(--txt-3); font-size: 13px; }
+.v2 .rh-sec { padding: 16px 18px; }
+
+/* ---------- a faixa do estado ---------- */
+.v2 .rh-estado { display: flex; align-items: center; justify-content: space-between; gap: 18px 28px; flex-wrap: wrap; padding: 14px 18px; }
+.v2 .rh-estado-pr { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 420px; }
+.v2 .rh-estado-tx { font-size: 12.5px; color: var(--txt-2); line-height: 1.5; margin: 0; }
+.v2 .rh-estado-tx b { color: var(--txt); font-weight: 600; }
+.v2 .rh-pilula {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; height: 28px; padding: 0 12px; border-radius: 99px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid var(--linha);
+}
+.v2 .rh-pilula i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.v2 .rh-pilula.on { color: var(--verde); background: var(--verde-bg); border-color: transparent; }
+.v2 .rh-pilula.on i { box-shadow: 0 0 0 3px rgba(var(--verde-rgb), .18); animation: rh-pulso 2s ease-in-out infinite; }
+.v2 .rh-pilula.off { color: var(--txt-2); background: rgba(var(--tint), .05); }
+@keyframes rh-pulso { 50% { box-shadow: 0 0 0 5px rgba(var(--verde-rgb), .06); } }
+@media (prefers-reduced-motion: reduce) { .v2 .rh-pilula.on i { animation: none; } }
+.v2 .rh-estado-num { display: flex; gap: 26px; margin: 0; }
+.v2 .rh-estado-num > div { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; }
+.v2 .rh-estado-num dt { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--txt-3); }
+.v2 .rh-estado-num dd { margin: 0; font-size: 18px; font-weight: 600; color: var(--txt); }
+.v2 .rh-estado-num dd small { font-size: 12px; font-weight: 500; color: var(--txt-3); }
+.v2 .rh-saude { display: inline-flex; align-items: center; gap: 6px; font-size: 13px !important; font-weight: 500 !important; padding-top: 3px; }
+.v2 .rh-saude i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.v2 .rh-saude.ok { color: var(--verde) !important; }
+.v2 .rh-saude.ruim { color: var(--rubro) !important; }
+
+/* ---------- o funil (barras deitadas) ---------- */
+.v2 .rh-funil { display: flex; flex-direction: column; gap: 10px; }
+.v2 .rh-funil-l { display: grid; grid-template-columns: minmax(150px, 230px) 1fr 56px 48px; align-items: center; gap: 14px; }
+.v2 .rh-funil-rot { display: flex; flex-direction: column; min-width: 0; }
+.v2 .rh-funil-rot span { font-size: 13px; color: var(--txt); font-weight: 500; }
+.v2 .rh-funil-rot small { font-size: 11px; color: var(--txt-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .rh-funil-barra { height: 22px; border-radius: 6px; background: rgba(var(--tint), .05); overflow: hidden; }
+.v2 .rh-funil-barra i {
+  display: block; height: 100%; border-radius: 6px 6px 6px 6px;
+  background: linear-gradient(90deg, rgba(var(--azul-rgb), .55), rgb(var(--azul-rgb)));
+  transition: width .6s cubic-bezier(.2, .7, .2, 1);
+}
+.v2 .rh-funil-barra i.fim { background: rgb(var(--azul-rgb)); }
+.v2 .rh-funil-n { font-size: 15px; font-weight: 600; color: var(--txt); text-align: center; }
+.v2 .rh-funil-p { font-size: 12px; color: var(--txt-3); text-align: center; }
+
+/* ---------- últimos chamados ---------- */
+.v2 .rh-tab-card { padding: 0; overflow: hidden; }
+.v2 .rh-tab { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.v2 .rh-tab th {
+  text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--txt-3);
+  padding: 11px 12px; border-bottom: 1px solid var(--linha);
+}
+.v2 .rh-tab td { text-align: center; padding: 10px 12px; border-bottom: 1px solid var(--linha); color: var(--txt-2); white-space: nowrap; }
+.v2 .rh-tab .rh-c-cli { text-align: left; padding-left: 18px; color: var(--txt); font-weight: 500; }
+.v2 .rh-tab td.rh-c-cli { display: flex; align-items: center; gap: 10px; white-space: normal; }
+.v2 .rh-tab tbody tr { cursor: pointer; transition: background .15s; }
+.v2 .rh-tab tbody tr:hover { background: rgba(var(--tint), .035); }
+.v2 .rh-tab tbody tr:last-child td { border-bottom: 0; }
+.v2 .rh-av {
+  display: inline-grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
+  font-size: 10.5px; font-weight: 600; color: var(--txt-2); background: rgba(var(--tint), .08);
+}
+.v2 .rh-sit { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font-size: 11.5px; font-weight: 500; }
+.v2 .rh-sit.neutro { color: var(--txt-2); background: rgba(var(--tint), .06); }
+.v2 .rh-sit.azul { color: rgb(var(--azul-rgb)); background: rgba(var(--azul-rgb), .12); }
+.v2 .rh-sit.verde { color: var(--verde); background: var(--verde-bg); }
+.v2 .rh-sit.ambar { color: var(--ambar); background: var(--ambar-bg); }
+.v2 .rh-sit.rubro { color: var(--rubro); background: var(--rubro-bg); }
+.v2 .rh-abrir {
+  height: 28px; padding: 0 10px; border-radius: var(--r-ctl); border: 1px solid rgba(var(--tint), .13); background: transparent;
+  color: var(--txt-2); font: inherit; font-size: 12px; cursor: pointer;
+}
+.v2 .rh-abrir:hover { color: var(--txt); background: rgba(var(--tint), .06); }
+
+/* ---------- celular ---------- */
+@media (max-width: 760px) {
+  .v2 .rh-estado-num { width: 100%; justify-content: space-around; gap: 10px; }
+  .v2 .rh-funil-l { grid-template-columns: 1fr 44px 40px; }
+  .v2 .rh-funil-barra { grid-column: 1 / -1; grid-row: 2; height: 14px; }
+  .v2 .rh-tab-card { overflow-x: auto; }
+}

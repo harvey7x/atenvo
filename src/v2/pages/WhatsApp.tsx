@@ -111,7 +111,12 @@ const TABS_ATEND = [
   ['naolidas', 'Não lidas'], ['pendentes', 'Pendentes'], ['ia', 'IA'], ['iris', 'Iris'], ['perdidos', 'Perdidos'], ['arquivadas', 'Arquivadas'],
 ] as const;
 const TABS_PV = [['fechados', 'Todos'], ['pvaguarda', 'Aguardando resposta']] as const;
-type TabId = typeof TABS_ATEND[number][0] | typeof TABS_PV[number][0];
+// Remarketing (dono 28/11): as conversas do HENRIQUE saem do WhatsApp e moram na tela própria (/remarketing/conversas)
+const TABS_RMK = [['rmk', 'Todos'], ['rmkaguarda', 'Aguardando resposta'], ['rmkhen', 'Henrique atendendo'], ['rmkatd', 'Com atendente']] as const;
+type TabId = typeof TABS_ATEND[number][0] | typeof TABS_PV[number][0] | typeof TABS_RMK[number][0];
+const ABA_RMK_KEY = 'atenvo-rmk-aba';
+/** conversa do remarketing: o Henrique assumiu (ia_sessoes.dados.agente) e o cliente ainda não fechou nem foi perdido */
+const ehRemarketing = (c: WaContact, variante: string) => c.iaAgente === 'henrique' && variante !== 'ganho' && variante !== 'perdido';
 /* ⚠ do card: só o que o Radar NÃO cobre (dono 29/10: "deixa o Radar como o único aviso de cliente sem
    resposta"). "Sem resposta" é do Radar — selo próprio, por dono, no horário útil — e "parado / 2 dias sem
    fechamento" é assunto do Kanban; os dois saíram daqui. */
@@ -456,10 +461,14 @@ function inserirNoFio(itens: ItemFio[], ev: ItemFio, emIso: string | null): Item
 }
 const horaSP = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
-export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimento' | 'posvenda' } = {}) {
+export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimento' | 'posvenda' | 'remarketing' } = {}) {
   const posVenda = modo === 'posvenda';
-  const TABS: readonly (readonly [TabId, string])[] = posVenda ? TABS_PV : TABS_ATEND;
-  const abaKey = posVenda ? ABA_PV_KEY : ABA_KEY;
+  const remarketing = modo === 'remarketing';
+  /** tela própria (Pós-venda, Remarketing): lista só dela, mais recente primeiro, conversa aberta sempre da lista */
+  const telaPropria = posVenda || remarketing;
+  const TABS: readonly (readonly [TabId, string])[] = posVenda ? TABS_PV : remarketing ? TABS_RMK : TABS_ATEND;
+  const abaKey = posVenda ? ABA_PV_KEY : remarketing ? ABA_RMK_KEY : ABA_KEY;
+  const abaInicial: TabId = posVenda ? 'fechados' : remarketing ? 'rmk' : 'todos';
   const nav = useNavigate();
   /* "Abrir na fila" no cabeçalho: só para quem tem a Fila da Iris */
   const acessoFila = useAcessoFila();
@@ -529,7 +538,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   currentIdRef.current = currentId;
   // lembra a última aba usada (quem trabalha pelo "Meus" reabre no "Meus")
   const [tab, setTab] = useState<TabId>(() => {
-    try { const t = localStorage.getItem(abaKey); return TABS.some(([id]) => id === t) ? (t as TabId) : (posVenda ? 'fechados' : 'todos'); } catch { return posVenda ? 'fechados' : 'todos'; }
+    try { const t = localStorage.getItem(abaKey); return TABS.some(([id]) => id === t) ? (t as TabId) : abaInicial; } catch { return abaInicial; }
   });
   // aba Iris: só Matheus/Murilo, e só depois da RPC responder (o servidor é a proteção real)
   const { eIris, mapa: irisMapa, carteiraIds: irisCarteira } = useIrisCarteira();
@@ -549,8 +558,8 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   // quem não vê todos nunca fica em "Todos"/"Não atribuídos" (aba salva de antes da regra → "Meus")
   // equipes (23/11): o gerente também tem "Todos" e "Não atribuídos", já recortados para a equipe dele
   const veMaisQueOSeu = vis.veTodos || vis.veEquipe;
-  const abas = (veMaisQueOSeu || posVenda ? TABS : TABS.filter(([id]) => !ABAS_SO_ADMIN.includes(id))).filter(([id]) => id !== 'iris' || eIris);
-  useEffect(() => { if (!veMaisQueOSeu && ABAS_SO_ADMIN.includes(tab)) setTab('meus'); }, [veMaisQueOSeu, tab]);
+  const abas = (veMaisQueOSeu || telaPropria ? TABS : TABS.filter(([id]) => !ABAS_SO_ADMIN.includes(id))).filter(([id]) => id !== 'iris' || eIris);
+  useEffect(() => { if (!telaPropria && !veMaisQueOSeu && ABAS_SO_ADMIN.includes(tab)) setTab('meus'); }, [telaPropria, veMaisQueOSeu, tab]);
   // atalho ?aba=fechados (Central do Radar → "Abrir a aba Fechados"): troca a aba e limpa a URL.
   // Fechados abre no grupo "Aguardando resposta": aberto (só nesta sessão) e com a lista no topo.
   const abaParam = params.get('aba');
@@ -558,6 +567,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     if (!abaParam) return;
     // Fechados saiu do atendimento: links antigos (?aba=fechados) vão pra tela Pós-venda
     if (abaParam === 'fechados' && !posVenda) { nav('/pos-venda', { replace: true }); return; }
+    if (abaParam === 'remarketing' && !remarketing) { nav('/remarketing/conversas', { replace: true }); return; }
     if (TABS.some(([id]) => id === abaParam)) setTab(abaParam as TabId);
     if (abaParam === 'fechados') {
       setGruposFechados((cur) => { if (!cur.has('__aguarda')) return cur; const s = new Set(cur); s.delete('__aguarda'); return s; });
@@ -909,10 +919,11 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     const varianteAlvo = alvo ? situacaoDe(alvo).variante : null;
     // conversa da carteira da Iris mora SÓ na aba Iris (some das demais) — quem pode vê-la vai pra lá
     if (eIris && irisCarteira.has(conversaParam)) setIrisFiltro('todos');
-    // Fechado mora na tela Pós-venda; qualquer outro, no atendimento — manda pro lado certo.
-    if (alvo && posVenda && varianteAlvo !== 'ganho') { nav('/whatsapp?conversa=' + encodeURIComponent(conversaParam), { replace: true }); return; }
-    if (alvo && !posVenda && varianteAlvo === 'ganho') { nav('/pos-venda?conversa=' + encodeURIComponent(conversaParam), { replace: true }); return; }
-    setTab(posVenda ? 'fechados' : eIris && irisCarteira.has(conversaParam) ? 'iris' : varianteAlvo === 'perdido' ? 'perdidos' : vis.veTodos || vis.veEquipe ? 'todos' : 'meus');
+    // Fechado mora na tela Pós-venda; conversa do Henrique, no Remarketing; qualquer outro, no atendimento — manda pro lado certo.
+    const casa = !alvo || !varianteAlvo ? null : varianteAlvo === 'ganho' ? 'pos-venda' : ehRemarketing(alvo, varianteAlvo) ? 'remarketing/conversas' : 'whatsapp';
+    const aqui = posVenda ? 'pos-venda' : remarketing ? 'remarketing/conversas' : 'whatsapp';
+    if (casa && casa !== aqui) { nav(`/${casa}?conversa=` + encodeURIComponent(conversaParam), { replace: true }); return; }
+    setTab(posVenda ? 'fechados' : remarketing ? 'rmk' : eIris && irisCarteira.has(conversaParam) ? 'iris' : varianteAlvo === 'perdido' ? 'perdidos' : vis.veTodos || vis.veEquipe ? 'todos' : 'meus');
     limparFiltros(); setSearch('');
     setGruposFechados(new Set()); // expande tudo: o card alvo pode estar num grupo recolhido
     const t = window.setTimeout(() => {
@@ -977,6 +988,16 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     const variante = situacaoDe(c).variante;
     const fechado = variante === 'ganho';
     const perdido = variante === 'perdido';
+    // Remarketing (28/11): a conversa do Henrique mora SÓ na tela Remarketing — some de TODAS as abas do WhatsApp
+    const rmk = ehRemarketing(c, variante);
+    if (remarketing) {
+      if (!rmk) return false;
+      return t === 'rmkaguarda' ? aguardaResposta(c)
+        : t === 'rmkhen' ? !!c.iaAtiva
+        : t === 'rmkatd' ? !c.iaAtiva
+        : true;
+    }
+    if (rmk) return false;
     if (t === 'iris') {
       const l = irisMapa.get(c.id);
       if (!eIris || !l) return false;
@@ -1016,18 +1037,18 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   const visiveis = useMemo(() => {
     const lista = contacts.filter((c) => passaBase(c) && passaTab(c, tabEf));
     // Pós-venda (dono 25/11): pino NÃO conta — a conversa com a mensagem mais recente vem primeiro.
-    if (posVenda) return lista.sort((a, b) => (b.lastAtMs ?? 0) - (a.lastAtMs ?? 0));
+    if (telaPropria) return lista.sort((a, b) => (b.lastAtMs ?? 0) - (a.lastAtMs ?? 0));
     return lista.sort((a, b) => (a.fixada === b.fixada ? (b.lastAtMs ?? 0) - (a.lastAtMs ?? 0) : a.fixada ? -1 : 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contacts, tabEf, filtroCanais, filtroTransporte, filtroEtapas, filtroEtiquetas, filtroAtendentes, filtroIA, filtroSituacao, filtroNaoLidas, filtroArquivadas, filtroPeriodo, canalPorId, term, relogioMs, user?.id, vis.veTodos, irisMapa, irisCarteira, eIris, irisFiltro, abas]);
   /* Pós-venda: a conversa aberta tem que ser UM DOS FECHADOS — nunca um cliente ativo que
      sobrou selecionado (padrão do inbox = 1ª conversa). Troca sem marcar como lida. */
   useEffect(() => {
-    if (!posVenda || conversaParam || visiveis.length === 0) return;
+    if (!telaPropria || conversaParam || visiveis.length === 0) return;
     if (visiveis.some((c) => c.id === currentId)) return;
     inbox.selecionarSemMarcar(visiveis[0]!.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [posVenda, visiveis, currentId, conversaParam]);
+  }, [telaPropria, visiveis, currentId, conversaParam]);
   /* agrupamento por responsável — VOCÊ primeiro (seus clientes sempre visíveis no Todos),
      depois Não atribuídos, depois os demais atendentes em ordem alfabética */
   const grupos = useMemo(() => {
@@ -1422,8 +1443,13 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
         <aside className="wa-fila">
           <div className="wa-ftopo">
             <div className="l1">
-              <h3>{posVenda ? 'Carteira de clientes' : 'Conversas'}</h3>
+              <h3>{posVenda ? 'Carteira de clientes' : remarketing ? 'Remarketing' : 'Conversas'}</h3>
               <div className="bts">
+                {remarketing && (
+                  <button type="button" className="ib2" title="Painel do remarketing" aria-label="Painel do remarketing" onClick={() => nav('/remarketing')}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg>
+                  </button>
+                )}
                 <button type="button" className={'ib2' + (filtrosAtivos ? ' on' : '')} title={filtrosAtivos ? `Filtros ativos (${resumoFiltros.length})` : 'Filtros'} onClick={(e) => abrirPop('filtro', e)}>
                   <IcFunil />{filtrosAtivos && <span className="fbadge num">{resumoFiltros.length}</span>}
                 </button>
@@ -1572,7 +1598,12 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                             {(() => { const cor = corDaSituacao(c, sit.texto); return <span className={'cchip etapa sit-' + sit.variante} title="Situação no funil" style={cor ? ({ background: cor + '26', color: cor, ['--c']: cor } as React.CSSProperties) : undefined}>{sit.texto}</span>; })()}
                             {/* Radar: UM selo logo após a situação (pedido > último > 2º > 1º) + Ligar à parte; só do dono */}
                             <RadarSelosCard r={radarPorConv.get(c.id)} diaUtil={diaUtilRadar} />
-                            {c.iaAtendendo && <span className="cchip iris" title={c.iaIris ? 'A Iris está atendendo este cliente agora — para escrever, pause a Iris na conversa' : 'A IA está atendendo este cliente agora — para escrever, pause a IA na conversa'}><span className="pulso" aria-hidden /><IcBot />{c.iaIris ? 'Iris atendendo' : 'IA atendendo'}</span>}
+                            {c.iaAtendendo && (() => {
+                              // 28/11: quem atende pelo nome — Henrique (remarketing) e Helena (pós-venda) também falam pela Iris
+                              const quem = c.iaAgente === 'henrique' ? 'Henrique' : c.iaAgente === 'helena' ? 'Helena' : c.iaIris ? 'Iris' : 'IA';
+                              const pausar = quem === 'IA' ? 'a IA' : quem === 'Henrique' ? 'o Henrique' : `a ${quem}`;
+                              return <span className="cchip iris" title={`${quem === 'Henrique' ? 'O Henrique' : quem === 'IA' ? 'A IA' : `A ${quem}`} está atendendo este cliente agora — para escrever, pause ${pausar} na conversa`}><span className="pulso" aria-hidden /><IcBot />{quem} atendendo</span>;
+                            })()}
                             {(() => {
                               const rp = repassePorConv.get(c.id);
                               if (!rp) return null;
@@ -1591,7 +1622,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                           <span className="h2 num">{c.lastAtMs ? horaDaLista(c.lastAtMs, relogioMs) : c.time}</span>
                           {(c.unread ?? 0) > 0 && <span className="nl num" title={`${c.unread} não lidas`}>{(c.unread ?? 0) > 99 ? '99+' : c.unread}</span>}
                         </span>
-                        {!posVenda && (
+                        {!telaPropria && (
                         <span
                           role="button" tabIndex={-1}
                           className={'wa-pin' + (c.fixada ? ' on' : '') + (c.fixadaMinha ? ' minha' : '')}

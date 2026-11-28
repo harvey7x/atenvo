@@ -16,7 +16,7 @@ import { ehCelular } from './GateMobileApp';
 
 const WhatsAppV2 = lazyComRecarga(() => import('../pages/WhatsApp'));
 
-export default function GateWhatsApp({ modo = 'atendimento' }: { modo?: 'atendimento' | 'posvenda' } = {}) {
+export default function GateWhatsApp({ modo = 'atendimento' }: { modo?: 'atendimento' | 'posvenda' | 'remarketing' } = {}) {
   const [params] = useSearchParams();
   if (ehCelular()) {
     const c = params.get('conversa');

@@ -355,23 +355,25 @@ export function etapasDeOportunidades(linhas: OppLinha[]): Map<string, EtapaCont
 
 /* ===================== IA por conversa ===================== */
 
-export interface IaEstadoLista { iaAtiva: boolean; iaStatus: string; iaAtendendo: boolean; iaIris: boolean }
+export interface IaEstadoLista { iaAtiva: boolean; iaStatus: string; iaAtendendo: boolean; iaIris: boolean; iaAgente?: string | null }
 /** Números onde a IA atende AGORA (RPC ia_canais_atendendo): id do número → é a Iris. */
 export type CanaisComIa = ReadonlyMap<string, boolean>;
 /** iaAtiva = MESMA fórmula do botão do cabeçalho: existe && status='ativa' && !desativado_manual.
  *  `desativado_manual` vem enxuto do select (`dados->desativado_manual`: true/false/null).
  *  iaAtendendo (12/11, trava do envio) = iaAtiva E o número da sessão atende agora (conectado e com a IA
  *  ligada) — a mesma regra do banco (ia_atendendo_agora). Sessão "ativa" em número caído não conta. */
-export function iaDaLinha(r: { status: string | null; desativado_manual?: unknown; canal_id?: string | null }, canais?: CanaisComIa): IaEstadoLista {
+export function iaDaLinha(r: { status: string | null; desativado_manual?: unknown; canal_id?: string | null; agente?: unknown }, canais?: CanaisComIa): IaEstadoLista {
   const status = r.status ?? '';
   const iaAtiva = status === 'ativa' && r.desativado_manual !== true;
   const iris = r.canal_id ? canais?.get(r.canal_id) : undefined;
-  return { iaAtiva, iaStatus: status, iaAtendendo: iaAtiva && iris !== undefined, iaIris: iris === true };
+  // agente só quando existe (Henrique/Helena): sem ele, o objeto fica como sempre foi
+  const agente = typeof r.agente === 'string' && r.agente ? r.agente : undefined;
+  return { iaAtiva, iaStatus: status, iaAtendendo: iaAtiva && iris !== undefined, iaIris: iris === true, ...(agente ? { iaAgente: agente } : {}) };
 }
 
 /** Etapa + IA no card recém-mapeado (MUTA e devolve o próprio card — só para cards novos). */
 export function aplicarSatelites(c: WaContact, e: EtapaContato | null | undefined, ia: IaEstadoLista | null | undefined): WaContact {
-  if (ia) { c.iaAtiva = ia.iaAtiva; c.iaStatus = ia.iaStatus; c.iaAtendendo = ia.iaAtendendo; c.iaIris = ia.iaIris; }
+  if (ia) { c.iaAtiva = ia.iaAtiva; c.iaStatus = ia.iaStatus; c.iaAtendendo = ia.iaAtendendo; c.iaIris = ia.iaIris; if (ia.iaAgente) c.iaAgente = ia.iaAgente; }
   if (e) {
     c.etapa = e.etapa; c.etapaCor = e.cor; c.etapaEntrada = e.entrada; c.etapaResultado = e.resultado;
     c.oppStatus = e.status; c.oppRespId = e.respId;
@@ -507,12 +509,13 @@ export function aplicarIaNaLista(
   for (let i = 0; i < lista.length; i++) {
     const c = lista[i];
     const e = ia.get(c.id);
-    const iaAtiva = e?.iaAtiva, iaStatus = e?.iaStatus, iaAtendendo = e?.iaAtendendo, iaIris = e?.iaIris;
+    const iaAtiva = e?.iaAtiva, iaStatus = e?.iaStatus, iaAtendendo = e?.iaAtendendo, iaIris = e?.iaIris, iaAgente = e?.iaAgente || undefined;
     // ausente e false são o mesmo para os campos novos (card montado antes deles não conta como mudança)
-    if (c.iaAtiva === iaAtiva && c.iaStatus === iaStatus && !!c.iaAtendendo === !!iaAtendendo && !!c.iaIris === !!iaIris) continue;
+    if (c.iaAtiva === iaAtiva && c.iaStatus === iaStatus && !!c.iaAtendendo === !!iaAtendendo && !!c.iaIris === !!iaIris
+      && (c.iaAgente || undefined) === iaAgente) continue;
     if (desconfiar(c)) continue;
     if (!out) out = lista.slice();
-    out[i] = { ...c, iaAtiva, iaStatus, iaAtendendo, iaIris };
+    out[i] = { ...c, iaAtiva, iaStatus, iaAtendendo, iaIris, iaAgente };
     mudadas.push(c.id);
   }
   return { lista: out ?? lista, mudadas };

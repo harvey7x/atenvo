@@ -178,5 +178,58 @@ export function seedWa(): WaContact[] {
         OUT('Sem problema, dona Cleusa! Deixamos seu contato em paz. Qualquer coisa, estamos por aqui.', '16:15', { tsISO: iso(agora - 1497 * min), id: 'wc-2', status: 'lida' }),
       ],
     },
+    /* ---- REMARKETING (28/11): clientes que pararam de responder à Iris e o HENRIQUE chamou pelo MURILLO CHIP.
+       Moram SÓ na aba Remarketing (iaAgente 'henrique'), fora do WhatsApp. Falas = as aprovadas do Henrique. ---- */
+    ...henriqueDemo(base, agora, min, iso),
+  ];
+}
+
+/* Henrique (remarketing) na demonstração: um respondendo, um já com o atendente e um que ainda não respondeu. */
+const HEN_AUDIO = (pron: string) => `Vou ser direto com ${pron}, tá? Eu vi que ${pron} andou procurando empréstimo em outras financeiras e esbarrou no que quase todo aposentado esbarra: `
+  + `o benefício sem margem. Chato, né? Mas fica tranquila, que isso tem jeito, e eu consigo te ajudar a aumentar essa margem. `
+  + `O primeiro caminho é a portabilidade dos seus consignados. Funciona assim: o banco Digio quita esses empréstimos, ou seja, ele compra a sua dívida e passa a cobrar no lugar do banco de hoje. `
+  + `O desconto continua na folha, do mesmo jeito, ${pron} continua pagando o mesmo valor que já paga, e ainda sobra um troco acima de mil e quinhentos reais, que cai na sua conta em até sete dias.`;
+function henriqueDemo(base: WaContact, agora: number, min: number, iso: (t: number) => string): WaContact[] {
+  const hen = { origemBot: true, agenteIa: 'henrique' as const };
+  const chip = { chip: 'MURILLO CHIP', canalAtual: 'MURILLO CHIP', canalId: 'wa-canal-murillo' };
+  return [
+    {
+      ...base, ...chip,
+      id: 'wa-rmk-aparecida', name: 'Aparecida Gomes da Silva', phone: '5551987770021', contatoId: 'wa-rmk-aparecida-ct',
+      time: '15:12', unread: 1, lastAtMs: agora - 6 * min, aguardando: true, aguardandoDesde: iso(agora - 6 * min),
+      etapa: 'REMARKETING', etapaCor: '#64748b', iaAtiva: true, iaStatus: 'ativa', iaAtendendo: true, iaAgente: 'henrique', status: 'Em atendimento',
+      last: 'Quero sim, como faço?', lastInter: 'há 6 min',
+      msgs: [
+        OUT('Oi, Aparecida, boa tarde! Tudo bem? Aqui é o Henrique, da CAF.', '14:58', { tsISO: iso(agora - 20 * min), id: 'hr-1', ...hen }),
+        OUT('', '14:58', { tsISO: iso(agora - 20 * min), id: 'hr-2', tipo: 'audio', transcricao: 'Dona Aparecida, ' + HEN_AUDIO('a senhora').replace(/^V/, 'v'), ...hen, ...({ seconds: 41 } as Partial<WaMessage>) }),
+        OUT('Posso te mostrar como fica no seu caso?', '14:59', { tsISO: iso(agora - 19 * min), id: 'hr-3', ...hen }),
+        IN('Quero sim, como faço?', '15:12', { tsISO: iso(agora - 6 * min), id: 'hr-4' }),
+      ],
+    },
+    {
+      ...base, ...chip,
+      id: 'wa-rmk-benedito', name: 'Benedito Alves Pereira', phone: '5551987770022', contatoId: 'wa-rmk-benedito-ct',
+      time: '11:52', unread: 0, lastAtMs: agora - 208 * min, respId: 'u-mock', resp: 'Você',
+      etapa: 'REMARKETING', etapaCor: '#64748b', iaAtiva: false, iaStatus: 'pausada', iaAgente: 'henrique', status: 'Em atendimento',
+      last: 'Recebi, seu Benedito! Agora falta só a conta de luz no seu nome.', lastInter: 'há 3 h',
+      msgs: [
+        OUT('Oi, Benedito, bom dia! Tudo bem? Aqui é o Henrique, da CAF.', '10:02', { tsISO: iso(agora - 318 * min), id: 'hb-1', ...hen }),
+        OUT('Posso te mostrar como fica no seu caso?', '10:03', { tsISO: iso(agora - 317 * min), id: 'hb-2', ...hen }),
+        IN('Pode mostrar', '10:30', { tsISO: iso(agora - 290 * min), id: 'hb-3' }),
+        IN('Mandei a foto da identidade', '11:40', { tsISO: iso(agora - 220 * min), id: 'hb-4' }),
+        OUT('Recebi, seu Benedito! Agora falta só a conta de luz no seu nome.', '11:52', { tsISO: iso(agora - 208 * min), id: 'hb-5' }),
+      ],
+    },
+    {
+      ...base, ...chip,
+      id: 'wa-rmk-zilda', name: 'Zilda Ramos Teixeira', phone: '5551987770023', contatoId: 'wa-rmk-zilda-ct',
+      time: '10:20', unread: 0, lastAtMs: agora - 300 * min,
+      etapa: 'REMARKETING', etapaCor: '#64748b', iaAtiva: true, iaStatus: 'ativa', iaAtendendo: true, iaAgente: 'henrique', status: 'Em atendimento',
+      last: 'Posso te mostrar como fica no seu caso?', lastInter: 'há 5 h',
+      msgs: [
+        OUT('Oi, Zilda, bom dia! Tudo bem? Aqui é o Henrique, da CAF.', '10:19', { tsISO: iso(agora - 301 * min), id: 'hz-1', ...hen }),
+        OUT('Posso te mostrar como fica no seu caso?', '10:20', { tsISO: iso(agora - 300 * min), id: 'hz-2', ...hen }),
+      ],
+    },
   ];
 }

@@ -83,6 +83,7 @@ const RelatoriosV2 = lazy(() => import('@/v2/pages/Relatorios'));
 const IntegracoesV2 = lazy(() => import('@/v2/pages/Integracoes'));
 const KanbanV2 = lazy(() => import('@/v2/pages/Kanban'));
 const PosVendaV2 = lazy(() => import('@/v2/pages/PosVenda'));
+const RemarketingHenriqueV2 = lazy(() => import('@/v2/pages/RemarketingHenrique'));
 const SupervisaoV2 = lazy(() => import('@/v2/pages/Supervisao'));
 // /whatsapp passa por um gate de viewport: celular → chat mobile (/m); desktop → inbox intocado.
 const GateWhatsApp = lazy(() => import('@/v2/mobile/GateWhatsApp'));
@@ -162,9 +163,10 @@ const routes: RouteObject[] = [
           // segue vivo por URL, fora do menu.
           { path: 'pos-venda', element: <Lz><GateWhatsApp modo="posvenda" /></Lz> },
           { path: 'pos-venda/painel', element: <Lz><PosVendaV2 /></Lz> },
-          // Remarketing fora do painel (aba removida a pedido do dono). Página Remarketing.tsx
-          // preservada (não deletada), só fora do menu/rota — reversível. Link antigo cai no WhatsApp.
-          { path: 'remarketing', element: <Navigate to="/whatsapp" replace /> },
+          // Remarketing do HENRIQUE (dono 28/11): o painel + as conversas dele (o mesmo inbox em modo 'remarketing',
+          // fora do WhatsApp). A página antiga Remarketing.tsx (Central de Operações) segue fora do menu/rota.
+          { path: 'remarketing', element: <Lz><RemarketingHenriqueV2 /></Lz> },
+          { path: 'remarketing/conversas', element: <Lz><GateWhatsApp modo="remarketing" /></Lz> },
           { path: 'agendamentos', element: <Lz><AgendamentosV2 /></Lz> },
           // Presenciais (dono 29/10): calendário dos atendimentos presenciais + aviso no grupo
           { path: 'presenciais', element: <Lz><PresenciaisV2 /></Lz> },

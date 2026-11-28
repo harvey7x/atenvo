@@ -366,8 +366,9 @@ export async function etapasPorContato(orgId: string, signal?: AbortSignal | nul
    funcionando, só sem o selo de IA. conversa_id é UNIQUE em ia_sessoes (uma sessão por conversa).
    iaAtiva reproduz a MESMA fórmula do botão do cabeçalho (iaDaLinha). ENXUTA: só
    dados->desativado_manual, não o `dados` inteiro (1,63 MB → ~0,3 MB por carga). */
-const SELECT_IA = 'conversa_id, status, canal_id, desativado_manual:dados->desativado_manual';
-type RowIa = { conversa_id: string; status: string | null; canal_id?: string | null; desativado_manual?: unknown };
+// agente (28/11): 'henrique' = remarketing (a conversa mora na aba Remarketing), 'helena' = pós-venda
+const SELECT_IA = 'conversa_id, status, canal_id, desativado_manual:dados->desativado_manual, agente:dados->>agente';
+type RowIa = { conversa_id: string; status: string | null; canal_id?: string | null; desativado_manual?: unknown; agente?: string | null };
 /** Números onde a IA atende agora (12/11, trava do envio). Best-effort: sem o RPC (migration ainda não
  *  aplicada) ou com erro, ninguém aparece como "Iris atendendo" — a lista segue igual à de antes. */
 async function canaisComIa(orgId: string): Promise<Map<string, boolean>> {

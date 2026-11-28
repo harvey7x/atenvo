@@ -104,6 +104,9 @@ export interface WaContact {
   iaAtendendo?: boolean;
   /** o número da sessão é da Iris (iris_config.ativo) — o selo diz "Iris"; senão, "IA". */
   iaIris?: boolean;
+  /** 28/11: qual IA cuida da conversa (ia_sessoes.dados.agente) — 'henrique' = remarketing (mora na aba Remarketing,
+   *  fora do WhatsApp), 'helena' = pós-venda; vazio = a Iris. */
+  iaAgente?: string | null;
   /** status BRUTO da sessão de IA: 'ativa' | 'pausada' | 'handoff' | 'concluida' | 'encerrada' (undefined/null = sem sessão). */
   iaStatus?: string | null;
   /** DEMO da barra de IA: etapa atual do fluxo (real vem do RPC ia_conversa_estado, não da lista). */

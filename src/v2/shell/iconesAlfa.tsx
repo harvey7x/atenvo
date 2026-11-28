@@ -47,6 +47,8 @@ export const ICONES_ALFA: Record<string, ReactNode> = {
   whatsapp: ic(<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />),
   // Pós-venda: cliente confirmado (fechado)
   'pos-venda': ic(<><path d="M2 21a8 8 0 0 1 13.292-6" /><circle cx="10" cy="8" r="5" /><path d="m16 19 2 2 4-4" /></>),
+  // Remarketing (28/11): o megafone — o Henrique chama de novo quem parou de responder
+  remarketing: ic(<><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>),
   presenciais: ic(<><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" /></>),
   // Tarefas: a lista conferida
   novidades: ic(<><path d="M12 3v3" /><path d="M12 18v3" /><path d="M3 12h3" /><path d="M18 12h3" /><path d="m5.6 5.6 2.1 2.1" /><path d="m16.3 16.3 2.1 2.1" /><path d="m5.6 18.4 2.1-2.1" /><path d="m16.3 7.7 2.1-2.1" /></>),

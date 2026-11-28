@@ -83,7 +83,7 @@ const LARGURA_ENCAIXE = 1440;
 const LARGURA_FIXA = 1100; // com a barra fixa (moldura): aberta a partir daqui
 const zonaDaLargura = (w: number): 'gaveta' | 'media' | 'larga' => (w <= LARGURA_CELULAR ? 'gaveta' : w < LARGURA_ENCAIXE ? 'media' : 'larga');
 /* telas que precisam de toda a largura: a barra começa recolhida nelas em qualquer tela (crítica 12/11) */
-const TELAS_DE_TRABALHO = /^\/(whatsapp|pos-venda|kanban|cobrancas\/planilha)(\/|$)/;
+const TELAS_DE_TRABALHO = /^\/(whatsapp|pos-venda|remarketing\/conversas|kanban|cobrancas\/planilha)(\/|$)/;
 /* atalho de teclado não age com o foco num campo de texto (Ctrl+, apagava o rascunho do WhatsApp) */
 const ehEditavel = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
@@ -119,6 +119,8 @@ const GRUPOS: GrupoNav[] = [
       { slug: 'whatsapp', rotulo: 'WhatsApp' }, // o nome que o dono usou ao pedir o Atendimento (11/11)
       // Pós-venda (dono 21/11): os clientes FECHADOS num atendimento próprio, fora da lista do WhatsApp
       { slug: 'pos-venda', rotulo: 'Pós-venda' },
+      // Remarketing (dono 28/11): o painel e as conversas do Henrique — só no Atenvo (o Henrique não existe na Reviza)
+      ...(!isRevizaMode ? [{ slug: 'remarketing', rotulo: 'Remarketing' }] : []),
       // Fila da Iris (dono 11/11): só para quem está liberado em fila_iris_config (os 5 atendentes + Murilo)
       { slug: 'fila-iris', rotulo: 'Fila da Iris', fila: true },
       { slug: 'presenciais', rotulo: 'Presenciais' },
@@ -1515,7 +1517,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
                 a cada troca de rota e quando a intro abre o palco */}
             {/* páginas cheias (kanban, inbox) gerenciam a própria altura — shell.css .pagina.cheia.
                 Rotas OFICIAIS estão na RAIZ desde o CORTE (/whatsapp, /kanban) — não mais em /v2/*. */}
-            <div className={/^\/(kanban|whatsapp|pos-venda|chat-equipe)(\/|$)/.test(location.pathname) ? 'pagina pg-entra cheia' : 'pagina pg-entra'} key={location.pathname}>
+            <div className={/^\/(kanban|whatsapp|pos-venda|remarketing\/conversas|chat-equipe)(\/|$)/.test(location.pathname) ? 'pagina pg-entra cheia' : 'pagina pg-entra'} key={location.pathname}>
               {!acessoCarregando && <CarregandoTela />}
               {acessoCarregando ? <div className="acesso-carregando" role="status" aria-label="Carregando seu acesso" />
                 : naoEncontrada ? <PaginaNaoEncontrada home={homeDaPessoa} rotuloHome={homeDaPessoa.startsWith('/cobrancas') ? 'Voltar ao Painel' : 'Voltar ao WhatsApp'} />
