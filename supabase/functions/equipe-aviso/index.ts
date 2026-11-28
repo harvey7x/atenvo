@@ -105,6 +105,9 @@ Deno.serve(async (req) => {
 
     // ---- processar a fila: UMA mensagem por cliente, no formato do Theo (dono 28/11), com a @menção do atendente ----
     if (!cfg.ativo || !cfg.grupo_jid) return json({ ok: true, pulado: 'aviso de equipe desligado ou sem grupo' });
+    // dono 28/11: nada de aviso no sábado, no domingo ou em feriado — só de segunda a sexta (calendário do Dashboard)
+    const { data: util } = await admin.rpc('dia_util_sp');
+    if (util !== true) return json({ ok: true, pulado: 'fim de semana ou feriado' });
     if (String(canal?.status_integracao ?? '') !== 'conectado') return json({ ok: true, pulado: 'número desconectado' });
     const { data: pend } = await admin.from('equipe_avisos_grupo').select('id, atendente_id, texto, tentativas')
       .eq('organizacao_id', cfg.organizacao_id).eq('status', 'aguardando').lt('tentativas', 5).order('criado_em', { ascending: true }).limit(LOTE);
