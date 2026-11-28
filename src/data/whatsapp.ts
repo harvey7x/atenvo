@@ -215,6 +215,7 @@ export function mapMensagens(rows: DbMsg[]): WaMessage[] {
       time: hhmm(m.enviada_em || m.recebida_em || m.criado_em),
       viaTelefone: m.origem === 'telefone',
       origemBot: m.origem === 'bot' || undefined,
+      agenteIa: (() => { const a = (m.metadados as { agente?: string } | null)?.agente; return a === 'iris' || a === 'henrique' || a === 'helena' ? a : undefined; })(),
       transcricao: (m.metadados as { transcricao?: string } | null)?.transcricao || undefined,
       doc: docDosMetadados(m.metadados as Record<string, unknown> | null) ?? undefined,
       minhaReacao: ((m.metadados as { minha_reacao?: string } | null)?.minha_reacao) || undefined,

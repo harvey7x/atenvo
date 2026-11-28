@@ -161,7 +161,8 @@ export function Bolha({ m, demo, nomeCliente, retryId, removendoId, semDestino, 
       {/* marca de mensagem AUTOMÁTICA: linha enxuta [glifo] Matheo · IA no lugar da assinatura —
           rolando o fio fica óbvio o que foi o bot vs um humano. Sem caixa; acento na borda da
           bolha via classe .bot (nunca preencher a bolha de cor). */}
-      {m.origemBot && <div className="bt-tag ia" title="Mensagem enviada automaticamente pela IA (Matheo). Mensagens sem esta marca foram escritas por uma pessoa."><span className="glifo" aria-hidden><IcBot /></span>Matheo<span className="suf">· IA</span></div>}
+      {/* 28/11: com metadados.agente o selo diz QUAL IA falou (Iris, Henrique no remarketing, Helena no pós-venda) */}
+      {m.origemBot && (() => { const nomeIa = m.agenteIa === 'henrique' ? 'Henrique' : m.agenteIa === 'helena' ? 'Helena' : m.agenteIa === 'iris' ? 'Iris' : 'Matheo'; return <div className="bt-tag ia" title={`Mensagem enviada automaticamente pela IA (${nomeIa}). Mensagens sem esta marca foram escritas por uma pessoa.`}><span className="glifo" aria-hidden><IcBot /></span>{nomeIa}<span className="suf">· IA</span></div>; })()}
       {m.quoted && (
         <div className="mq">
           <div className="rem">{m.quoted.remetente || (m.dir === 'out' ? 'Você' : nomeCliente)}</div>
