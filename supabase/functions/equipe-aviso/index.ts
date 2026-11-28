@@ -14,7 +14,7 @@ const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const EVO = (Deno.env.get('EVOLUTION_API_URL') ?? '').replace(/\/+$/, '');
 const EVO_KEY = Deno.env.get('EVOLUTION_API_KEY') ?? '';
-const LOTE = 6;          // mensagens por rodada (uma por atendente)
+const LOTE = 8;          // mensagens por rodada (uma por cliente, ~3 s entre elas)
 const PAUSA_MS = 3000;
 
 const cors = {
@@ -103,50 +103,34 @@ Deno.serve(async (req) => {
       return json({ ok: true, id: (r as Record<string, { id?: string }>)?.key?.id ?? null });
     }
 
-    // ---- processar a fila: UMA mensagem por atendente, com todos os clientes pendentes dele (o grupo não vira enxurrada) ----
+    // ---- processar a fila: UMA mensagem por cliente, no formato do Theo (dono 28/11), com a @menção do atendente ----
     if (!cfg.ativo || !cfg.grupo_jid) return json({ ok: true, pulado: 'aviso de equipe desligado ou sem grupo' });
     if (String(canal?.status_integracao ?? '') !== 'conectado') return json({ ok: true, pulado: 'número desconectado' });
     const { data: pend } = await admin.from('equipe_avisos_grupo').select('id, atendente_id, texto, tentativas')
-      .eq('organizacao_id', cfg.organizacao_id).eq('status', 'aguardando').lt('tentativas', 5).order('criado_em', { ascending: true }).limit(60);
-    const porAtendente = new Map<string, Aviso[]>();
-    for (const a of ((pend ?? []) as Aviso[])) {
-      const k = a.atendente_id ?? '-';
-      if (!porAtendente.has(k)) porAtendente.set(k, []);
-      porAtendente.get(k)!.push(a);
-    }
-    let mensagens = 0; let avisos = 0; let falhas = 0;
-    for (const [atendenteId, lista] of porAtendente) {
-      if (mensagens >= LOTE) break;
-      if (mensagens > 0) await dormir(PAUSA_MS);
-      const itens = lista.slice(0, 10);
-      let cabeca = 'Equipe'; let mencionados: string[] = [];
-      if (atendenteId !== '-') {
-        const { data: u } = await admin.from('usuarios').select('nome, telefone').eq('id', atendenteId).maybeSingle();
+      .eq('organizacao_id', cfg.organizacao_id).eq('status', 'aguardando').lt('tentativas', 5).order('criado_em', { ascending: true }).limit(LOTE);
+    let enviados = 0; let falhas = 0;
+    for (const [i, a] of ((pend ?? []) as Aviso[]).entries()) {
+      if (i > 0) await dormir(PAUSA_MS);
+      let mencionados: string[] = [];
+      if (a.atendente_id) {
+        const { data: u } = await admin.from('usuarios').select('telefone').eq('id', a.atendente_id).maybeSingle();
         const tel = String(u?.telefone ?? '').replace(/\D/g, '');
-        const nome = String(u?.nome ?? '').trim();
-        if (tel.length >= 10) { cabeca = '@' + tel + (nome ? ' (' + nome + ')' : ''); mencionados = [jidDe(tel)]; }
-        else if (nome) cabeca = nome;
+        if (tel.length >= 10 && a.texto.includes('@' + tel)) mencionados = [jidDe(tel)];
       }
-      const n = itens.length;
-      const texto = '⚠️ ' + cabeca + (n === 1 ? ' — cliente sem resposta:' : ' — ' + n + ' clientes sem resposta:') + '\n'
-        + itens.map((a, i) => (n === 1 ? '' : (i + 1) + '. ') + a.texto).join('\n');
       try {
         const r = await evo(`message/sendText/${encodeURIComponent(instancia)}`, {
-          method: 'POST', body: JSON.stringify({ number: cfg.grupo_jid, text: texto, ...(mencionados.length ? { mentioned: mencionados } : {}) }),
+          method: 'POST', body: JSON.stringify({ number: cfg.grupo_jid, text: a.texto, ...(mencionados.length ? { mentioned: mencionados } : {}) }),
         });
         const id = (r as Record<string, { id?: string }>)?.key?.id ?? null;
-        await admin.from('equipe_avisos_grupo').update({ status: 'enviado', enviado_em: new Date().toISOString(), message_id: id, erro: null })
-          .in('id', itens.map((a) => a.id));
-        mensagens++; avisos += n;
+        await admin.from('equipe_avisos_grupo').update({ status: 'enviado', enviado_em: new Date().toISOString(), message_id: id, erro: null, tentativas: a.tentativas + 1 }).eq('id', a.id);
+        enviados++;
       } catch (e) {
         const msg = String((e as Error)?.message ?? e).slice(0, 300);
-        for (const a of itens) {
-          await admin.from('equipe_avisos_grupo').update({ erro: msg, tentativas: a.tentativas + 1, status: a.tentativas + 1 >= 5 ? 'falhou' : 'aguardando' }).eq('id', a.id);
-        }
+        await admin.from('equipe_avisos_grupo').update({ erro: msg, tentativas: a.tentativas + 1, status: a.tentativas + 1 >= 5 ? 'falhou' : 'aguardando' }).eq('id', a.id);
         falhas++;
       }
     }
-    return json({ ok: true, mensagens, avisos, falhas, grupo: cfg.grupo_nome });
+    return json({ ok: true, enviados, falhas, grupo: cfg.grupo_nome });
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e).slice(0, 300) }, 500);
   }

@@ -33,7 +33,7 @@ alter table public.equipe_avisos_grupo enable row level security;
 -- (sem políticas: só a função, com a chave de serviço, lê e escreve)
 
 -- Enfileira um aviso para a equipe sobre uma conversa. Dedupe: o mesmo motivo na mesma conversa só repete depois de 24 h.
--- Grava a linha do cliente; a função equipe-aviso junta as linhas por atendente numa mensagem (@telefone de usuarios, ou o nome).
+-- Grava a MENSAGEM pronta (formato do Theo); a função equipe-aviso manda uma por cliente, com a @menção do atendente quando ele tem telefone.
 -- Devolve o id (ou o já existente).
 create or replace function public.equipe_aviso_enfileirar(p_conversa uuid, p_atendente uuid, p_motivo text, p_resumo text default null)
 returns uuid
@@ -57,14 +57,24 @@ begin
   select nome, regexp_replace(coalesce(telefone, ''), '\D', '', 'g') as tel into u from public.usuarios where id = c.atendente_id;
   select greatest(0, round(extract(epoch from (now() - max(m.criado_em))) / 3600))::int into v_horas
     from public.mensagens m where m.conversa_id = p_conversa and m.direcao = 'entrada';
-  v_tel := regexp_replace(c.telefone, '\D', '', 'g');
-  v_tel := case when length(v_tel) >= 8 then '(' || substr(v_tel, 3, 2) || ') ••••-' || right(v_tel, 4) else '' end;
   v_resumo := nullif(left(regexp_replace(btrim(coalesce(p_resumo, '')), '\s+', ' ', 'g'), 240), '');
-  -- a LINHA deste cliente (a função equipe-aviso junta as linhas de cada atendente numa mensagem só, com o @ dele no alto)
-  v_texto := '*' || c.nome || '*' || case when v_tel <> '' then ' ' || v_tel else '' end
-          || ' — sem resposta há ' || coalesce(v_horas, 0) || ' h'
-          || case when v_resumo is not null then E', perguntando: "' || v_resumo || '"' else '' end
-          || E'\n   https://atenvo-cs4.pages.dev/whatsapp?conversa=' || p_conversa::text;
+  -- a MENSAGEM inteira, no formato do dono (28/11: "Theo, supervisor IA, com um emoji de supervisor; abaixo 'marcação para a
+  -- Juliana', sem o número dela; você tem um cliente sem resposta, o nome, o número e o motivo; e 'retorne esse cliente'").
+  -- A marcação com @ precisa do telefone do atendente (usuarios.telefone): o WhatsApp mostra "@Juliana", não o número.
+  -- Sem telefone, sai o nome em negrito. O número do CLIENTE sai inteiro (grupo interno da equipe).
+  v_tel := regexp_replace(c.telefone, '\D', '', 'g');
+  v_tel := case when length(v_tel) = 13 and left(v_tel, 2) = '55' then '(' || substr(v_tel, 3, 2) || ') ' || substr(v_tel, 5, 5) || '-' || right(v_tel, 4)
+                when length(v_tel) = 12 and left(v_tel, 2) = '55' then '(' || substr(v_tel, 3, 2) || ') ' || substr(v_tel, 5, 4) || '-' || right(v_tel, 4)
+                when v_tel <> '' then v_tel else 'sem número' end;
+  v_texto := E'🧑‍💼 *Theo — Supervisor IA*\n\n'
+          || 'Marcação para ' || case when u.tel is not null and length(u.tel) >= 10 then '@' || u.tel else '*' || coalesce(u.nome, 'equipe') || '*' end || E'\n\n'
+          || E'Você tem um cliente sem resposta:\n'
+          || '👤 *' || c.nome || E'*\n'
+          || '📱 ' || v_tel || E'\n'
+          || '💬 Motivo: ' || coalesce('"' || v_resumo || '"', 'o cliente escreveu e ninguém respondeu') || E'\n'
+          || '⏱️ Sem resposta há ' || coalesce(v_horas, 0) || E' h\n\n'
+          || E'Por favor, retorne esse cliente o quanto antes.\n'
+          || '🔗 https://atenvo-cs4.pages.dev/whatsapp?conversa=' || p_conversa::text;
   insert into public.equipe_avisos_grupo (organizacao_id, conversa_id, contato_id, atendente_id, motivo, resumo, texto)
   values (c.organizacao_id, p_conversa, c.contato_id, c.atendente_id, p_motivo, v_resumo, v_texto)
   returning id into v_id;
