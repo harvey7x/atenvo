@@ -517,3 +517,7 @@ verify_jwt = false
 # contato-foto: a foto real do WhatsApp do cliente — a tela (login conferido dentro) e o agendador (x-fotos-secret).
 [functions.contato-foto]
 verify_jwt = false
+
+# equipe-aviso: avisos da equipe no grupo do WhatsApp (agendador com x-equipe-secret; admin logado conferido dentro).
+[functions.equipe-aviso]
+verify_jwt = false
