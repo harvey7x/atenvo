@@ -153,7 +153,6 @@ Deno.serve(async (req) => {
         falhas++;
       }
     }
-    return json({ ok: true, enviados, falhas, grupo: cfg.grupo_nome });
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e).slice(0, 300) }, 500);
   }
