@@ -40,6 +40,24 @@ async function evo(path: string, init?: RequestInit): Promise<Record<string, unk
   return (j ?? {}) as Record<string, unknown>;
 }
 const jidDe = (tel: string) => tel.replace(/\D/g, '') + '@s.whatsapp.net';
+/** chave do celular brasileiro sem o nono dígito (o WhatsApp guarda 55 51 9xxxx-xxxx de muitos números como 55 51 xxxx-xxxx) */
+const chaveTel = (t: string) => { const d = String(t ?? '').replace(/\D/g, ''); return d.length === 13 && d.startsWith('55') && d[4] === '9' ? d.slice(0, 4) + d.slice(5) : d; };
+/** 28/11: o grupo DOCUMENTOS CLIENTES CAF é endereçado por LID (identificador oculto): para a marcação aparecer como
+ *  "@Juliana", o texto leva "@<lid>" e o mentioned leva "<lid>@lid". O participante traz os dois (id = lid, phoneNumber). */
+async function lidsDoGrupo(instancia: string, grupoJid: string): Promise<Map<string, string>> {
+  const mapa = new Map<string, string>();
+  try {
+    // (o /group/participants desta Evolution não traz o telefone; o fetchAllGroups com participantes traz id = lid + phoneNumber)
+    const todos = await evo(`group/fetchAllGroups/${encodeURIComponent(instancia)}?getParticipants=true`, { method: 'GET' });
+    const g = (Array.isArray(todos) ? todos : []).find((x) => (x as Record<string, unknown>)?.id === grupoJid) as Record<string, unknown> | undefined;
+    const ps = (Array.isArray(g?.participants) ? g!.participants : []) as Array<Record<string, unknown>>;
+    for (const p of ps) {
+      const id = String(p.id ?? ''); const tel = String(p.phoneNumber ?? '').split('@')[0].replace(/\D/g, '');
+      if (id.endsWith('@lid') && tel) mapa.set(chaveTel(tel), id);
+    }
+  } catch { /* sem o mapa: a marcação vai pelo telefone */ }
+  return mapa;
+}
 
 type Cfg = { organizacao_id: string; canal_id: string | null; grupo_jid: string | null; grupo_nome: string | null; ativo: boolean };
 type Aviso = { id: string; atendente_id: string | null; texto: string; tentativas: number };
@@ -90,9 +108,27 @@ Deno.serve(async (req) => {
       return json({
         ok: true, numero: canal?.nome_interno, grupos: lista.map((g) => ({
           id: g.id, nome: g.subject, tamanho: g.size ?? (Array.isArray(g.participants) ? (g.participants as unknown[]).length : null),
-          participantes: (Array.isArray(g.participants) ? g.participants as Array<Record<string, unknown>> : []).map((p) => ({ id: p.id, admin: p.admin ?? null })),
+          // (28/11: o grupo é por LID — o participante traz o identificador oculto e, nas versões novas, o telefone junto)
+          participantes: (Array.isArray(g.participants) ? g.participants as Array<Record<string, unknown>> : []),
         })),
       });
+    }
+
+    // LID de cada número (o grupo marca as pessoas pelo identificador oculto, não pelo telefone) — só consulta, não envia
+    if (acao === 'numeros') {
+      const nums = (Array.isArray((body as { numeros?: unknown }).numeros) ? (body as { numeros: unknown[] }).numeros : []).map((n) => String(n).replace(/\D/g, '')).filter((n) => n.length >= 10);
+      const r = await evo(`chat/whatsappNumbers/${encodeURIComponent(instancia)}`, { method: 'POST', body: JSON.stringify({ numbers: nums }) });
+      return json({ ok: true, resultado: r });
+    }
+
+    if (acao === 'marcacoes') {
+      if (!cfg.grupo_jid) return json({ error: 'Grupo não configurado.' }, 400);
+      const lids = await lidsDoGrupo(instancia, cfg.grupo_jid);
+      const { data: us } = await admin.from('usuarios').select('nome, telefone').eq('ativo', true);
+      return json({ ok: true, participantes_com_lid: lids.size, usuarios: ((us ?? []) as Array<{ nome: string; telefone: string | null }>).map((u) => {
+        const tel = String(u.telefone ?? '').replace(/\D/g, '');
+        return { nome: u.nome, tem_telefone: tel.length >= 10, no_grupo: !!lids.get(chaveTel(tel)) };
+      }) });
     }
 
     if (acao === 'teste') {
@@ -112,17 +148,22 @@ Deno.serve(async (req) => {
     const { data: pend } = await admin.from('equipe_avisos_grupo').select('id, atendente_id, texto, tentativas')
       .eq('organizacao_id', cfg.organizacao_id).eq('status', 'aguardando').lt('tentativas', 5).order('criado_em', { ascending: true }).limit(LOTE);
     let enviados = 0; let falhas = 0;
+    const lids = (pend ?? []).length ? await lidsDoGrupo(instancia, cfg.grupo_jid) : new Map<string, string>();
     for (const [i, a] of ((pend ?? []) as Aviso[]).entries()) {
       if (i > 0) await dormir(PAUSA_MS);
-      let mencionados: string[] = [];
+      let mencionados: string[] = []; let texto = a.texto;
       if (a.atendente_id) {
         const { data: u } = await admin.from('usuarios').select('telefone').eq('id', a.atendente_id).maybeSingle();
         const tel = String(u?.telefone ?? '').replace(/\D/g, '');
-        if (tel.length >= 10 && a.texto.includes('@' + tel)) mencionados = [jidDe(tel)];
+        if (tel.length >= 10 && texto.includes('@' + tel)) {
+          const lid = lids.get(chaveTel(tel));
+          if (lid) { texto = texto.split('@' + tel).join('@' + lid.split('@')[0]); mencionados = [lid]; }
+          else mencionados = [jidDe(tel)];
+        }
       }
       try {
         const r = await evo(`message/sendText/${encodeURIComponent(instancia)}`, {
-          method: 'POST', body: JSON.stringify({ number: cfg.grupo_jid, text: a.texto, ...(mencionados.length ? { mentioned: mencionados } : {}) }),
+          method: 'POST', body: JSON.stringify({ number: cfg.grupo_jid, text: texto, ...(mencionados.length ? { mentioned: mencionados } : {}) }),
         });
         const id = (r as Record<string, { id?: string }>)?.key?.id ?? null;
         await admin.from('equipe_avisos_grupo').update({ status: 'enviado', enviado_em: new Date().toISOString(), message_id: id, erro: null, tentativas: a.tentativas + 1 }).eq('id', a.id);
