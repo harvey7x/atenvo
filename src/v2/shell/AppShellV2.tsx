@@ -26,8 +26,6 @@ import { BomDia } from '../components/BomDia';
 import { prepararBomDia, useModoBomDia } from '@/data/bomDia';
 import { AssistenteBalao, vozLiberadaPara } from '../components/AssistenteBalao';
 import { LembreteAviso } from '../components/LembreteAviso';
-import { AvisoIris } from '../components/AvisoIris';
-import { AvisoMarcacao } from '../components/AvisoMarcacao';
 import { AvisoRecado } from '../components/AvisoRecado';
 import { AvisoMensagemEquipe, BotaoMensagemEquipe } from '../components/AvisoMensagemEquipe';
 import { ComparadorVisual } from '../components/ComparadorVisual';
@@ -1555,10 +1553,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
         <LembreteAviso oculto={bomDia !== null} ativo={vozLiberadaPara(user?.id)} />
         {/* Recado do administrador (dono 12/11): o pedido para o atendente (no meio da tela) e a resposta dele, em qualquer página */}
         <AvisoRecado oculto={bomDia !== null} acesso={acessoFila} />
-        {/* Aviso da Iris (dono 12/11): "a Iris passou para você" em qualquer página; acima do lembrete */}
-        <AvisoIris oculto={bomDia !== null} acesso={acessoFila} />
-        {/* Marcação vencida (dono 16/11): no meio da tela, em qualquer página, até o atendente atualizar ou tirar a marcação */}
-        <AvisoMarcacao oculto={bomDia !== null} acesso={acessoFila} />
+        {/* 28/11 (dono: "remove esses avisos"): saíram da tela o "A Iris passou para você" (AvisoIris) e o "Marcação vencida"
+            no meio da tela (AvisoMarcacao). Os componentes seguem no repositório; a Fila da Iris continua mostrando as marcações. */}
         {/* Mensagem do Murillo (dono 13/11): no meio da tela de quem recebeu, em qualquer página, até o "Ok, entendi" */}
         <AvisoMensagemEquipe oculto={bomDia !== null} />
         {/* prévia da repaginada (27/10): comparador Antes/Depois, só no demo LOCAL
