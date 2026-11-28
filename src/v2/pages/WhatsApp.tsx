@@ -1959,17 +1959,25 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
               {inbox.iaTrava ? (
                 /* trava do envio (dono, 12/11): com a Iris atendendo, o atendente não interrompe sem pausar.
                    O botão pausa a Iris nesta conversa e destrava a caixa; quem pausou fica registrado. */
-                <div className="wa-trava-ia" role="region" aria-label={inbox.iaTravaIris ? 'A Iris está atendendo' : 'A IA está atendendo'}>
+                (() => {
+                  // 28/11 (dono): a trava diz QUEM atende — o Henrique (remarketing), a Helena (pós-venda), a Iris ou a IA
+                  const ag = current.iaAgente === 'henrique' ? { quem: 'o Henrique', Quem: 'O Henrique', dele: 'dele', ele: 'Ele' }
+                    : current.iaAgente === 'helena' ? { quem: 'a Helena', Quem: 'A Helena', dele: 'dela', ele: 'Ela' }
+                    : inbox.iaTravaIris ? { quem: 'a Iris', Quem: 'A Iris', dele: 'dela', ele: 'Ela' } : { quem: 'a IA', Quem: 'A IA', dele: 'dela', ele: 'Ela' };
+                  return (
+                <div className="wa-trava-ia" role="region" aria-label={`${ag.Quem} está atendendo`}>
                   <span className="glifo" aria-hidden><IcBot /></span>
                   <span className="dot" aria-hidden />
                   <div className="tx">
-                    <b>{inbox.iaTravaIris ? 'A Iris está atendendo este cliente' : 'A IA está atendendo este cliente'}</b>
-                    <span>{iaAguardaVivo ? 'Ela pediu um atendente. ' : ''}Para escrever, pause o atendimento dela. Fica registrado que você pausou.</span>
+                    <b>{ag.Quem} está atendendo este cliente</b>
+                    <span>{iaAguardaVivo ? `${ag.ele} pediu um atendente. ` : ''}Para escrever, pause o atendimento {ag.dele}. Fica registrado que você pausou.</span>
                   </div>
                   <button type="button" className="bt" disabled={inbox.pausandoIa} onClick={() => { void inbox.pausarIaParaResponder(); }}>
-                    {inbox.pausandoIa ? 'Pausando…' : inbox.iaTravaIris ? 'Pausar a Iris e responder' : 'Pausar a IA e responder'}
+                    {inbox.pausandoIa ? 'Pausando…' : `Pausar ${ag.quem} e responder`}
                   </button>
                 </div>
+                  );
+                })()
               ) : (
               <div className={'cmsg' + (notaAtiva ? ' cmsg-nota' : '')}>
                 <textarea
