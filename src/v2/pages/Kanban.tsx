@@ -997,7 +997,10 @@ export default function KanbanV2() {
   }
 
   return (
-    <div className="kb-pg kb-pro">
+    /* data-carregando-proprio (29/11, "Kanban só carrega"): o Kanban já tem a sua espera (CarregandoKanban, até os cards
+       chegarem); depois disso o quadro está pronto, e as buscas de enfeite (fichas, não lidas, campos) não podem pôr o
+       cartão da casca na frente dele */
+    <div className="kb-pg kb-pro" data-carregando-proprio>
       {/* crítica 12/11: título sozinho, como na Cobrança (a explicação fica no title do título);
           a busca desceu para a barra de filtros — no topo fica só a ação principal */}
       <div className="ph sobe">

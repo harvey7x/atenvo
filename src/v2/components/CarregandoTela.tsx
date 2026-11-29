@@ -49,6 +49,8 @@ export function CarregandoTela() {
   // para conferir o cartão com calma (prévia/varredura): localStorage 'reviza-forcar-carregando' = '1'
   let forcar = false; try { forcar = localStorage.getItem('reviza-forcar-carregando') === '1'; } catch { /* sem storage */ }
   if (!mostra && !forcar) return null;
+  // a tela que tem a sua própria espera (ou já está pronta e marcada) tira este cartão da frente, mesmo depois de aberto
+  if (!forcar && typeof document !== 'undefined' && document.querySelector('[data-carregando-proprio]')) return null;
   const [t, d] = TITULO.find(([re]) => re.test(pathname))?.slice(1) as [string, string] | undefined ?? PADRAO;
   return (
     <div className="ct-carr" role="status" aria-live="polite">
