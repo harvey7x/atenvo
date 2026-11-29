@@ -30,7 +30,10 @@ export default function Agenda() {
   const { currentOrg } = useOrg();
   const hoje = diaSP(new Date());
   const [visao, setVisao] = useState<Visao>('semana');
-  const [dia, setDia] = useState(hoje);
+  // 29/11 (dono: "o que o Theo agendar tem que aparecer aqui pra gente já"): no sábado e no domingo a semana já abre na próxima (a equipe liga de
+  // segunda a sexta, então as ligações marcadas estão lá)
+  const inicioPadrao = (() => { const w = new Date(`${hoje}T12:00:00Z`).getUTCDay(); return w === 6 ? somaDias(hoje, 2) : w === 0 ? somaDias(hoje, 1) : hoje; })();
+  const [dia, setDia] = useState(inicioPadrao);
   const [soMinhas, setSoMinhas] = useState(false);
   const [editando, setEditando] = useState<NovaReuniao | null>(() => (params.get('nova') ? novaPadrao(hoje, params.get('conversa'), params.get('cliente'), params.get('titulo'), user?.id ?? null) : null));
   const aberto = params.get('reuniao');
@@ -63,7 +66,7 @@ export default function Agenda() {
         <div className="agd-ctrl">
           <div className="agd-nav">
             <BotaoSec mini aria-label="Anterior" onClick={() => mover(-1)}>‹</BotaoSec>
-            <BotaoSec mini onClick={() => setDia(hoje)}>Hoje</BotaoSec>
+            <BotaoSec mini onClick={() => setDia(inicioPadrao)}>Hoje</BotaoSec>
             <BotaoSec mini aria-label="Próximo" onClick={() => mover(1)}>›</BotaoSec>
           </div>
           <Segmentado<Visao> rotulo="Como ver" valor={visao} aoMudar={setVisao}
