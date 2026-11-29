@@ -120,7 +120,8 @@ const GRUPOS: GrupoNav[] = [
       // Remarketing (dono 28/11): o painel e as conversas do Henrique — só no Atenvo (o Henrique não existe na Reviza)
       ...(!isRevizaMode ? [{ slug: 'remarketing', rotulo: 'Remarketing' }] : []),
       // Fila da Iris (dono 11/11): só para quem está liberado em fila_iris_config (os 5 atendentes + Murilo)
-      { slug: 'fila-iris', rotulo: 'Fila da Iris', fila: true },
+      // dono 28/11: a Fila saiu de cena; a mesma rota mostra a Planilha de clientes
+      { slug: 'fila-iris', rotulo: 'Planilha de clientes', fila: true },
       { slug: 'presenciais', rotulo: 'Presenciais' },
       // Agenda (26/11): reuniões, ligações e retornos — o calendário que a equipe usava no sistema de antes
       ...(temRecurso('agenda') ? [{ slug: 'agenda', rotulo: 'Agenda' }] : []),
@@ -452,6 +453,7 @@ const APELIDOS: Record<string, string[]> = {
   'cobrancas/registros': ['auditoria', 'historico', 'log'],
   'cobrancas/usuarios': ['equipe', 'acessos', 'permissoes', 'senhas'],
   whatsapp: ['whatsapp', 'inbox', 'chat', 'mensagens', 'atendimento'],
+  'fila-iris': ['fila', 'fila da iris', 'iris'],
   presenciais: ['agenda', 'visitas', 'atendimento presencial'],
   tarefas: ['afazeres', 'pendencias', 'lembretes', 'checklist', 'prazos'],
   scripts: ['respostas prontas', 'modelos', 'textos'],
@@ -1554,7 +1556,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
         {/* Recado do administrador (dono 12/11): o pedido para o atendente (no meio da tela) e a resposta dele, em qualquer página */}
         <AvisoRecado oculto={bomDia !== null} acesso={acessoFila} />
         {/* 28/11 (dono: "remove esses avisos"): saíram da tela o "A Iris passou para você" (AvisoIris) e o "Marcação vencida"
-            no meio da tela (AvisoMarcacao). Os componentes seguem no repositório; a Fila da Iris continua mostrando as marcações. */}
+            no meio da tela (AvisoMarcacao). Os componentes seguem no repositório. A tela da Fila também saiu (a rota
+            /fila-iris mostra a Planilha de clientes): as marcações da Fila não aparecem em nenhuma tela agora. */}
         {/* Mensagem do Murillo (dono 13/11): no meio da tela de quem recebeu, em qualquer página, até o "Ok, entendi" */}
         <AvisoMensagemEquipe oculto={bomDia !== null} />
         {/* prévia da repaginada (27/10): comparador Antes/Depois, só no demo LOCAL

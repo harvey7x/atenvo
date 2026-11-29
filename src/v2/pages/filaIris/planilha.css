@@ -1,0 +1,273 @@
+/* ============================================================
+   Planilha de clientes (prefixo pcl-) — a aba da Fila da Iris (dono 28/11). A mesma linguagem da fila: cartão com fio,
+   só tokens do v2 (claro e escuro), títulos e conteúdo centralizados (só o Cliente à esquerda — regra do dono).
+   Cor só onde há significado: a situação pinta a linha de leve e a pílula da situação forte
+     Pendente = amarelo · Só falta assinar = laranja · Fechado = verde · Não deu para fechar = vermelho.
+   O vermelho de contorno fica para a observação que falta.
+   ============================================================ */
+.v2 .fi {
+  /* escuro (o padrão): tintas sobre o cartão; o claro tem as cores exatas do dono logo abaixo */
+  --pcl-pend-l: rgba(250, 204, 21, .085); --pcl-pend-c: rgba(250, 204, 21, .27); --pcl-pend-pt: #F2C230;
+  --pcl-ass-l: rgba(251, 146, 60, .095); --pcl-ass-c: rgba(251, 146, 60, .29); --pcl-ass-pt: #F59A52;
+  --pcl-fec-l: rgba(52, 199, 123, .085); --pcl-fec-c: rgba(52, 199, 123, .27); --pcl-fec-pt: #3DBE7A;
+  --pcl-nao-l: rgba(244, 91, 105, .095); --pcl-nao-c: rgba(244, 91, 105, .29); --pcl-nao-pt: #EE5D69;
+  --pcl-sit-tx: var(--txt); --pcl-sit-sub: var(--txt-2); --pcl-sit-seta: rgba(var(--tint), .6);
+  --pcl-cartao: var(--vidro-a);
+  /* o fundo chapado do cartão (o vidro pode ser translúcido em outro tema): o que gruda ao rolar não deixa nada por baixo */
+  --pcl-fundo: linear-gradient(var(--pcl-cartao), var(--pcl-cartao)), var(--base);
+  --pcl-fio: rgba(var(--tint), .06);
+  --pcl-ctl: rgba(var(--tint), .12);
+  --pcl-ctl-hover: rgba(var(--tint), .22);
+  --pcl-link: var(--cor-acento-txt, var(--azul));
+  --pcl-azul-suave: rgba(var(--azul-rgb), .14);
+  --pcl-ok: #4CC38A;
+}
+:root[data-tema="light"] .v2 .fi {
+  --pcl-pend-l: #FFF4C7; --pcl-pend-c: #FCE291; --pcl-pend-pt: #E3AE12;
+  --pcl-ass-l: #FFE7D4; --pcl-ass-c: #FDCAA4; --pcl-ass-pt: #EE8A3C;
+  --pcl-fec-l: #E3F5EA; --pcl-fec-c: #BEE8CE; --pcl-fec-pt: #2FA866;
+  --pcl-nao-l: #FDE2E4; --pcl-nao-c: #F7C0C4; --pcl-nao-pt: #DC4653;
+  --pcl-sit-tx: #141210; --pcl-sit-sub: rgba(20, 18, 16, .62); --pcl-sit-seta: rgba(20, 18, 16, .55);
+  --pcl-cartao: #FFFFFF;
+  --pcl-link: #1F56B8;
+  --pcl-azul-suave: #E3EEFF;
+  --pcl-ok: #17773F;
+}
+
+/* ---------------------------------------------------------------- a planilha (a raiz é .pcl: .fp é da página pública do
+   formulário, que pinta fundo, margem e campos — carregada na mesma sessão, ela vazava para cá) */
+.v2 .fi .pcl { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.v2 .fi .pcl-topo { flex: none; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; }
+.v2 .fi .pcl-topo-tx { min-width: 0; }
+.v2 .fi .pcl-titulo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.v2 .fi .pcl-titulo h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--txt); }
+.v2 .fi .pcl-dia { display: inline-flex; align-items: center; gap: 4px; }
+.v2 .fi .pcl-dia-bt {
+  width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: var(--r-ctl, 8px); cursor: pointer;
+  border: 1px solid var(--pcl-ctl); background: rgba(var(--tint), .03); color: var(--txt-2);
+  transition: background-color .12s ease, color .12s ease, border-color .12s ease;
+}
+.v2 .fi .pcl-dia-bt:hover:not(:disabled) { background: rgba(var(--tint), .07); border-color: var(--pcl-ctl-hover); color: var(--txt); }
+.v2 .fi .pcl-dia-bt:disabled { opacity: .4; cursor: default; }
+.v2 .fi .pcl-dia-rot { min-width: 124px; padding: 0 4px; text-align: center; font-size: 13px; font-weight: 600; color: var(--txt); font-variant-numeric: tabular-nums; }
+.v2 .fi .pcl-hoje {
+  height: 26px; padding: 0 11px; border-radius: 13px; cursor: pointer;
+  border: 1px solid rgba(var(--azul-rgb), .35); background: var(--pcl-azul-suave); color: var(--pcl-link);
+  font: inherit; font-size: 12px; font-weight: 600;
+}
+.v2 .fi .pcl-hoje:hover { border-color: rgba(var(--azul-rgb), .6); }
+.v2 .fi .pcl-janela { min-height: 18px; margin-top: 4px; font-size: 12px; color: var(--txt-3); }
+.v2 .fi .pcl-quem { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--txt-3); }
+.v2 .fi .pcl-quem .pcl-sel-caixa { width: 184px; }
+.v2 .fi .pcl-quem .pcl-sel { height: 32px; font-size: 13px; color: var(--txt); }
+
+/* ---------------------------------------------------------------- o cartão da tabela */
+.v2 .fi .pcl-cartao { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* o fio do cartão fica por cima do cabeçalho e da coluna do cliente, que grudam ao rolar */
+.v2 .fi .pcl-cartao.vidro::before { z-index: 4; }
+.v2 .fi .pcl-cartao-cab {
+  flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px;
+  min-height: 52px; padding: 10px 16px; border-bottom: 1px solid var(--linha);
+}
+.v2 .fi .pcl-rolo { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+/* à esquerda do cabeçalho do cartão: a parte (Do dia · Para resolver) e "Buscar cliente" (a busca da Fila: .fi-busca) */
+.v2 .fi .pcl-cab-esq { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; min-width: 0; }
+.v2 .fi .pcl-busca { width: 232px; height: 30px; }
+/* a tabela desenha de 150 em 150: no fim, quantas estão na tela e o botão para mais (rolando até perto dele, entram sozinhas) */
+.v2 .fi .pcl-mais { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 16px 18px; font-size: 12px; color: var(--txt-3); }
+/* a linha que o aviso pediu ("Ver na planilha") acende um instante */
+.v2 .fi .pcl-tab tbody tr[data-destaque] td { animation: pcl-acende 2.4s ease-out; }
+@keyframes pcl-acende {
+  0%, 35% { box-shadow: inset 0 0 0 999px rgba(var(--azul-rgb), .16); }
+  100% { box-shadow: inset 0 0 0 999px rgba(var(--azul-rgb), 0); }
+}
+
+/* os números do topo do cartão: um ponto de cor e a contagem */
+.v2 .fi .pcl-chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; list-style: none; }
+.v2 .fi .pcl-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 8px; border-radius: 12px; white-space: nowrap;
+  border: 1px solid rgba(var(--tint), .10); background: rgba(var(--tint), .03); font-size: 11.5px; color: var(--txt-2);
+}
+.v2 .fi .pcl-chip i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pcl-pt, transparent); }
+.v2 .fi .pcl-chip b { font-weight: 600; color: var(--txt); font-variant-numeric: tabular-nums; }
+.v2 .fi .pcl-chip[data-tipo="pendente"] { --pcl-pt: var(--pcl-pend-pt); }
+.v2 .fi .pcl-chip[data-tipo="falta_assinar"] { --pcl-pt: var(--pcl-ass-pt); }
+.v2 .fi .pcl-chip[data-tipo="fechado"] { --pcl-pt: var(--pcl-fec-pt); }
+.v2 .fi .pcl-chip[data-tipo="nao_deu"] { --pcl-pt: var(--pcl-nao-pt); }
+.v2 .fi .pcl-chip[data-tipo="sem_cor"] i { border: 1.5px solid rgba(var(--tint), .38); }
+.v2 .fi .pcl-chip[data-tipo="sem_obs"] i { border: 1.5px dashed rgba(var(--rubro-rgb), .7); }
+.v2 .fi .pcl-chip[data-alerta] { border-color: rgba(var(--rubro-rgb), .32); color: var(--rubro); }
+.v2 .fi .pcl-chip[data-alerta] b { color: var(--rubro); }
+
+/* ---------------------------------------------------------------- a tabela
+   A régua global das tabelas (repaginada/fundação) usa :not(#id) no thead/tbody: aqui dois :not(#…) a mais para a
+   planilha ganhar sem !important. As células têm fundo próprio (o cartão + a cor da linha + o passar do mouse) para
+   o cabeçalho e a coluna do cliente grudarem ao rolar sem deixar o conteúdo aparecer por baixo. */
+/* larguras medidas na Inter (28/11): "Não deu para fechar" 600 12px = 118 px, "Mensagem" 12px = 63, "30/11 14:00" 12px = 67,
+   telefone 12,5px = 97. As listas têm 18 px dos DOIS lados (a seta mora num deles): o texto fica no centro do título.
+   Situação 172 − 12 da célula − 2 do fio − 36 = 122 ≥ 118; Contato 116 → 66 ≥ 63; Horário 128: o botão (~81) no centro e o
+   x de 16 px encostado à direita sem tocar nele. Sem o CPF (dono 28/11). Conversa 80 (28/11: o título "CONVERSA", ~62 px
+   em caixa alta, cabe nos 64 entre os 8 px de cada lado; o "Abrir" de antes cabia em 52). A tabela cabe num espaço de
+   1066 px com a Observação de pelo menos 172 px: 200 + 116 + 128 + 116 + 172 + 80 + 172 = 984; com "Todas" (+104 da
+   Atendente) o Cliente cede 22 px: 1066. Mais estreito que isso, a tabela rola de lado com o Cliente grudado */
+.v2 .fi .pcl-tab { width: 100%; min-width: 984px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.v2 .fi .pcl-tab[data-todas] { min-width: 1066px; }
+.v2 .fi .pcl-col-cli { width: 200px; }
+.v2 .fi .pcl-tab[data-todas] .pcl-col-cli { width: 178px; }
+.v2 .fi .pcl-col-at { width: 104px; }
+.v2 .fi .pcl-col-fone { width: 116px; }
+.v2 .fi .pcl-col-hora { width: 128px; }
+.v2 .fi .pcl-col-contato { width: 116px; }
+.v2 .fi .pcl-col-sit { width: 172px; }
+.v2 .fi .pcl-col-abrir { width: 80px; }
+
+.v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) thead th {
+  position: sticky; top: 0; z-index: 2; height: 38px; padding: 6px 8px; background: var(--pcl-fundo);
+  border-bottom: 1px solid var(--linha); font-size: 10.5px; font-weight: 500; line-height: 1.25; letter-spacing: .055em;
+  text-transform: uppercase; color: var(--txt-3); text-align: center; vertical-align: middle; white-space: normal;
+}
+.v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) thead th:first-child { left: 0; z-index: 3; padding-left: 16px; text-align: left; }
+.v2 .fi .pcl-tab tbody tr { --pcl-l: transparent; --pcl-h: transparent; }
+.v2 .fi .pcl-tab tbody tr[data-situacao="pendente"] { --pcl-l: var(--pcl-pend-l); }
+.v2 .fi .pcl-tab tbody tr[data-situacao="falta_assinar"] { --pcl-l: var(--pcl-ass-l); }
+.v2 .fi .pcl-tab tbody tr[data-situacao="fechado"] { --pcl-l: var(--pcl-fec-l); }
+.v2 .fi .pcl-tab tbody tr[data-situacao="nao_deu"] { --pcl-l: var(--pcl-nao-l); }
+.v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) tbody tr:hover { --pcl-h: rgba(var(--tint), .025); }
+.v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) tbody tr:focus-within { --pcl-h: rgba(var(--azul-rgb), .045); }
+.v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) tbody td {
+  height: 44px; padding: 5px 6px; font-size: 12.5px; line-height: 1.35; color: var(--txt-2); text-align: center; vertical-align: middle;
+  border-bottom: 1px solid var(--pcl-fio);
+  background: linear-gradient(var(--pcl-h), var(--pcl-h)), linear-gradient(var(--pcl-l), var(--pcl-l)), var(--pcl-fundo);
+}
+.v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) tbody td:first-child { position: sticky; left: 0; z-index: 1; padding-left: 16px; text-align: left; }
+.v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) tbody tr[data-situacao] td { color: var(--pcl-sit-tx); }
+.v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-sub { color: var(--pcl-sit-sub); }
+
+/* o cliente (à esquerda) e as linhas pequenas embaixo */
+.v2 .fi .pcl-nome { display: block; font-size: 12.5px; font-weight: 500; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-nome { color: var(--pcl-sit-tx); }
+.v2 .fi .pcl-sub { display: block; margin-top: 1px; font-size: 11px; color: var(--txt-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a linha pequena embaixo do nome: o texto (corta com …) e, no fim, a marca da senha do INSS — o nome fica inteiro e a
+   coluna não muda de largura */
+.v2 .fi .pcl-sub-linha { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 1px; }
+.v2 .fi .pcl-sub-linha .pcl-sub { flex: 0 1 auto; min-width: 0; margin-top: 0; }
+/* "Senha do INSS" (dono 19/11): o mesmo jeito da marca da Fila (.fi-senha — etiqueta neutra em caixa alta, com a chave),
+   no tamanho da linha pequena */
+.v2 .fi .pcl-senha {
+  flex: none; display: inline-flex; align-items: center; gap: 3px; height: 15px; padding: 0 5px; border-radius: 4px;
+  border: 1px solid rgba(var(--tint), .26); background: rgba(var(--tint), .06); color: var(--txt);
+  font-size: 9px; font-weight: 600; line-height: 1; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+}
+.v2 .fi .pcl-senha svg { flex: none; color: var(--txt-2); }
+.v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-senha { color: var(--pcl-sit-tx); }
+.v2 .fi .pcl-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v2 .fi .pcl-elip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------------------------------------------------------- as células que se preenchem */
+.v2 .fi .pcl-cel { position: relative; min-width: 0; }
+.v2 .fi .pcl-sel-caixa { position: relative; display: block; width: 100%; }
+.v2 .fi .pcl-sel-caixa svg { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); color: var(--txt-3); pointer-events: none; }
+.v2 .fi :is(.pcl-sel, .pcl-in, .pcl-obs) {
+  width: 100%; border: 1px solid var(--pcl-ctl); background: transparent; color: inherit; font: inherit; font-size: 12.5px;
+  transition: border-color .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+.v2 .fi :is(.pcl-sel, .pcl-in) { height: 28px; color-scheme: dark; }
+:root[data-tema="light"] .v2 .fi :is(.pcl-sel, .pcl-in) { color-scheme: light; }
+.v2 .fi :is(.pcl-sel, .pcl-in, .pcl-obs):hover { border-color: var(--pcl-ctl-hover); }
+.v2 .fi :is(.pcl-sel, .pcl-in, .pcl-obs):focus {
+  outline: none; border-color: rgba(var(--azul-rgb), .6); box-shadow: 0 0 0 3px rgba(var(--azul-rgb), .14);
+}
+.v2 .fi :is(.pcl-sel, .pcl-in, .pcl-obs)[aria-invalid="true"] { border-color: rgba(var(--rubro-rgb), .6); }
+/* a escolha da lista: o texto no meio, a seta à direita (o espaço da seta dos dois lados, para centralizar de verdade) */
+.v2 .fi .pcl-sel {
+  appearance: none; -webkit-appearance: none; padding: 0 18px; border-radius: var(--r-ctl, 8px); cursor: pointer;
+  font-size: 12px; text-align: center; text-align-last: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.v2 .fi .pcl-sel option { background-color: var(--pcl-cartao); color: var(--txt); font-weight: 400; }
+/* a situação: a pílula na cor (forte), o texto escuro e firme */
+.v2 .fi .pcl-sel-sit { border-radius: 999px; color: var(--txt-3); }
+.v2 .fi .pcl-sel-sit[data-situacao] { border-color: transparent; color: var(--pcl-sit-tx); font-weight: 600; }
+.v2 .fi .pcl-sel-sit[data-situacao="pendente"] { background-color: var(--pcl-pend-c); }
+.v2 .fi .pcl-sel-sit[data-situacao="falta_assinar"] { background-color: var(--pcl-ass-c); }
+.v2 .fi .pcl-sel-sit[data-situacao="fechado"] { background-color: var(--pcl-fec-c); }
+.v2 .fi .pcl-sel-sit[data-situacao="nao_deu"] { background-color: var(--pcl-nao-c); }
+.v2 .fi .pcl-sel-sit[data-situacao]:hover { border-color: var(--pcl-ctl-hover); }
+.v2 .fi .pcl-sel-sit[data-situacao]:focus { border-color: rgba(var(--azul-rgb), .6); }
+.v2 .fi .pcl-sel-sit[aria-invalid="true"] { border-color: rgba(var(--rubro-rgb), .6); }
+.v2 .fi .pcl-sel-sit[data-situacao] + svg { color: var(--pcl-sit-seta); }
+/* o horário: parado, um botão curto no centro da coluna e o x para tirar encostado à direita (fora do centro); ao editar,
+   o campo de data e hora abre por cima da célula */
+.v2 .fi .pcl-hora { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; }
+.v2 .fi .pcl-hora-bt {
+  min-width: 0; max-width: 100%; height: 28px; padding: 0 6px; border-radius: var(--r-ctl, 8px); cursor: pointer;
+  border: 1px solid var(--pcl-ctl); background: transparent; color: inherit; font: inherit; font-size: 12px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+.v2 .fi .pcl-hora-bt[data-vazio] { border-style: dashed; color: var(--txt-3); }
+.v2 .fi .pcl-hora-bt:hover { border-color: var(--pcl-ctl-hover); }
+.v2 .fi .pcl-hora-bt:focus-visible { outline: none; border-color: rgba(var(--azul-rgb), .6); box-shadow: 0 0 0 3px rgba(var(--azul-rgb), .14); }
+/* o erro do horário: data-erro (aria-invalid não vale num botão; o campo, ao editar, tem o dele) */
+.v2 .fi .pcl-hora-bt[data-erro] { border-color: rgba(var(--rubro-rgb), .6); }
+.v2 .fi .pcl-hora-edit { position: absolute; z-index: 5; left: 50%; top: 50%; width: 190px; transform: translate(-50%, -50%); }
+.v2 .fi .pcl-hora-edit .pcl-in { width: 100%; background: var(--pcl-fundo); box-shadow: 0 6px 18px rgba(0, 0, 0, .14); }
+.v2 .fi .pcl-in { flex: 1 1 auto; min-width: 0; padding: 0 4px 0 8px; border-radius: var(--r-ctl, 8px); font-size: 12px; }
+.v2 .fi .pcl-in[data-vazio] { color: var(--txt-3); }
+.v2 .fi .pcl-in::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .55; }
+.v2 .fi .pcl-limpar {
+  position: absolute; top: 50%; right: 0; transform: translateY(-50%);
+  width: 16px; height: 16px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--txt-3); cursor: pointer;
+}
+/* a área do clique do x tem 24 × 24 px sem mudar o desenho: cresce para cima, para baixo e para a direita (o espaço da
+   célula) — nunca para a esquerda, onde está o botão do horário */
+.v2 .fi .pcl-limpar::before { content: ''; position: absolute; top: -4px; bottom: -4px; left: 0; right: -8px; }
+/* saiu do campo com o dia sem a hora: o aviso embaixo do editor (que continua aberto) */
+.v2 .fi .pcl-hora-edit .pcl-hora-aviso {
+  position: absolute; top: calc(100% + 4px); left: 50%; z-index: 1; transform: translateX(-50%); margin: 0; padding: 2px 7px;
+  border: 1px solid rgba(var(--rubro-rgb), .35); border-radius: 6px; background: var(--pcl-fundo); white-space: nowrap;
+}
+.v2 .fi .pcl-limpar:hover { background: rgba(var(--tint), .08); color: var(--txt); }
+/* a observação: cresce com o texto (field-sizing: o navegador mede sozinho; sem ele, o JS mede só o que tem texto) —
+   parada, até duas linhas; escrevendo, até 120 px. Sem ela (com a situação marcada), o contorno vermelho pede */
+.v2 .fi .pcl-obs {
+  display: block; min-height: 30px; padding: 5px 8px; border-radius: var(--r-ctl, 8px); resize: none; overflow: hidden;
+  line-height: 1.4; text-align: center; color: var(--txt);
+  field-sizing: content; max-height: 52px;
+}
+.v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-obs { color: var(--pcl-sit-tx); }
+.v2 .fi .pcl-obs:focus { overflow-y: auto; max-height: 120px; background: var(--pcl-fundo); }
+.v2 .fi .pcl-obs::placeholder { color: var(--txt-3); opacity: 1; }
+.v2 .fi .pcl-obs[data-falta] { border-color: rgba(var(--rubro-rgb), .55); box-shadow: 0 0 0 2px rgba(var(--rubro-rgb), .10); background: rgba(var(--rubro-rgb), .035); }
+.v2 .fi .pcl-obs[data-falta]::placeholder { color: var(--rubro); }
+/* salvando… / salvo: um selinho no canto (não mexe na altura); o erro fica embaixo, com a frase */
+.v2 .fi .pcl-est {
+  position: absolute; top: -7px; right: 10px; z-index: 1; padding: 0 5px; border-radius: 4px; pointer-events: none;
+  border: 1px solid rgba(var(--tint), .12); background: var(--pcl-fundo);
+  font-size: 9.5px; font-weight: 600; line-height: 13px; letter-spacing: .02em; color: var(--txt-3); white-space: nowrap;
+}
+.v2 .fi .pcl-est[data-ok] { color: var(--pcl-ok); }
+.v2 .fi .pcl-erro { display: block; margin-top: 3px; font-size: 11px; line-height: 1.3; color: var(--rubro); white-space: normal; }
+/* abrir a conversa */
+.v2 .fi .pcl-abrir {
+  width: 30px; height: 30px; display: inline-grid; place-items: center; padding: 0; border-radius: var(--r-ctl, 8px); cursor: pointer;
+  border: 1px solid var(--pcl-ctl); background: transparent; color: var(--txt-2);
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+}
+.v2 .fi .pcl-abrir:hover { border-color: rgba(var(--azul-rgb), .45); background: rgba(var(--azul-rgb), .10); color: var(--pcl-link); }
+
+/* vazio */
+.v2 .fi .pcl-vazio {
+  max-width: 460px; margin: 44px auto; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  text-align: center; font-size: 13px; color: var(--txt-2);
+}
+.v2 .fi .pcl-vazio b { font-size: 14px; font-weight: 600; color: var(--txt); }
+
+@media (max-width: 1100px) {
+  .v2 .fi .pcl-cartao-cab { align-items: flex-start; }
+  .v2 .fi .pcl-chips { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2 .fi :is(.pcl-sel, .pcl-in, .pcl-obs, .pcl-dia-bt, .pcl-abrir) { transition: none; }
+  .v2 .fi .pcl-tab tbody tr[data-destaque] td { animation: none; box-shadow: inset 0 0 0 999px rgba(var(--azul-rgb), .12); }
+}

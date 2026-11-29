@@ -1,69 +1,71 @@
 /* ============================================================================
-   Fila da Iris — rota /fila-iris.
-   - Demonstração: os clientes fictícios (nada é gravado).
-   - Sistema: a fila de verdade (public.fila_iris_itens), só para quem está liberado em
-     fila_iris_config (11/11: os 5 atendentes + Murilo). Sem liberação, a rota cai no WhatsApp.
+   Fila da Iris — rota /fila-iris. Dono 28/11: "pode remover aquela fila da Iris ali, a gente não vai mais usar, e coloca
+   todos os clientes como, tipo, para resolver ali": a rota mostra só a PLANILHA DE CLIENTES (PaginaPlanilha). A Fila
+   (filaIris/FilaIrisTela.tsx) fica no repositório sem uso, para voltar se for preciso — e nada dela é lido aqui (nem a
+   fila_iris_itens a cada minuto, nem os recados da fila).
+   - Demonstração: clientes fictícios (nada é gravado).
+   - Sistema: o banco (planilha_dia_*), só para quem está liberado em fila_iris_config. Sem liberação, a rota cai no
+     WhatsApp.
    ============================================================================ */
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Suspense, useCallback, useRef } from 'react';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { lazyComRecarga } from '@/lib/recargaChunk';
 import { DEMO_MODE } from '@/lib/demo';
 import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
 import { useAcessoFila } from '../hooks/useAcessoFila';
-import { useFonteLocal } from './filaIris/fonte';
-import { useFonteReal } from './filaIris/fonteReal';
-import { leadsFicticios, type Lead } from './filaIris/lead';
-import { chegadasDeExemplo, irisDeExemplo } from './filaIris/irisAgoraRegras';
 import { EQUIPE } from './filaIris/dados';
-import { definirEuLocal, useRecadosLocais } from './filaIris/recados';
-import { useRecadosReais } from './filaIris/recadosReal';
+import { useFontePlanilhaLocal } from './filaIris/planilha';
+import { useFontePlanilhaReal } from './filaIris/planilhaReal';
 
-const FilaIrisTela = lazyComRecarga(() => import('./filaIris/FilaIrisTela'));
+const PaginaPlanilha = lazyComRecarga(() => import('./filaIris/PaginaPlanilha'));
 
-/** o "Ver na fila" do aviso da Iris chega com ?cliente=<contato>; depois de atendido, o parâmetro sai da URL */
+/** a marca da navegação que só tira o ?cliente= (não é uma chegada nova à página) */
+const CONSUMIU = 'planilhaConsumiuCliente';
+
+/** o "Ver na planilha" dos avisos e do WhatsApp chega com ?cliente=<contato>; recebido, o parâmetro sai da URL. O ?aba= de
+    antes não vale mais (fica de lado) */
 function usePedidoCliente(): [string | null, () => void] {
   const [params, setParams] = useSearchParams();
   const consumir = useCallback(() => {
-    setParams((p) => { const n = new URLSearchParams(p); n.delete('cliente'); return n; }, { replace: true });
+    setParams((p) => { const n = new URLSearchParams(p); n.delete('cliente'); return n; }, { replace: true, state: { [CONSUMIU]: true } });
   }, [setParams]);
   return [params.get('cliente'), consumir];
 }
 
+/** muda a cada chegada à página pelo menu ou por um aviso ("Abrir a planilha"), mesmo já estando nela (o endereço é o
+    mesmo, a navegação é nova): a planilha de hoje é lida de novo. Tirar o ?cliente= daqui não conta como chegada */
+function useReleitura(): string {
+  const local = useLocation();
+  const chave = useRef(local.key);
+  if (!(local.state as Record<string, unknown> | null)?.[CONSUMIU]) chave.current = local.key;
+  return chave.current;
+}
+
+/** a demonstração olha como o Matheus (administrador: escolhe a atendente na planilha) */
+const EU_DEMO = EQUIPE.find((a) => a.id === 'matheus')?.uid ?? null;
+
 function FilaDemo() {
-  const iniciais = useMemo(() => leadsFicticios(), []);
-  /* a Iris agora e os adicionados (dono 14/11), com os mesmos clientes fictícios */
-  const extras = useMemo(() => ({ irisAgora: irisDeExemplo(iniciais), chegadas: chegadasDeExemplo(iniciais) }), [iniciais]);
-  const fonte = useFonteLocal(iniciais, 'demo', 'Demonstração · clientes fictícios', undefined, extras);
+  const planilha = useFontePlanilhaLocal();
   const [cliente, consumir] = usePedidoCliente();
-  /* demonstração: os recados ficam na página (o "Ver como" troca quem está olhando) */
-  const [eu, setEu] = useState('matheus');
-  const equipe = useMemo(() => EQUIPE.map((a) => ({ id: a.id, nome: a.nome })), []);
-  const recados = useRecadosLocais(eu, equipe);
-  /* o recado no meio da tela (no shell) acompanha o "Ver como" */
-  useEffect(() => { definirEuLocal(eu); }, [eu]);
+  const releitura = useReleitura();
   return (
     <Suspense fallback={null}>
-      <FilaIrisTela fonte={fonte} abrirInicial={cliente} aoConsumirInicial={consumir} recados={recados} aoVerComo={setEu} />
+      <PaginaPlanilha fonte={planilha} admin euId={EU_DEMO} cliente={cliente} aoConsumirCliente={consumir} releitura={releitura} />
     </Suspense>
   );
 }
 
 function FilaReal() {
-  const fonte = useFonteReal();
+  const planilha = useFontePlanilhaReal();
   const { user } = useAuth();
   const { currentOrg } = useOrg();
-  const navigate = useNavigate();
-  /* o aviso da Iris ("Ver na fila") chega com ?cliente=<contato>: a janela daquele cliente abre sozinha */
   const [cliente, consumir] = usePedidoCliente();
-  const abrir = (l: Lead) => navigate(l.conversaId ? `/whatsapp?conversa=${encodeURIComponent(l.conversaId)}` : '/whatsapp');
-  /* os recados do gestor: a mesma consulta do cartão do canto (o cache é um só) */
-  const colegas = useMemo(() => EQUIPE.map((a) => ({ id: a.uid, nome: a.nome })), []);
-  const recados = useRecadosReais(true, colegas);
+  const releitura = useReleitura();
   return (
     <Suspense fallback={null}>
-      <FilaIrisTela fonte={fonte} usuarioId={user?.id} admin={currentOrg?.role === 'admin'} abrirConversa={abrir}
-        abrirInicial={cliente} aoConsumirInicial={consumir} recados={recados} />
+      <PaginaPlanilha fonte={planilha} admin={currentOrg?.role === 'admin'} euId={user?.id ?? null}
+        cliente={cliente} aoConsumirCliente={consumir} releitura={releitura} />
     </Suspense>
   );
 }
