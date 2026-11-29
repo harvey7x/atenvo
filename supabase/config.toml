@@ -521,3 +521,7 @@ verify_jwt = false
 # equipe-aviso: avisos da equipe no grupo do WhatsApp (agendador com x-equipe-secret; admin logado conferido dentro).
 [functions.equipe-aviso]
 verify_jwt = false
+
+# relatorio-link: relatório do dia por link, gerado na nuvem (agendador com x-relatorio-secret; admin logado conferido dentro).
+[functions.relatorio-link]
+verify_jwt = false
