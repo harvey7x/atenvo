@@ -27,7 +27,8 @@ export const TIPOS_REUNIAO: { id: TipoReuniao; nome: string }[] = [
   { id: 'reuniao', nome: 'Reunião' }, { id: 'ligacao', nome: 'Ligação' }, { id: 'retorno', nome: 'Retorno' }, { id: 'videochamada', nome: 'Videochamada' },
 ];
 export const nomeTipo = (t: string) => TIPOS_REUNIAO.find((x) => x.id === t)?.nome ?? (t === 'presencial' ? 'Presencial' : 'Reunião');
-export const ROTULO_STATUS: Record<StatusReuniao, string> = { marcada: 'Marcada', feita: 'Feita', faltou: 'Cliente faltou', cancelada: 'Cancelada' };
+// 29/11 (dono: "deixa tudo bem profissional"): a Agenda é de ligações — agendada, realizada, não atendeu, cancelada
+export const ROTULO_STATUS: Record<StatusReuniao, string> = { marcada: 'Agendada', feita: 'Realizada', faltou: 'Não atendeu', cancelada: 'Cancelada' };
 export const DURACOES = [15, 30, 45, 60, 90, 120];
 
 /* ---------------- contas de calendário (horário de São Paulo) ---------------- */
@@ -92,14 +93,18 @@ export function validarReuniao(r: NovaReuniao): string | null {
 }
 
 /* ---------------- demonstração ---------------- */
-const GUARDA = 'previa-agenda';
+const GUARDA = 'previa-agenda-2';
 function demoInicial(): Reuniao[] {
   const hoje = diaSP(new Date());
   const r = (i: number, dia: string, hora: string, titulo: string, tipo: TipoReuniao, cliente: string | null, conversaId: string | null, resp: string, dur = 30, status: StatusReuniao = 'marcada'): Reuniao => ({
     id: `demo-r${i}`, titulo, tipo, inicio: instanteSP(dia, hora), duracaoMin: dur, responsavelId: 'u-' + resp.toLowerCase(), responsavelNome: resp,
     contatoId: null, clienteNome: cliente, telefone: null, conversaId, local: tipo === 'videochamada' ? 'Google Meet' : null, observacao: null, status, criadoPor: null,
   });
+  // 29/11: a Agenda é de ligações — a 1ª é como a Iris marca (o cliente escolheu o horário)
+  const iris = { ...r(7, somaDias(hoje, 1), '10:00', 'Ligação com Maria da Silva', 'ligacao', 'Maria da Silva', 'wa-maria', 'Juliana'),
+    telefone: '5551999998888', observacao: 'Marcada pela Iris IA: explicar com detalhes como funciona a portabilidade e passar as orientações.' };
   return [
+    iris,
     r(1, hoje, '10:00', 'Ajudar a baixar o histórico do consignado', 'ligacao', 'José Carlos Ferreira', 'wa-jose', 'Juliana'),
     r(2, hoje, '14:30', 'Mostrar a simulação', 'reuniao', 'Maria Aparecida Souza', 'wa-maria', 'Matheo', 45),
     r(3, hoje, '17:00', 'Retorno combinado (depois das 18h prefere)', 'retorno', 'Ivone Castro dos Santos', 'wa-ivone', 'Henrique'),

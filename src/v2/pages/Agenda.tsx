@@ -1,6 +1,7 @@
-/* ATENDIMENTO › AGENDA (26/11, "igual" ao sistema que a Reviza usava antes). Dia, semana, mês e lista; "Nova reunião"
-   (reunião, ligação, retorno, videochamada) com dia, hora, quanto dura, quem faz e o cliente; clicar abre os detalhes
-   (marcar como feita, cliente faltou, cancelar, editar, abrir a conversa). Os presenciais entram no mesmo calendário.
+/* ATENDIMENTO › AGENDA (26/11, "igual" ao sistema que a Reviza usava antes). Dia, semana, mês e lista; clicar abre os detalhes
+   (marcar como feita, cliente faltou, cancelar, editar, abrir a conversa).
+   29/11 (dono): "a agenda só vai ficar mostrando as ligações" — as que a Iris marca com o cliente (dia e horário que ele escolheu) e
+   as que a equipe marca em "Nova ligação". Os presenciais saíram daqui (têm a tela Presenciais); as canceladas não aparecem.
    Endereços: ?reuniao=<id> abre uma; ?nova=1&conversa=<id>&cliente=<nome> já abre "Nova reunião" com o cliente.
    Dados: @/data/agenda (migration 109) e @/data/presenciais. Recurso 'agenda'. */
 import { useMemo, useState } from 'react';
@@ -8,7 +9,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useOrg } from '@/context/OrgContext';
 import { useAuth } from '@/context/AuthContext';
 import { useOrgUsuarios } from '@/data/atendimento';
-import { usePresenciais } from '@/data/presenciais';
 import {
   DURACOES, ROTULO_STATUS, TIPOS_REUNIAO, diaSP, gradeDoMes, horaSP, instanteSP, janelaDaVisao, nomeDiaCurto, nomeTipo, posicaoNaGrade,
   rotuloPeriodo, semanaDe, somaDias, useApagarReuniao, useReunioes, useSalvarReuniao, useStatusReuniao, validarReuniao,
@@ -19,7 +19,7 @@ import './agenda.css';
 
 type Visao = 'dia' | 'semana' | 'mes' | 'lista';
 /** o que o calendário desenha: as reuniões e os presenciais na mesma forma */
-interface Item { id: string; titulo: string; tipo: TipoReuniao | 'presencial'; inicio: string; duracaoMin: number; cliente: string | null; resp: string | null; status: StatusReuniao; r?: Reuniao }
+interface Item { id: string; titulo: string; tipo: TipoReuniao; inicio: string; duracaoMin: number; cliente: string | null; telefone: string | null; resp: string | null; status: StatusReuniao; r: Reuniao }
 const H_INI = 7, H_FIM = 21;
 const HORAS = Array.from({ length: H_FIM - H_INI }, (_, i) => `${String(H_INI + i).padStart(2, '0')}:00`);
 
@@ -36,19 +36,19 @@ export default function Agenda() {
   const aberto = params.get('reuniao');
   const janela = useMemo(() => janelaDaVisao(visao, dia), [visao, dia]);
   const q = useReunioes(janela.ini, janela.fim);
-  const presQ = usePresenciais(janela.ini, janela.fim);
   const usuariosQ = useOrgUsuarios();
 
   const itens = useMemo<Item[]>(() => {
-    const rs: Item[] = (q.data ?? []).map((r) => ({ id: r.id, titulo: r.titulo, tipo: r.tipo, inicio: r.inicio, duracaoMin: r.duracaoMin, cliente: r.clienteNome, resp: r.responsavelNome, status: r.status, r }));
-    const ps: Item[] = (presQ.data ?? []).filter((p) => p.status === 'marcado').map((p) => ({ id: 'p-' + p.id, titulo: 'Presencial', tipo: 'presencial', inicio: p.quando, duracaoMin: 60, cliente: p.clienteNome, resp: p.marcadoPor, status: 'marcada' }));
-    const todos = [...rs, ...ps].sort((a, b) => a.inicio.localeCompare(b.inicio));
-    return soMinhas ? todos.filter((i) => !i.r || i.r.responsavelId === user?.id || i.r.criadoPor === user?.id) : todos;
-  }, [q.data, presQ.data, soMinhas, user?.id]);
+    // só as ligações, sem as canceladas (uma remarcação da Iris cancela a anterior e marca a nova)
+    const todos: Item[] = (q.data ?? []).filter((r) => r.tipo === 'ligacao' && r.status !== 'cancelada')
+      .map((r) => ({ id: r.id, titulo: r.titulo, tipo: r.tipo, inicio: r.inicio, duracaoMin: r.duracaoMin, cliente: r.clienteNome, telefone: r.telefone, resp: r.responsavelNome, status: r.status, r }))
+      .sort((a, b) => a.inicio.localeCompare(b.inicio));
+    return soMinhas ? todos.filter((i) => i.r.responsavelId === user?.id || i.r.criadoPor === user?.id) : todos;
+  }, [q.data, soMinhas, user?.id]);
   const porDia = useMemo(() => { const m = new Map<string, Item[]>(); for (const i of itens) { const d = diaSP(i.inicio); m.set(d, [...(m.get(d) ?? []), i]); } return m; }, [itens]);
   const passo = visao === 'dia' ? 1 : visao === 'semana' ? 7 : visao === 'lista' ? 7 : 0;
   const mover = (n: number) => setDia((d) => (passo ? somaDias(d, n * passo) : somaDias(`${somaDias(`${d.slice(0, 7)}-15`, n * 30).slice(0, 7)}-01`, 0)));
-  const abrir = (i: Item) => { if (i.tipo === 'presencial') { nav('/presenciais'); return; } setParams((p) => { const x = new URLSearchParams(p); x.set('reuniao', i.id); return x; }); };
+  const abrir = (i: Item) => setParams((p) => { const x = new URLSearchParams(p); x.set('reuniao', i.id); return x; });
   const fecharDetalhe = () => setParams((p) => { const x = new URLSearchParams(p); x.delete('reuniao'); return x; });
   const reuniaoAberta = aberto ? (q.data ?? []).find((r) => r.id === aberto) ?? null : null;
   const marcarEm = (d: string, hora = '09:00') => setEditando(novaPadrao(d, null, null, null, user?.id ?? null, hora));
@@ -69,7 +69,7 @@ export default function Agenda() {
           <Segmentado<Visao> rotulo="Como ver" valor={visao} aoMudar={setVisao}
             opcoes={[{ valor: 'dia', rotulo: 'Dia' }, { valor: 'semana', rotulo: 'Semana' }, { valor: 'mes', rotulo: 'Mês' }, { valor: 'lista', rotulo: 'Lista' }]} />
           <label className="agd-minhas"><input type="checkbox" checked={soMinhas} onChange={(e) => setSoMinhas(e.target.checked)} /> Só as minhas</label>
-          <BotaoPrimario onClick={() => marcarEm(dia === hoje ? hoje : dia)}>＋ Nova reunião</BotaoPrimario>
+          <BotaoPrimario onClick={() => marcarEm(dia === hoje ? hoje : dia)}>＋ Nova ligação</BotaoPrimario>
         </div>
       </div>
 
@@ -82,7 +82,7 @@ export default function Agenda() {
           {visao === 'lista' && <Lista itens={itens} hoje={hoje} aoAbrir={abrir} />}
         </CardVidro>
       )}
-      <p className="agd-nota">Os presenciais aparecem aqui também; para marcar ou mudar um presencial, use a tela Presenciais.</p>
+      <p className="agd-nota">Aqui ficam as ligações: as que a Iris marca com o cliente, no dia e horário que ele escolheu, e as que a equipe marca. Os presenciais ficam na tela Presenciais.</p>
 
       {reuniaoAberta && <Detalhe r={reuniaoAberta} podeApagar={reuniaoAberta.criadoPor === user?.id || currentOrg.role === 'admin'} aoFechar={fecharDetalhe}
         aoEditar={() => { setEditando({ ...reuniaoAberta }); fecharDetalhe(); }} aoAbrirConversa={(id) => nav('/whatsapp?conversa=' + encodeURIComponent(id))} />}
@@ -92,7 +92,7 @@ export default function Agenda() {
 }
 
 function novaPadrao(dia: string, conversaId: string | null, cliente: string | null, titulo: string | null, resp: string | null, hora = '09:00'): NovaReuniao {
-  return { titulo: titulo ?? (cliente ? `Ligação com ${cliente}` : ''), tipo: cliente ? 'ligacao' : 'reuniao', inicio: instanteSP(dia, hora), duracaoMin: 30, responsavelId: resp, conversaId, clienteNome: cliente, local: null, observacao: null };
+  return { titulo: titulo ?? (cliente ? `Ligação com ${cliente}` : 'Ligação'), tipo: 'ligacao', inicio: instanteSP(dia, hora), duracaoMin: 15, responsavelId: resp, conversaId, clienteNome: cliente, local: null, observacao: null };
 }
 
 function Evento({ i, compacto, aoAbrir, estilo }: { i: Item; compacto?: boolean; aoAbrir: (i: Item) => void; estilo?: React.CSSProperties }) {
@@ -148,7 +148,7 @@ function Mes({ dia, hoje, porDia, aoAbrir, aoMarcar, aoVerDia }: { dia: string; 
 
 function Lista({ itens, hoje, aoAbrir }: { itens: Item[]; hoje: string; aoAbrir: (i: Item) => void }) {
   const grupos = useMemo(() => { const m = new Map<string, Item[]>(); for (const i of itens) { const d = diaSP(i.inicio); m.set(d, [...(m.get(d) ?? []), i]); } return [...m.entries()]; }, [itens]);
-  if (!grupos.length) return <p className="agd-vazio">Nada marcado neste período. Use "Nova reunião" para marcar.</p>;
+  if (!grupos.length) return <p className="agd-vazio">Nenhuma ligação marcada neste período.</p>;
   return (
     <div className="agd-lista">
       {grupos.map(([d, l]) => (
@@ -172,32 +172,63 @@ function Lista({ itens, hoje, aoAbrir }: { itens: Item[]; hoje: string; aoAbrir:
 function Detalhe({ r, podeApagar, aoFechar, aoEditar, aoAbrirConversa }: { r: Reuniao; podeApagar: boolean; aoFechar: () => void; aoEditar: () => void; aoAbrirConversa: (id: string) => void }) {
   const st = useStatusReuniao(); const apagar = useApagarReuniao();
   const [erro, setErro] = useState('');
+  const [copiado, setCopiado] = useState(false);
+  const [confirmaExcluir, setConfirmaExcluir] = useState(false);
   const mudar = (s: StatusReuniao) => st.mutate({ id: r.id, status: s }, { onSuccess: aoFechar, onError: (e) => setErro((e as Error).message) });
   const fim = new Date(new Date(r.inicio).getTime() + r.duracaoMin * 60_000).toISOString();
+  // 29/11: a ligação que a Iris marcou com o cliente (o horário foi ele quem escolheu)
+  const daIris = /^Marcada pela Iris/.test(r.observacao ?? '');
+  const assunto = (r.observacao ?? '').replace(/^Marcada pela [^:]+:\s*/, '').replace(/^./, (c) => c.toUpperCase()) || null;
+  const copiar = () => { if (!r.telefone) return; void navigator.clipboard?.writeText(foneBR(r.telefone)).then(() => { setCopiado(true); window.setTimeout(() => setCopiado(false), 1800); }).catch(() => {}); };
   return (
-    <ModalV2 aberto aoFechar={aoFechar} titulo={r.titulo} largura={480}
-      rodape={<>
-        {podeApagar && <BotaoSec onClick={() => apagar.mutate(r.id, { onSuccess: aoFechar, onError: (e) => setErro((e as Error).message) })} disabled={apagar.isPending}>Apagar</BotaoSec>}
+    <ModalV2 aberto aoFechar={aoFechar} titulo={r.titulo} largura={540}
+      rodape={<div className="agd-dt-rodape">
+        {podeApagar && (confirmaExcluir
+          ? <span className="agd-dt-excluir">Excluir esta ligação?
+              <BotaoSec mini onClick={() => apagar.mutate(r.id, { onSuccess: aoFechar, onError: (e) => setErro((e as Error).message) })} disabled={apagar.isPending}>Sim, excluir</BotaoSec>
+              <BotaoSec mini onClick={() => setConfirmaExcluir(false)}>Não</BotaoSec></span>
+          : <button type="button" className="agd-dt-lnk perigo" onClick={() => setConfirmaExcluir(true)}>Excluir</button>)}
+        <span className="agd-dt-esp" />
         <BotaoSec onClick={aoEditar}>Editar</BotaoSec>
-        {r.status !== 'feita' && <BotaoPrimario onClick={() => mudar('feita')} disabled={st.isPending}>Marcar como feita</BotaoPrimario>}
-      </>}>
-      <dl className="agd-det">
-        <div><dt>Quando</dt><dd className="num">{nomeDiaCurto(diaSP(r.inicio))} · {horaSP(r.inicio)} às {horaSP(fim)}</dd></div>
-        <div><dt>Tipo</dt><dd>{nomeTipo(r.tipo)}</dd></div>
-        <div><dt>Quem faz</dt><dd>{r.responsavelNome ?? 'Sem responsável'}</dd></div>
-        {r.clienteNome && <div><dt>Cliente</dt><dd>{r.clienteNome}{r.conversaId && <> · <button type="button" className="lnk" onClick={() => aoAbrirConversa(r.conversaId!)}>abrir a conversa</button></>}</dd></div>}
-        {r.local && <div><dt>Onde</dt><dd>{r.local}</dd></div>}
-        {r.observacao && <div><dt>Observação</dt><dd>{r.observacao}</dd></div>}
-        <div><dt>Situação</dt><dd>{ROTULO_STATUS[r.status]}</dd></div>
-      </dl>
-      {r.status === 'marcada' && (
-        <div className="agd-det-acoes">
-          <BotaoSec mini onClick={() => mudar('faltou')} disabled={st.isPending}>Cliente faltou</BotaoSec>
-          <BotaoSec mini onClick={() => mudar('cancelada')} disabled={st.isPending}>Cancelar</BotaoSec>
+        <BotaoSec onClick={aoFechar}>Fechar</BotaoSec>
+      </div>}>
+      <div className="agd-dt">
+        <div className="agd-dt-topo">
+          <div className="agd-dt-quando">
+            <span className="agd-dt-dia">{diaPorExtenso(r.inicio)}</span>
+            <span className="agd-dt-hora num">{horaSP(r.inicio)} – {horaSP(fim)}</span>
+          </div>
+          <span className={'agd-sit st-' + r.status}><i aria-hidden />{ROTULO_STATUS[r.status]}</span>
         </div>
-      )}
-      {r.status !== 'marcada' && <div className="agd-det-acoes"><BotaoSec mini onClick={() => mudar('marcada')} disabled={st.isPending}>Voltar para marcada</BotaoSec></div>}
-      {erro && <p className="agd-erro" role="alert">{erro}</p>}
+        {daIris && <p className="agd-dt-origem"><IcoIris /> Agendada pela Iris IA — o horário foi escolhido pelo próprio cliente.</p>}
+
+        <dl className="agd-dt-info">
+          {r.clienteNome && <div><dt>Cliente</dt><dd><span className="agd-dt-forte">{r.clienteNome}</span>
+            {r.conversaId && <button type="button" className="agd-dt-lnk" onClick={() => aoAbrirConversa(r.conversaId!)}>Abrir a conversa</button>}</dd></div>}
+          {r.telefone && <div><dt>Telefone</dt><dd><span className="num agd-dt-forte">{foneBR(r.telefone)}</span>
+            <button type="button" className="agd-dt-lnk" onClick={copiar}>{copiado ? 'Copiado' : 'Copiar'}</button></dd></div>}
+          <div><dt>Responsável</dt><dd>{r.responsavelNome ?? 'Sem responsável'}</dd></div>
+          {assunto && <div><dt>Assunto</dt><dd>{assunto}</dd></div>}
+          {r.local && <div><dt>Onde</dt><dd>{r.local}</dd></div>}
+        </dl>
+
+        <section className="agd-dt-res" aria-label="Resultado da ligação">
+          <h4>Resultado da ligação</h4>
+          {r.status === 'marcada' ? (
+            <div className="agd-dt-opcoes">
+              <button type="button" className="agd-op ok" onClick={() => mudar('feita')} disabled={st.isPending}><IcoOk /><span><b>Ligação realizada</b><small>Falei com o cliente</small></span></button>
+              <button type="button" className="agd-op" onClick={() => mudar('faltou')} disabled={st.isPending}><IcoSemResposta /><span><b>Não atendeu</b><small>O cliente não atendeu</small></span></button>
+              <button type="button" className="agd-op ruim" onClick={() => mudar('cancelada')} disabled={st.isPending}><IcoCancelar /><span><b>Cancelar ligação</b><small>Não vai acontecer</small></span></button>
+            </div>
+          ) : (
+            <div className="agd-dt-feito">
+              <span>Registrado como <b>{ROTULO_STATUS[r.status].toLowerCase()}</b>.</span>
+              <button type="button" className="agd-dt-lnk" onClick={() => mudar('marcada')} disabled={st.isPending}>Voltar para agendada</button>
+            </div>
+          )}
+        </section>
+        {erro && <p className="agd-erro" role="alert">{erro}</p>}
+      </div>
     </ModalV2>
   );
 }
@@ -209,13 +240,19 @@ function Editor({ inicial, usuarios, aoFechar }: { inicial: NovaReuniao; usuario
   const [horaF, setHoraF] = useState(horaSP(inicial.inicio));
   const [erro, setErro] = useState('');
   const muda = (p: Partial<NovaReuniao>) => { setF((x) => ({ ...x, ...p })); setErro(''); };
+  // 29/11 (dono: "verificar a agenda da pessoa… se já tiver uma no mesmo horário… 15 minutinhos depois… pra não colidir")
+  const doDia = useReunioes(instanteSP(diaF || diaSP(new Date()), '00:00'), instanteSP(somaDias(diaF || diaSP(new Date()), 1), '00:00'));
+  const conflito = useMemo(() => {
+    if (!f.responsavelId || !diaF || !/^\d{2}:\d{2}$/.test(horaF)) return null;
+    return horarioLivre(doDia.data ?? [], f.responsavelId, instanteSP(diaF, horaF), f.duracaoMin, f.id ?? null);
+  }, [doDia.data, f.responsavelId, f.duracaoMin, f.id, diaF, horaF]);
   const gravar = () => {
     const r = { ...f, inicio: instanteSP(diaF, horaF), responsavelNome: usuarios.find((u) => u.id === f.responsavelId)?.nome ?? null };
     const e = validarReuniao(r); if (e) { setErro(e); return; }
     salvar.mutate(r, { onSuccess: aoFechar, onError: (x) => setErro((x as Error).message) });
   };
   return (
-    <ModalV2 aberto aoFechar={aoFechar} titulo={f.id ? 'Editar' : 'Nova reunião'} largura={520}
+    <ModalV2 aberto aoFechar={aoFechar} titulo={f.id ? 'Editar' : 'Nova ligação'} largura={520}
       rodape={<><BotaoSec onClick={aoFechar} disabled={salvar.isPending}>Cancelar</BotaoSec><BotaoPrimario onClick={gravar} disabled={salvar.isPending}>{salvar.isPending ? 'Salvando…' : 'Salvar'}</BotaoPrimario></>}>
       <div className="agd-form">
         <label className="campo larga"><span>Assunto</span><input className="inp" value={f.titulo} maxLength={120} autoFocus placeholder="Ex.: ligar para ajudar a baixar o histórico" onChange={(e) => muda({ titulo: e.target.value })} /></label>
@@ -230,10 +267,57 @@ function Editor({ inicial, usuarios, aoFechar }: { inicial: NovaReuniao; usuario
         <label className="campo"><span>Quanto dura</span>
           <select className="inp" value={f.duracaoMin} onChange={(e) => muda({ duracaoMin: Number(e.target.value) })}>{(DURACOES.includes(f.duracaoMin) ? DURACOES : [...DURACOES, f.duracaoMin].sort((a, b) => a - b)).map((d) => <option key={d} value={d}>{d < 60 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)} h ${d % 60} min` : `${d / 60} h`}</option>)}</select></label>
         <label className="campo"><span>Onde (opcional)</span><input className="inp" value={f.local ?? ''} maxLength={200} placeholder="Escritório, telefone, link da chamada…" onChange={(e) => muda({ local: e.target.value })} /></label>
+        {conflito && (
+          <div className="campo larga agd-conflito" role="status">
+            <span><b>{usuarios.find((u) => u.id === f.responsavelId)?.nome ?? 'Esta pessoa'}</b> já tem uma ligação às {conflito.ocupado}. O próximo horário livre é <b>{conflito.livre}</b>{conflito.outroDia ? ` (${nomeDiaCurto(conflito.outroDia)})` : ''}.</span>
+            <BotaoSec mini onClick={() => { if (conflito.outroDia) setDiaF(conflito.outroDia); setHoraF(conflito.livre); }}>Usar {conflito.livre}</BotaoSec>
+          </div>
+        )}
         {f.clienteNome && <p className="campo larga agd-cli">Cliente: <b>{f.clienteNome}</b></p>}
         <label className="campo larga"><span>Observação (opcional)</span><textarea className="inp" rows={2} maxLength={1000} value={f.observacao ?? ''} onChange={(e) => muda({ observacao: e.target.value })} /></label>
       </div>
       {erro && <p className="agd-erro" role="alert">{erro}</p>}
     </ModalV2>
   );
+}
+
+/** "(51) 99999-9999" a partir do número com 55 (o mesmo jeito do aviso do Theo). */
+function foneBR(t: string): string {
+  const d = t.replace(/\D/g, '');
+  if (d.length === 13 && d.startsWith('55')) return `(${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`;
+  if (d.length === 12 && d.startsWith('55')) return `(${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`;
+  return t;
+}
+
+/** "Segunda-feira, 30 de novembro" */
+function diaPorExtenso(iso: string): string {
+  const t = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso));
+  return t.replace(/^./, (c) => c.toUpperCase());
+}
+const svg = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+const IcoOk = () => <svg {...svg}><path d="M20 6 9 17l-5-5" /></svg>;
+const IcoSemResposta = () => <svg {...svg}><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" /><path d="m16 2 6 6M22 2l-6 6" /></svg>;
+const IcoCancelar = () => <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="m15 9-6 6M9 9l6 6" /></svg>;
+const IcoIris = () => <svg {...svg} width={14} height={14}><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /></svg>;
+
+/** A agenda do atendente (29/11): o horário escolhido bate com outra ligação marcada dele? Devolve a que ocupa e o próximo horário livre,
+ *  andando de 15 em 15 min (o mesmo jeito da Iris no banco); passou das 18h, o próximo dia útil às 8h (sábado e domingo não). */
+function horarioLivre(lista: Reuniao[], resp: string, inicioIso: string, durMin: number, ignorar: string | null): { ocupado: string; livre: string; outroDia: string | null } | null {
+  const minhas = lista.filter((r) => r.responsavelId === resp && r.status === 'marcada' && r.id !== ignorar);
+  const bate = (t: number) => minhas.find((r) => { const a = Date.parse(r.inicio); return a < t + durMin * 60_000 && a + r.duracaoMin * 60_000 > t; });
+  let t = Date.parse(inicioIso);
+  const primeira = bate(t);
+  if (!primeira) return null;
+  const dia0 = diaSP(inicioIso);
+  for (let i = 0; i < 80 && bate(t); i++) {
+    t += 15 * 60_000;
+    const h = horaSP(new Date(t).toISOString());
+    if (h > '18:00') {
+      let d = somaDias(diaSP(new Date(t).toISOString()), 1);
+      while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = somaDias(d, 1);
+      t = Date.parse(instanteSP(d, '08:00'));
+    }
+  }
+  const iso = new Date(t).toISOString();
+  return { ocupado: horaSP(primeira.inicio), livre: horaSP(iso), outroDia: diaSP(iso) !== dia0 ? diaSP(iso) : null };
 }

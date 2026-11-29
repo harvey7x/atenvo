@@ -15,6 +15,8 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const EVO = (Deno.env.get('EVOLUTION_API_URL') ?? '').replace(/\/+$/, '');
 const EVO_KEY = Deno.env.get('EVOLUTION_API_KEY') ?? '';
 const LOTE = 8;          // mensagens por rodada (uma por cliente, ~3 s entre elas)
+/** motivos que saem também no fim de semana e no feriado (dono 29/11) */
+const MOTIVOS_TODO_DIA = ['ligacao_marcada'];
 const PAUSA_MS = 3000;
 
 const cors = {
@@ -141,12 +143,16 @@ Deno.serve(async (req) => {
 
     // ---- processar a fila: UMA mensagem por cliente, no formato do Theo (dono 28/11), com a @menção do atendente ----
     if (!cfg.ativo || !cfg.grupo_jid) return json({ ok: true, pulado: 'aviso de equipe desligado ou sem grupo' });
-    // dono 28/11: nada de aviso no sábado, no domingo ou em feriado — só de segunda a sexta (calendário do Dashboard)
+    // dono 28/11: nada de aviso no sábado, no domingo ou em feriado — só de segunda a sexta (calendário do Dashboard).
+    // Exceção (dono 29/11, "se sair nos finais de semana, pode colocar… isso é muito importante"): a LIGAÇÃO MARCADA pela Iris sai todo dia.
     const { data: util } = await admin.rpc('dia_util_sp');
-    if (util !== true) return json({ ok: true, pulado: 'fim de semana ou feriado' });
+    const diaUtil = util === true;
     if (String(canal?.status_integracao ?? '') !== 'conectado') return json({ ok: true, pulado: 'número desconectado' });
-    const { data: pend } = await admin.from('equipe_avisos_grupo').select('id, atendente_id, texto, tentativas')
-      .eq('organizacao_id', cfg.organizacao_id).eq('status', 'aguardando').lt('tentativas', 5).order('criado_em', { ascending: true }).limit(LOTE);
+    let q = admin.from('equipe_avisos_grupo').select('id, atendente_id, texto, tentativas')
+      .eq('organizacao_id', cfg.organizacao_id).eq('status', 'aguardando').lt('tentativas', 5);
+    if (!diaUtil) q = q.in('motivo', MOTIVOS_TODO_DIA);
+    const { data: pend } = await q.order('criado_em', { ascending: true }).limit(LOTE);
+    if (!diaUtil && !(pend ?? []).length) return json({ ok: true, pulado: 'fim de semana ou feriado' });
     let enviados = 0; let falhas = 0;
     const lids = (pend ?? []).length ? await lidsDoGrupo(instancia, cfg.grupo_jid) : new Map<string, string>();
     for (const [i, a] of ((pend ?? []) as Aviso[]).entries()) {

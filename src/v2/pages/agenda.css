@@ -28,7 +28,7 @@
 .v2 .t-presencial { border-left-style: dashed !important; border-left-color: var(--txt-3) !important; }
 .v2 .s-feita, .v2 .s-cancelada { opacity: .55; }
 .v2 .s-cancelada .t { text-decoration: line-through; }
-.v2 .s-faltou .h::after { content: ' · faltou'; color: var(--cor-erro-txt, var(--rubro)); }
+.v2 .s-faltou .h::after { content: ' · não atendeu'; color: var(--cor-erro-txt, var(--rubro)); }
 
 /* dia e semana: grade de horas */
 .v2 .agd-grade { --hora: 46px; display: flex; flex-direction: column; }
@@ -80,11 +80,66 @@
 .agd-det dd { margin: 0; color: var(--txt); }
 .agd-det .lnk { border: 0; background: none; padding: 0; font: inherit; color: var(--txt); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .agd-det-acoes { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+
+/* 29/11 — o detalhe da ligação (o modal vai num portal: seletores sem o .v2) */
+.agd-dt { display: flex; flex-direction: column; gap: 16px; }
+.agd-dt-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: 12px;
+  background: rgba(var(--tint), .04); border: 1px solid var(--linha); }
+.agd-dt-quando { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.agd-dt-dia { font-size: 15px; font-weight: 600; color: var(--txt); letter-spacing: -.01em; }
+.agd-dt-hora { font-size: 13px; color: var(--txt-2); }
+.agd-sit { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; height: 26px; padding: 0 11px; border-radius: 99px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; color: rgb(var(--azul-rgb)); background: rgba(var(--azul-rgb), .12); }
+.agd-sit i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.agd-sit.st-feita { color: var(--verde); background: var(--verde-bg); }
+.agd-sit.st-faltou { color: var(--txt-2); background: rgba(var(--tint), .08); }
+.agd-sit.st-cancelada { color: var(--rubro); background: rgba(var(--rubro-rgb, 204, 83, 69), .12); }
+.agd-dt-origem { display: flex; align-items: center; gap: 7px; margin: -6px 2px 0; font-size: 12px; color: var(--txt-3); }
+.agd-dt-origem svg { color: rgb(var(--azul-rgb)); flex-shrink: 0; }
+.agd-dt-info { margin: 0; display: flex; flex-direction: column; }
+.agd-dt-info > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 10px 2px; border-bottom: 1px solid var(--linha); font-size: 13px; }
+.agd-dt-info > div:last-child { border-bottom: 0; }
+.agd-dt-info dt { color: var(--txt-3); font-size: 12px; }
+.agd-dt-info dd { margin: 0; color: var(--txt-2); display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; min-width: 0; line-height: 1.5; }
+.agd-dt-forte { color: var(--txt); font-weight: 500; }
+.agd-dt-lnk { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: rgb(var(--azul-rgb)); cursor: pointer; }
+.agd-dt-lnk:hover { text-decoration: underline; text-underline-offset: 2px; }
+.agd-dt-lnk.perigo { color: var(--txt-3); }
+.agd-dt-lnk.perigo:hover { color: var(--rubro); }
+.agd-dt-lnk:disabled { opacity: .5; cursor: default; }
+.agd-dt-res h4 { margin: 0 0 10px; font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--txt-3); }
+.agd-dt-opcoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.agd-op { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 10px; text-align: left; cursor: pointer;
+  border: 1px solid rgba(var(--tint), .12); background: rgba(var(--tint), .02); color: var(--txt-2); font: inherit; transition: background .15s, border-color .15s, color .15s; }
+.agd-op span { display: flex; flex-direction: column; gap: 2px; }
+.agd-op b { font-size: 12.5px; font-weight: 600; color: var(--txt); }
+.agd-op small { font-size: 11px; color: var(--txt-3); }
+.agd-op:hover:not(:disabled) { background: rgba(var(--tint), .05); border-color: rgba(var(--tint), .22); }
+.agd-op.ok svg { color: var(--verde); }
+.agd-op.ok:hover:not(:disabled) { border-color: var(--verde); background: var(--verde-bg); }
+.agd-op.ruim:hover:not(:disabled) { border-color: var(--rubro); }
+.agd-op.ruim svg { color: var(--rubro); }
+.agd-op:focus-visible { outline: 2px solid rgb(var(--azul-rgb)); outline-offset: 2px; }
+.agd-op:disabled { opacity: .55; cursor: default; }
+.agd-dt-feito { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 14px; border-radius: 10px;
+  background: rgba(var(--tint), .04); font-size: 13px; color: var(--txt-2); }
+.agd-dt-feito b { color: var(--txt); font-weight: 600; }
+.agd-dt-rodape { display: flex; align-items: center; gap: 8px; width: 100%; }
+.agd-dt-esp { flex: 1; }
+.agd-dt-excluir { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--txt-2); }
+@media (max-width: 560px) {
+  .agd-dt-opcoes { grid-template-columns: minmax(0, 1fr); }
+  .agd-op { flex-direction: row; align-items: center; }
+  .agd-dt-info > div { grid-template-columns: 90px minmax(0, 1fr); }
+}
 .agd-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .agd-form .campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--txt-2); margin: 0; }
 .agd-form .campo.larga { grid-column: 1 / -1; }
 .agd-form .agd-cli { font-size: 12.5px; color: var(--txt-2); }
 .agd-form .agd-cli b { color: var(--txt); }
+.agd-form .agd-conflito { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px;
+  background: rgba(var(--azul-rgb), .08); border: 1px solid rgba(var(--azul-rgb), .25); font-size: 12.5px; color: var(--txt-2); line-height: 1.45; }
+.agd-form .agd-conflito b { color: var(--txt); font-weight: 600; }
 .agd-erro { margin: 10px 0 0; font-size: 12px; color: var(--cor-erro-txt, var(--rubro)); }
 
 @media (max-width: 900px) {
