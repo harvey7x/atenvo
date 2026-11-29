@@ -16,7 +16,7 @@ import { IcBaixo, IcBusca, IcChave, IcConversa, IcSeta, IcVoltar, IcX } from './
 import {
   AVISO_HORARIO, CONTATOS, MAX_OBSERVACAO, ROTULO_CATEGORIA, ROTULO_SECAO, SITUACOES, avisoDeLeitura, buscaDoPedido, buscaNaOutraParte,
   comCampo, contagem, decidirAoSair, decidirHorario, decidirTexto, diaHora, diaPorExtenso, dicaDaIris, foneDaPlanilha, limitesDoHorario, mesclarLinhas,
-  mudouDesdeOErro, nomeParaAviso, opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, resumoPlanilha, rotuloDia,
+  mudouDesdeOErro, nomeParaAviso, rotuloDaPassagem, opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, resumoPlanilha, rotuloDia,
   textoJanela, textoParaResolver, vazioDaPlanilha, valorDatetimeLocal,
   type CampoPlanilha, type ContatoTipo, type FaltaHorario, type FontePlanilha, type InfoDia, type LinhaPlanilha, type SecaoPlanilha,
   type Situacao,
@@ -362,7 +362,7 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
   const passou = dicaDaIris(l);
   /* a hora em que a Iris passou e a categoria ficam embaixo do nome (sem coluna própria: a Observação precisa do espaço) */
   const passouCurto = l.passouEm
-    ? `Passou ${diaHora(l.passouEm)}${l.categoria ? ` · ${ROTULO_CATEGORIA[l.categoria]}` : ''}${l.passagens > 1 ? ` · ${l.passagens}x` : ''}`
+    ? `${rotuloDaPassagem(l.fonte)} ${diaHora(l.passouEm)}${l.categoria ? ` · ${ROTULO_CATEGORIA[l.categoria]}` : ''}${l.passagens > 1 ? ` · ${l.passagens}x` : ''}`
     : '';
   /* em "Para resolver": "Desde 26/11 · 2 dias úteis", ou "Veio da Fila · Prioridade" para quem veio da Fila antiga */
   const sub = l.secao === 'resolver' ? textoParaResolver(l) : passouCurto;

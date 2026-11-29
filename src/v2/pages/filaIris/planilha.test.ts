@@ -7,7 +7,7 @@ import PlanilhaClientes, { type PropsPlanilha } from './PlanilhaClientes';
 import PaginaPlanilha from './PaginaPlanilha';
 import {
   AVISO_HORARIO, SITUACOES, anoForaDoHorario, avisoDeLeitura, buscaDoPedido, buscaNaOutraParte, contagem, decidirAoSair, decidirHorario,
-  decidirTexto, erroDaPlanilha, lerEmPaginas,
+  decidirTexto, erroDaPlanilha, lerEmPaginas, rotuloDaPassagem,
   diaDaPlanilha, diaHora, diasUteisEntre, dicaDaIris, doisNomes, fontePlanilhaLocal, foneDaPlanilha, infoDaRpc, infoLocal,
   isoDoDatetimeLocal, janela, limitesDoHorario, linhaDaRpc, linhasDeExemplo, listarLinhas, mesclarLinhas, mudouDesdeOErro, nomeParaAviso,
   opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, passoDiaUtil, resumoPlanilha, rotuloDia, textoDesde, textoJanela,
@@ -338,12 +338,22 @@ describe('o que a planilha mostra', () => {
     const r = linhaDaRpc(rpc({ passou_em: '2026-11-30T13:20:00Z', passagens: 2 }));
     expect(dicaDaIris(r)).toBe('A Iris passou 30/11 10:20 · Prioridade · passou 2 vezes');
     expect(dicaDaIris({ ...r, passagens: 1, categoria: null })).toBe('A Iris passou 30/11 10:20');
+    /* a equipe assumiu (desligou a Iris): a dica diz */
+    expect(dicaDaIris({ ...r, fonte: 'assumiu' })).toBe('A equipe assumiu 30/11 10:20 · Prioridade');
+    expect(rotuloDaPassagem('assumiu')).toBe('Assumido');
+    expect(rotuloDaPassagem('terminou')).toBe('Passou');
+    expect(rotuloDaPassagem(null)).toBe('Passou');
     expect(dicaDaIris({ ...r, passouEm: null })).toBeUndefined();
   });
   it('a senha do INSS (só a presença) e a hora de ordenar vêm do banco; o banco de antes não manda: sem senha', () => {
     expect(linhaDaRpc(rpc({ senha: true, ordem_em: '2026-11-27T12:00:00Z' }))).toMatchObject({ senha: true, ordemEm: '2026-11-27T12:00:00Z' });
     expect(linhaDaRpc(rpc())).toMatchObject({ senha: false, ordemEm: null });
     expect(linhaDaRpc(rpc({ senha: null, ordem_em: '' }))).toMatchObject({ senha: false, ordemEm: null });
+    /* dono 28/11: como entrou — a Iris terminou ou a equipe assumiu (o banco de antes não manda: null) */
+    expect(linhaDaRpc(rpc({ fonte: 'assumiu' }))).toMatchObject({ fonte: 'assumiu' });
+    expect(linhaDaRpc(rpc({ fonte: 'terminou' }))).toMatchObject({ fonte: 'terminou' });
+    expect(linhaDaRpc(rpc({ fonte: 'aviso' }))).toMatchObject({ fonte: null });
+    expect(linhaDaRpc(rpc())).toMatchObject({ fonte: null });
   });
   it('"Para resolver" em ordem: Prioridade (com a senha do INSS antes), Documentação, Sem resposta, sem categoria; a atividade mais recente, o nome', () => {
     const r = (id: string, p: Partial<LinhaPlanilhaRpc>) => linhaDaRpc(rpc({ id, secao: 'resolver', categoria_agora: null, ...p }));

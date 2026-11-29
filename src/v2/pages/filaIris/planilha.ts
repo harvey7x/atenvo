@@ -25,6 +25,8 @@ export type SecaoPlanilha = 'dia' | 'resolver';
 export type CategoriaPassagem = 'quente' | 'documentacao' | 'sem_resposta';
 /** de onde veio a linha da planilha */
 export type OrigemLinha = 'iris' | 'fila';
+/** a última passagem que conta (dono 28/11): a Iris terminou (documentação completa) ou a equipe assumiu (desligou a Iris) */
+export type FontePassagem = 'terminou' | 'assumiu';
 
 /** as cores da situação, na ordem do dono (amarelo · laranja · verde · vermelho) */
 export const SITUACOES: ReadonlyArray<{ slug: Situacao; rotulo: string }> = [
@@ -91,6 +93,8 @@ export interface LinhaPlanilha {
   /** a hora para ordenar "Para resolver": a da passagem da Iris; quem veio da Fila sem passagem, a última mensagem do
       cliente na importação (ISO) */
   ordemEm: string | null;
+  /** como o cliente entrou: a Iris terminou ou a equipe assumiu (o banco de antes não manda: null) */
+  fonte: FontePassagem | null;
   /** ISO */
   passouEm: string | null;
   /** quantas vezes a Iris passou este cliente */
@@ -128,6 +132,8 @@ export interface LinhaPlanilhaRpc {
   /** a presença da senha do INSS (nunca o valor) e a hora para ordenar (o banco de antes não manda: sem senha; a passagem) */
   senha?: boolean | null;
   ordem_em?: string | null;
+  /** 'terminou' | 'assumiu' (o banco de antes não manda) */
+  fonte?: string | null;
 }
 
 const ehSituacao = (v: unknown): v is Situacao => SITUACOES.some((s) => s.slug === v);
@@ -164,6 +170,7 @@ export function linhaDaRpc(r: LinhaPlanilhaRpc): LinhaPlanilha {
     origem: r.origem === 'fila' ? 'fila' : 'iris',
     senha: r.senha === true,
     ordemEm: texto(r.ordem_em),
+    fonte: r.fonte === 'assumiu' ? 'assumiu' : r.fonte === 'terminou' ? 'terminou' : null,
     passouEm: texto(r.passou_em),
     passagens: Math.max(1, inteiro(r.passagens, 1)),
     ligarEm: texto(r.ligar_em),
@@ -438,11 +445,15 @@ export function textoParaResolver(
 
 /** a dica da linha pequena: só quando a Iris passou de fato ("A Iris passou 28/11 14:20 · Prioridade"); quem veio da
     Fila sem passagem não tem */
-export function dicaDaIris(l: Pick<LinhaPlanilha, 'passouEm' | 'categoria' | 'passagens'>): string | undefined {
+export function dicaDaIris(l: Pick<LinhaPlanilha, 'passouEm' | 'categoria' | 'passagens'> & { fonte?: FontePassagem | null }): string | undefined {
   if (!l.passouEm) return undefined;
-  return `A Iris passou ${diaHora(l.passouEm)}${l.categoria ? ` · ${ROTULO_CATEGORIA_LONGO[l.categoria]}` : ''}`
-    + `${l.passagens > 1 ? ` · passou ${l.passagens} vezes` : ''}`;
+  const cat = l.categoria ? ` · ${ROTULO_CATEGORIA_LONGO[l.categoria]}` : '';
+  /* dono 28/11: quem a equipe assumiu (desligou a Iris) também entra */
+  if (l.fonte === 'assumiu') return `A equipe assumiu ${diaHora(l.passouEm)}${cat}`;
+  return `A Iris passou ${diaHora(l.passouEm)}${cat}${l.passagens > 1 ? ` · passou ${l.passagens} vezes` : ''}`;
 }
+/** o começo da linha pequena em "Do dia": "Passou" (a Iris terminou) ou "Assumido" (a equipe assumiu) */
+export const rotuloDaPassagem = (fonte: FontePassagem | null | undefined) => (fonte === 'assumiu' ? 'Assumido' : 'Passou');
 
 /* a busca: sem acento e sem maiúscula; o índice de cada linha é feito uma vez (a linha que não muda é o mesmo objeto) */
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -702,6 +713,8 @@ export type LinhaDemo = LinhaPlanilha & { cardAberto: boolean };
 /** [cliente, dias úteis para trás (0 = a planilha de hoje), situação, contato, ligar ('HH:MM' de hoje), observação, e o
     card no Kanban (false = fechado; sem nada = aberto)] */
 type Exemplo = [string, number, Situacao | null, ContatoTipo | null, string | null, string | null, false?];
+/** na demonstração, a equipe assumiu estes (o resto a Iris terminou) */
+const ASSUMIDOS_DEMO = new Set(['c06', 'c12']);
 const EXEMPLOS: Exemplo[] = [
   /* Matheus: 10 na planilha de hoje + 4 para resolver (e uma fechada antes, que só aparece no dia dela) */
   ['c01', 0, 'falta_assinar', 'ligacao', '14:00', 'Mandou tudo. Ligo às 14h para ela assinar com a filha.'],
@@ -794,7 +807,7 @@ function linhasDaFila(hoje: string, iso: (t: number) => string): LinhaDemo[] {
       id: `pl-${id}-${dia}`, secao: 'dia', atendenteId: a.uid, atendente: a.nome, contatoId: id, conversaId: `demo-${id}`,
       cliente: nome, telefone: `55${telefoneFicticio({ ...CLIENTES[0], id, nome }).replace(/\D/g, '')}`,
       dia, primeiroDia: dia, diasUteis: 0, categoria: cat, categoriaAgora: cat, origem: 'fila',
-      senha: volta === 3, ordemEm: iso(ini - (((k * 37) % 70) + 2) * 3_600_000),
+      senha: volta === 3, ordemEm: iso(ini - (((k * 37) % 70) + 2) * 3_600_000), fonte: null,
       passouEm: null, passagens: 1, ligarEm: null, contatoTipo: null, situacao: pendente ? 'pendente' : null,
       observacao: pendente ? 'Cliente da Fila. Ligar para retomar.' : null, resolvidoEm: null,
       atualizadoEm: iso(ini + (k + 1) * 60_000), atualizadoPor: pendente ? a.nome : null,
@@ -829,6 +842,8 @@ function linhasDaIris(hoje: string, agora: number,
       cliente: p.nome, telefone: semNove ? dig.slice(0, 4) + dig.slice(5) : dig,
       dia, primeiroDia: dia, diasUteis: 0, categoria: cat, categoriaAgora: situacao === 'fechado' ? null : cat, origem: 'iris',
       senha: p.senha, ordemEm: iso(passou), passouEm: iso(passou), passagens: id === 'c04' ? 2 : 1,
+      /* dono 28/11: a Iris terminou, ou a equipe assumiu (desligou a Iris) — dois exemplos */
+      fonte: ASSUMIDOS_DEMO.has(id) ? 'assumiu' : 'terminou',
       ligarEm: ligar ? iso(Date.parse(`${hoje}T${ligar}:00-03:00`)) : null, contatoTipo, situacao, observacao,
       resolvidoEm: resolvida ? iso(mexeu) : null, atualizadoEm: iso(preenchida ? mexeu : passou), atualizadoPor: preenchida ? a.nome : null,
       cardAberto: card !== false,
