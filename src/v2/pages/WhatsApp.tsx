@@ -1734,8 +1734,8 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                 {/* dono 12/11: "pode remover o IA ligada, eu preciso de um botão de abrir na fila, que vai abrir na ficha
                     do cliente" — o ligar/desligar a IA foi para o menu ⋮ */}
                 {acessoFila === true && current.contatoId && (
-                  <BotaoMini className="wa-acao wa-fila" title="Abrir a ficha deste cliente na Fila da Iris" aria-label="Abrir na Fila da Iris"
-                    onClick={() => nav('/fila-iris?cliente=' + encodeURIComponent(current.contatoId!))}><IcFila /><span className="rot">Abrir na fila</span></BotaoMini>
+                  <BotaoMini className="wa-acao wa-fila" title="Ver o cliente na Planilha de clientes" aria-label="Ver na planilha"
+                    onClick={() => nav('/fila-iris?cliente=' + encodeURIComponent(current.contatoId!))}><IcFila /><span className="rot">Ver na planilha</span></BotaoMini>
                 )}
                 {!ctxAberto && <BotaoMini className="wa-dados-desk wa-acao wa-dados" title="Abrir painel de dados do contato" aria-label="Abrir painel de dados do contato" onClick={() => setCtxAberto(true)}><IcPainelDados /><span className="rot">Dados</span></BotaoMini>}
                 <button type="button" className="ib2 wa-cel-so" title="Dados do contato" aria-label="Abrir os dados do contato" onClick={abrirFichaCel}><IcInfo /></button>
@@ -2400,7 +2400,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
               {/* dono 27/11: com a coluna apertada, Transferir e Abrir na fila saem do cabeçalho — aqui ficam sempre */}
               {inbox.donoEfetivo && <button type="button" className="it" onClick={() => { setPop(null); setTransferirAberto(true); }}>Transferir atendimento</button>}
               {acessoFila === true && current.contatoId && (
-                <button type="button" className="it" onClick={() => { setPop(null); nav('/fila-iris?cliente=' + encodeURIComponent(current.contatoId!)); }}>Abrir na Fila da Iris</button>
+                <button type="button" className="it" title="Ver o cliente na Planilha de clientes" onClick={() => { setPop(null); nav('/fila-iris?cliente=' + encodeURIComponent(current.contatoId!)); }}>Ver na planilha</button>
               )}
               {(current.unread ?? 0) > 0
                 ? <button type="button" className="it" onClick={() => { setPop(null); inbox.marcarLida(true); }}>Marcar como lida</button>
