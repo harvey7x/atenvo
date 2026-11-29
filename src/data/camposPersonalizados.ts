@@ -222,24 +222,30 @@ export function useValoresDoContato(contatoId: string | null) {
   });
 }
 
-/** os valores que aparecem no cartão do Kanban, de muitos clientes de uma vez (em lotes, por causa do teto de 1000) */
+/** os valores que aparecem no cartão do Kanban.
+    29/11 (dono: "Kanban só carrega"): antes isto buscava por LISTA de clientes, em lotes de 150 — com milhares de cards eram
+    dezenas de pedidos em fila, a chave da consulta mudava a cada card que chegava (recomeçando tudo) e o cartão de
+    carregamento da casca ficava na frente do Kanban até acabar. Agora busca só pelos CAMPOS do cartão (poucos valores,
+    paginado de 1000 em 1000), com chave estável, e avisa a casca que é consulta de fundo (meta.fundo). */
 export function useValoresNoCartao(contatoIds: string[], campos: Campo[]) {
   const { currentOrg } = useOrg();
   const doCartao = campos.filter((c) => c.ativo && c.noCartao).map((c) => c.id);
-  const ids = [...new Set(contatoIds.filter(Boolean))].sort();
+  const temCards = contatoIds.some(Boolean);
   return useQuery({
-    queryKey: [CHAVE_V, currentOrg.id, 'cartao', doCartao.join(','), ids.length, ids[0] ?? '', ids[ids.length - 1] ?? ''],
-    enabled: doCartao.length > 0 && ids.length > 0,
+    queryKey: [CHAVE_V, currentOrg.id, 'cartao', doCartao.join(',')],
+    enabled: doCartao.length > 0 && temCards,
     staleTime: 30_000,
+    meta: { fundo: true },
     queryFn: async (): Promise<Record<string, Record<string, string>>> => {
       const out: Record<string, Record<string, string>> = {};
       const por = (v: { contatoId: string; campoId: string; valor: string }) => { (out[v.contatoId] ??= {})[v.campoId] = v.valor; };
-      if (!CAMPOS_REAL) { ler(GUARDA_V, VALORES_DEMO).filter((v) => doCartao.includes(v.campoId) && ids.includes(v.contatoId)).forEach(por); return out; }
-      for (let i = 0; i < ids.length; i += 150) {
-        const lote = ids.slice(i, i + 150);
-        const { data, error } = await supabase!.from('atd_campo_valores').select('contato_id, campo_id, valor').in('campo_id', doCartao).in('contato_id', lote).limit(1000);
+      if (!CAMPOS_REAL) { const ids = new Set(contatoIds); ler(GUARDA_V, VALORES_DEMO).filter((v) => doCartao.includes(v.campoId) && ids.has(v.contatoId)).forEach(por); return out; }
+      for (let de = 0; de < 50_000; de += 1000) {
+        const { data, error } = await supabase!.from('atd_campo_valores').select('contato_id, campo_id, valor').in('campo_id', doCartao)
+          .order('contato_id', { ascending: true }).order('campo_id', { ascending: true }).range(de, de + 999);
         if (error) throw new Error(error.message);
         (data ?? []).forEach((r) => por({ contatoId: r.contato_id as string, campoId: r.campo_id as string, valor: r.valor as string }));
+        if ((data ?? []).length < 1000) break;
       }
       return out;
     },
