@@ -525,3 +525,7 @@ verify_jwt = false
 # relatorio-link: relatório do dia por link, gerado na nuvem (agendador com x-relatorio-secret; admin logado conferido dentro).
 [functions.relatorio-link]
 verify_jwt = false
+
+# planilha-dia-envio: a Planilha de clientes de cada atendente no grupo às 18:30, seg–sex (agendador com x-planilha-secret).
+[functions.planilha-dia-envio]
+verify_jwt = false
