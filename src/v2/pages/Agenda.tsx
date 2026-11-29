@@ -54,7 +54,7 @@ export default function Agenda() {
   const abrir = (i: Item) => setParams((p) => { const x = new URLSearchParams(p); x.set('reuniao', i.id); return x; });
   const fecharDetalhe = () => setParams((p) => { const x = new URLSearchParams(p); x.delete('reuniao'); return x; });
   const reuniaoAberta = aberto ? (q.data ?? []).find((r) => r.id === aberto) ?? null : null;
-  const marcarEm = (d: string, hora = '09:00') => setEditando(novaPadrao(d, null, null, null, user?.id ?? null, hora));
+  const marcarEm = (d: string, hora = '09:15') => setEditando(novaPadrao(d, null, null, null, user?.id ?? null, hora));
 
   return (
     <div className="agd" data-agenda>
@@ -94,7 +94,7 @@ export default function Agenda() {
   );
 }
 
-function novaPadrao(dia: string, conversaId: string | null, cliente: string | null, titulo: string | null, resp: string | null, hora = '09:00'): NovaReuniao {
+function novaPadrao(dia: string, conversaId: string | null, cliente: string | null, titulo: string | null, resp: string | null, hora = '09:15'): NovaReuniao {
   return { titulo: titulo ?? (cliente ? `Ligação com ${cliente}` : 'Ligação'), tipo: 'ligacao', inicio: instanteSP(dia, hora), duracaoMin: 15, responsavelId: resp, conversaId, clienteNome: cliente, local: null, observacao: null };
 }
 
@@ -304,7 +304,7 @@ const IcoCancelar = () => <svg {...svg}><circle cx="12" cy="12" r="9" /><path d=
 const IcoIris = () => <svg {...svg} width={14} height={14}><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /></svg>;
 
 /** A agenda do atendente (29/11): o horário escolhido bate com outra ligação marcada dele? Devolve a que ocupa e o próximo horário livre,
- *  andando de 15 em 15 min (o mesmo jeito da Iris no banco); passou das 18h, o próximo dia útil às 8h (sábado e domingo não). */
+ *  andando de 15 em 15 min (o mesmo jeito da Iris no banco); passou das 16h45, o próximo dia útil às 9h15 (sábado e domingo não). */
 function horarioLivre(lista: Reuniao[], resp: string, inicioIso: string, durMin: number, ignorar: string | null): { ocupado: string; livre: string; outroDia: string | null } | null {
   const minhas = lista.filter((r) => r.responsavelId === resp && r.status === 'marcada' && r.id !== ignorar);
   const bate = (t: number) => minhas.find((r) => { const a = Date.parse(r.inicio); return a < t + durMin * 60_000 && a + r.duracaoMin * 60_000 > t; });
@@ -315,10 +315,10 @@ function horarioLivre(lista: Reuniao[], resp: string, inicioIso: string, durMin:
   for (let i = 0; i < 80 && bate(t); i++) {
     t += 15 * 60_000;
     const h = horaSP(new Date(t).toISOString());
-    if (h > '18:00') {
+    if (h > '16:45') {   // 29/11 (dono): ligações das 9h15 às 17h
       let d = somaDias(diaSP(new Date(t).toISOString()), 1);
       while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = somaDias(d, 1);
-      t = Date.parse(instanteSP(d, '08:00'));
+      t = Date.parse(instanteSP(d, '09:15'));
     }
   }
   const iso = new Date(t).toISOString();
