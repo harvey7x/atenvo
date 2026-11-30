@@ -1,5 +1,5 @@
 // planilha-dia-envio/pdf.ts — a PLANILHA DE CLIENTES de uma atendente em PDF (A4 deitado), para o grupo da equipe às
-// 18:30 (dono 28/11). Módulo PURO: sem rede, sem env, sem relógio (o "gerada às" vem de geradoEm).
+// 22:12, junto com o relatório do dia (dono 28/11; 18:30 até 30/11). Módulo PURO: sem rede, sem env, sem relógio (o "gerada às" vem de geradoEm).
 // A mesma cara da tela: Cliente (com a linha pequena: "Passou 30/11 10:20 · Prioridade", "Desde 26/11 · 2 dias úteis" ou
 // "Veio da Fila · Prioridade" e a marca "Senha do INSS"; no Remarketing, "Recuperado 30/11 10:20"), Telefone, Horário agendado, Mensagem ou ligação, Situação (com
 // as cores do dono: amarelo Pendente, laranja Só falta assinar, verde Fechado, vermelho Não deu para fechar) e

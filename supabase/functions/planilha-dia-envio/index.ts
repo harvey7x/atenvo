@@ -1,8 +1,9 @@
-// planilha-dia-envio — a PLANILHA DE CLIENTES de cada atendente no grupo da equipe às 18:30 (dono 28/11/2026).
+// planilha-dia-envio — a PLANILHA DE CLIENTES de cada atendente no grupo da equipe às 22:12, logo depois do relatório do
+// dia das 22:10 (dono 28/11/2026; era 18:30 até 30/11: "a lista deve ser enviada às 22h, junto com o relatório").
 // "Às 6h30 [18h30], a gente vai entregar as planilhas de cada atendente no nosso grupo de WhatsApp"; "esse envio tem que
 // ser de segunda a sexta... sábado e domingo não conta. Porque segunda vai ir até os clientes que foram de sábado e domingo".
 // Chamadas (cabeçalho x-planilha-secret == webhook_config.planilha_dia):
-//  · AGENDADOR, seg–sex 18:30 de Brasília: { acao: 'enviar' } — só com planilha_dia_envio_config.ativo, só em DIA ÚTIL
+//  · AGENDADOR, seg–sex 22:12 de Brasília (cron '12 1 * * 2-6' em GMT): { acao: 'enviar' } — só com planilha_dia_envio_config.ativo, só em DIA ÚTIL
 //    (planilha_dia_util: feriado não manda) e depois das 18:00 do dia (a planilha do dia já fechou).
 //  · { acao: 'previa', dia? } devolve os PDFs (base64) sem mandar nada.
 // Um PDF por atendente (quem teve cliente do dia, mexeu em "Para resolver" ou teve Remarketing no dia), 6 s entre eles, pelo número e no grupo
