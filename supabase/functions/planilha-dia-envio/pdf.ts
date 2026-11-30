@@ -75,12 +75,16 @@ export function textoJanela(ini: string, fim: string): string {
   return `Da ${diaPorExtenso(a.dia)} às ${h(a.hora)} até ${diaPorExtenso(b.dia)} às ${h(b.hora)}`;
 }
 const diaHora = (iso: string) => { const x = emSP(iso); return `${ddmm(x.dia)} ${x.hora}`; };
-/** os dígitos do cadastro (555199998888) → "(51) 99999-8888" */
+/** os dígitos do cadastro (555199998888) → "(51) 99999-8888" — como a tela (foneDaPlanilha): o celular que chega sem o
+    nono dígito (o WhatsApp guarda os do RS assim) ganha o 9; fixo (começa com 2 a 5) fica com 8 dígitos */
 export function fone(t: string | null): string {
   let d = String(t ?? '').replace(/\D/g, '');
   if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2);
   if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  if (d.length === 10) {
+    const n = d.slice(2);
+    return /[6-9]/.test(n[0]) ? `(${d.slice(0, 2)}) 9${n.slice(0, 4)}-${n.slice(4)}` : `(${d.slice(0, 2)}) ${n.slice(0, 4)}-${n.slice(4)}`;
+  }
   return d || '—';
 }
 const SITUACAO: Record<string, string> = {
