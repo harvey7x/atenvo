@@ -574,7 +574,7 @@ describe('a demonstração', () => {
     const daIris = fechados[0];
     expect(listarLinhas(ex, daIris.dia, null).find((x) => x.id === daIris.id)?.secao).toBe('dia');
     /* as abertas de dias anteriores com o card aberto estão todas em "Para resolver" */
-    const abertas = ex.filter((l) => l.cardAberto && l.dia < hoje && (!l.situacao || l.situacao === 'pendente' || l.situacao === 'falta_assinar'));
+    const abertas = ex.filter((l) => !l.remarketing && l.cardAberto && l.dia < hoje && (!l.situacao || l.situacao === 'pendente' || l.situacao === 'falta_assinar'));
     expect(abertas.length).toBeGreaterThan(30);
     for (const l of abertas) expect(vistas.find((x) => x.id === l.id)?.secao).toBe('resolver');
   });
@@ -722,5 +722,77 @@ describe('a aba na tela', () => {
     expect(html).toContain('Do dia (3)');
     expect(html).toContain('placeholder="Buscar cliente"');
     expect(html).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+});
+
+describe('o Remarketing (dono 30/11: "uma aba de remarket… não precisa ser do dia… separada dos clientes do dia")', () => {
+  it('o banco manda a parte "remarketing" e a tela guarda; a linha pequena diz "Recuperado" (ou "Assumido")', () => {
+    const r = linhaDaRpc(rpc({ secao: 'remarketing', passou_em: '2026-11-30T13:20:00Z', fonte: 'terminou' }));
+    expect(r.secao).toBe('remarketing');
+    expect(linhaDaRpc(rpc({ secao: 'outra coisa' })).secao).toBe('dia');
+    expect(rotuloDaPassagem('terminou', 'remarketing')).toBe('Recuperado');
+    expect(rotuloDaPassagem('assumiu', 'remarketing')).toBe('Assumido');
+    expect(rotuloDaPassagem('terminou', 'dia')).toBe('Passou');
+    expect(dicaDaIris(r)).toBe('O Henrique recuperou 30/11 10:20 · Prioridade');
+    expect(dicaDaIris({ ...r, fonte: 'assumiu' })).toBe('A equipe assumiu 30/11 10:20 · Prioridade');
+  });
+  it('a busca sem nada na parte aberta acha o cliente no Remarketing', () => {
+    const l = (id: string, secao: 'dia' | 'resolver' | 'remarketing', cliente: string) => linhaDaRpc(rpc({ id, secao, cliente, telefone: null }));
+    const linhas = [l('1', 'dia', 'Ana Souza'), l('2', 'resolver', 'Bruno Lima'), l('3', 'remarketing', 'Carla Dias'), l('4', 'remarketing', 'Carlos')];
+    expect(buscaNaOutraParte(linhas, 'dia', 'carl')).toEqual({ secao: 'remarketing', n: 2 });
+    expect(buscaNaOutraParte(linhas, 'remarketing', 'ana')).toEqual({ secao: 'dia', n: 1 });
+    expect(buscaNaOutraParte(linhas, 'remarketing', 'bruno')).toEqual({ secao: 'resolver', n: 1 });
+    expect(buscaNaOutraParte(linhas, 'remarketing', 'carla')).toBeNull();
+  });
+  it('o Remarketing vazio tem a frase dele', () => {
+    const v = (paraVoce: boolean) => vazioDaPlanilha({ secao: 'remarketing', doDia: 4, paraResolver: 9, abertaAgora: true, paraVoce });
+    expect(v(true)).toEqual({ titulo: 'Nenhum cliente no remarketing para resolver.', texto: 'Quando o Henrique recuperar um cliente seu, ele aparece aqui sozinho.' });
+    expect(v(false).texto).toBe('Quando o Henrique recuperar um cliente, ele aparece aqui sozinho.');
+  });
+  it('sem prazo de dia: fica enquanto aberto com o card aberto; o resolvido fica só no dia em que resolveu', () => {
+    const base: LinhaDemo = {
+      ...linhaDaRpc(rpc({ id: 'r', secao: 'remarketing', dia: '2026-11-27', primeiro_dia: '2026-11-27', situacao: null, observacao: null })),
+      cardAberto: true, remarketing: true,
+    };
+    const parte = (x: Partial<LinhaDemo>, dia = '2026-11-30') => listarLinhas([{ ...base, ...x }], dia, null).map((l) => l.secao);
+    expect(parte({}, '2026-11-27')).toEqual(['remarketing']);
+    expect(parte({})).toEqual(['remarketing']);
+    expect(parte({}, '2026-12-21')).toEqual(['remarketing']);
+    expect(parte({ situacao: 'falta_assinar' })).toEqual(['remarketing']);
+    expect(parte({ cardAberto: false })).toEqual([]);
+    expect(parte({ cardAberto: false }, '2026-11-27')).toEqual(['remarketing']);
+    expect(parte({ situacao: 'fechado', resolvidoEm: '2026-11-30T12:00:00Z' })).toEqual(['remarketing']);
+    expect(parte({ situacao: 'fechado', resolvidoEm: '2026-11-26T12:00:00Z' })).toEqual([]);
+    expect(parte({}, '2026-11-26')).toEqual([]);
+    /* nunca em "Do dia" nem em "Para resolver"; e a tela não recebe a marca */
+    const [l] = listarLinhas([base], '2026-11-30', null);
+    expect('remarketing' in l).toBe(false);
+  });
+  it('a demonstração tem quem o Henrique recuperou, à parte do Do dia, e o mais novo primeiro', () => {
+    const agora = Date.now();
+    const hoje = diaDaPlanilha(agora);
+    const vistas = listarLinhas(linhasDeExemplo(agora), hoje, null);
+    const rmk = vistas.filter((l) => l.secao === 'remarketing');
+    expect(rmk.length).toBe(7);
+    expect(rmk.some((l) => l.cliente === 'Zilda Pires')).toBe(false);
+    expect(vistas.filter((l) => l.secao === 'dia').some((l) => l.contatoId.startsWith('r'))).toBe(false);
+    const ordem = ordenarLinhas(rmk.filter((l) => l.atendente === 'Matheus'), false).map((l) => l.cliente);
+    expect(ordem[ordem.length - 1]).toBe('Nilza Brandão');
+  });
+  it('a tela mostra a parte Remarketing com a contagem', () => {
+    const info: InfoDia = {
+      dia: '2026-11-30', hoje: '2026-11-30', anterior: '2026-11-27', seguinte: '2026-12-01',
+      ini: '2026-11-27T21:00:00.000Z', fim: '2026-11-30T21:00:00.000Z',
+    };
+    const linhas = [linhaDaRpc(rpc({ id: 'a' })), linhaDaRpc(rpc({ id: 'b', secao: 'remarketing', cliente: 'Orlando Fagundes', fonte: 'terminou' }))];
+    const fonte: FontePlanilha = {
+      modo: 'demo', info: async () => info, listar: async () => linhas,
+      salvar: async () => ({ atualizadoEm: new Date().toISOString(), resolvidoEm: null }),
+    };
+    const html = renderToString(createElement(MemoryRouter, null,
+      createElement(PlanilhaClientes, { fonte, admin: false, euId: 'u1', inicial: { info, linhas } }))).replace(/<!-- -->/g, '');
+    expect(html).toContain('Do dia (1)');
+    expect(html).toContain('Remarketing (1)');
+    expect(html).not.toContain('Orlando Fagundes');
   });
 });
