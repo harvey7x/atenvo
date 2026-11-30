@@ -1,7 +1,7 @@
 // planilha-dia-envio/pdf.ts — a PLANILHA DE CLIENTES de uma atendente em PDF (A4 deitado), para o grupo da equipe às
 // 18:30 (dono 28/11). Módulo PURO: sem rede, sem env, sem relógio (o "gerada às" vem de geradoEm).
 // A mesma cara da tela: Cliente (com a linha pequena: "Passou 30/11 10:20 · Prioridade", "Desde 26/11 · 2 dias úteis" ou
-// "Veio da Fila · Prioridade" e a marca "Senha do INSS"), Telefone, Horário agendado, Mensagem ou ligação, Situação (com
+// "Veio da Fila · Prioridade" e a marca "Senha do INSS"; no Remarketing, "Recuperado 30/11 10:20"), Telefone, Horário agendado, Mensagem ou ligação, Situação (com
 // as cores do dono: amarelo Pendente, laranja Só falta assinar, verde Fechado, vermelho Não deu para fechar) e
 // Observações. Tudo centralizado, só o Cliente à esquerda (regra do dono). Sem CPF; da senha do INSS, só a marca; a
 // observação que parece ter senha já vem oculta do banco.
@@ -20,8 +20,16 @@ export type Numeros = {
   dia: number; dia_pendente: number; dia_falta_assinar: number; dia_fechado: number; dia_nao_deu: number; dia_sem_cor: number;
   dia_sem_obs: number; resolver: number; resolver_pendente: number; resolver_falta_assinar: number; resolver_sem_cor: number;
   resolver_resolvidas: number;
+  /** o Remarketing (dono 30/11; o banco de antes não manda) */
+  remarketing?: number; remarketing_pendente?: number; remarketing_falta_assinar?: number; remarketing_sem_cor?: number;
+  remarketing_resolvidas?: number;
 };
-export type DadosAtendente = { atendente_id: string; atendente: string; do_dia: Linha[]; mexidas: Linha[]; numeros: Numeros };
+export type DadosAtendente = {
+  atendente_id: string; atendente: string; do_dia: Linha[]; mexidas: Linha[]; numeros: Numeros;
+  /** dono 30/11: quem o Henrique recuperou e entrou no dia ou a equipe mexeu no dia (o banco de antes não manda) */
+  remarketing?: Linha[];
+};
+type Secao = 'dia' | 'resolver' | 'remarketing';
 export type DadosDia = { dia: string; ini: string; fim: string; atendentes: DadosAtendente[] };
 
 // ————— texto seguro para WinAnsi (o mesmo da avaliação diária) —————
@@ -82,8 +90,12 @@ const CONTATO: Record<string, string> = { mensagem: 'Mensagem', ligacao: 'Ligaç
 const CATEGORIA: Record<string, string> = { quente: 'Prioridade', documentacao: 'Documentação', sem_resposta: 'Sem resposta' };
 
 /** a linha pequena embaixo do nome (a mesma da tela) */
-export function linhaPequena(l: Linha, secao: 'dia' | 'resolver'): string {
+export function linhaPequena(l: Linha, secao: Secao): string {
   const cat = l.categoria && CATEGORIA[l.categoria] ? ` · ${CATEGORIA[l.categoria]}` : '';
+  /* o Remarketing (dono 30/11): "Recuperado 30/11 10:20 · Prioridade" (o Henrique recuperou) ou "Assumido …" */
+  if (secao === 'remarketing') {
+    return l.passou_em ? `${l.fonte === 'assumiu' ? 'Assumido' : 'Recuperado'} ${diaHora(l.passou_em)}${cat}` : '';
+  }
   if (secao === 'dia') {
     return l.passou_em ? `${l.fonte === 'assumiu' ? 'Assumido' : 'Passou'} ${diaHora(l.passou_em)}${cat}${l.passagens > 1 ? ` · ${l.passagens}x` : ''}` : '';
   }
@@ -182,7 +194,7 @@ function cabecalhoTabela(c: Ctx) {
 const ALTURA_RODAPE = 26;
 function cabe(c: Ctx, h: number) { return c.y + h <= H - M - ALTURA_RODAPE; }
 
-function linhaDaTabela(c: Ctx, l: Linha, secao: 'dia' | 'resolver') {
+function linhaDaTabela(c: Ctx, l: Linha, secao: Secao) {
   const obsW = COLS[5].w - 12;
   const obs = l.obs_oculta ? ['(oculta: pode ter senha)'] : l.observacao ? quebrar(l.observacao, c.f, 8, obsW, 4) : ['—'];
   const h = Math.max(30, 10 + obs.length * 10);
@@ -271,6 +283,17 @@ export async function montarPdf(d: DadosDia, a: DadosAtendente, geradoEm: string
   c.y += 16;
   if (a.mexidas.length) { cabecalhoTabela(c); for (const l of a.mexidas) linhaDaTabela(c, l, 'resolver'); }
   else { texto(c, 'Ninguém de Para resolver foi mexido no dia.', M, c.y + 10, 9, c.f, CINZA); c.y += 16; }
+  // Remarketing (dono 30/11): quem o Henrique recuperou — o que entrou no dia ou a equipe mexeu no dia, e os números
+  const rmk = a.remarketing ?? [];
+  const q = (v: number | undefined) => (v ?? 0).toLocaleString('pt-BR');
+  if (!cabe(c, 80)) novaPagina(c); else c.y += 18;
+  texto(c, `Remarketing: entraram ou mexidos no dia (${rmk.length.toLocaleString('pt-BR')})`, M, c.y + 11, 12, c.fb); c.y += 16;
+  texto(c, `${q(n.remarketing)} no Remarketing no total · Pendente ${q(n.remarketing_pendente)} · ` +
+    `Só falta assinar ${q(n.remarketing_falta_assinar)} · Sem cor ${q(n.remarketing_sem_cor)} · ` +
+    `Resolvidos no dia ${q(n.remarketing_resolvidas)}`, M, c.y + 9, 8.5, c.f, CINZA);
+  c.y += 16;
+  if (rmk.length) { cabecalhoTabela(c); for (const l of rmk) linhaDaTabela(c, l, 'remarketing'); }
+  else { texto(c, 'Ninguém do Remarketing entrou ou foi mexido no dia.', M, c.y + 10, 9, c.f, CINZA); c.y += 16; }
   // rodapé em todas as páginas
   const g = emSP(geradoEm);
   c.paginas.forEach((p, i) => {
@@ -280,5 +303,7 @@ export async function montarPdf(d: DadosDia, a: DadosAtendente, geradoEm: string
   return await doc.save();
 }
 
-/** quem recebe a planilha: quem teve cliente do dia ou mexeu em "Para resolver" no dia */
-export const recebe = (a: DadosAtendente) => a.do_dia.length > 0 || a.mexidas.length > 0;
+/** quem recebe a planilha: quem teve cliente do dia, mexeu em "Para resolver" no dia ou teve Remarketing no dia */
+export const recebe = (a: DadosAtendente) => a.do_dia.length > 0 || a.mexidas.length > 0 || (a.remarketing?.length ?? 0) > 0;
+/** quantas linhas vão no PDF */
+export const linhasDoPdf = (a: DadosAtendente) => a.do_dia.length + a.mexidas.length + (a.remarketing?.length ?? 0);

@@ -5,11 +5,11 @@
 //  · AGENDADOR, seg–sex 18:30 de Brasília: { acao: 'enviar' } — só com planilha_dia_envio_config.ativo, só em DIA ÚTIL
 //    (planilha_dia_util: feriado não manda) e depois das 18:00 do dia (a planilha do dia já fechou).
 //  · { acao: 'previa', dia? } devolve os PDFs (base64) sem mandar nada.
-// Um PDF por atendente (quem teve cliente do dia ou mexeu em "Para resolver"), 6 s entre eles, pelo número e no grupo
+// Um PDF por atendente (quem teve cliente do dia, mexeu em "Para resolver" ou teve Remarketing no dia), 6 s entre eles, pelo número e no grupo
 // de planilha_dia_envio_config. Nunca manda nada a cliente. Um envio por atendente por dia (planilha_dia_envios: a vaga
 // 'enviando'/'enviado'/'incerto' é única; 'falhou' deixa tentar de novo).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { legendaDe, montarPdf, nomeArquivoDe, recebe, type DadosDia } from './pdf.ts';
+import { legendaDe, linhasDoPdf, montarPdf, nomeArquivoDe, recebe, type DadosDia } from './pdf.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
       for (const a of quem) {
         const pdf = await montarPdf(d, a, geradoEm);
         arquivos.push({ atendente: a.atendente, nome: nomeArquivoDe(a.atendente, d.dia), legenda: legendaDe(a.atendente, d.dia),
-          linhas: a.do_dia.length + a.mexidas.length, pdf_base64: paraBase64(pdf) });
+          linhas: linhasDoPdf(a), pdf_base64: paraBase64(pdf) });
       }
       return json({ ok: true, dia: d.dia, arquivos });
     }
@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
       // a vaga: um envio por atendente por dia (outra chamada no mesmo dia pula)
       const { data: vaga, error: vErr } = await admin.from('planilha_dia_envios')
         .insert({ organizacao_id: cfg.organizacao_id, dia: d.dia, atendente_id: a.atendente_id, status: 'enviando',
-                  linhas: a.do_dia.length + a.mexidas.length })
+                  linhas: linhasDoPdf(a) })
         .select('id').maybeSingle();
       if (vErr || !vaga) { res.push({ atendente: a.atendente, pulou: vErr?.code === '23505' ? 'ja_enviado' : (vErr?.message ?? 'sem_vaga') }); continue; }
       try {

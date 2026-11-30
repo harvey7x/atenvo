@@ -362,7 +362,7 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
   const passou = dicaDaIris(l);
   /* a hora em que a Iris passou e a categoria ficam embaixo do nome (sem coluna própria: a Observação precisa do espaço) */
   const passouCurto = l.passouEm
-    ? `${rotuloDaPassagem(l.fonte)} ${diaHora(l.passouEm)}${l.categoria ? ` · ${ROTULO_CATEGORIA[l.categoria]}` : ''}${l.passagens > 1 ? ` · ${l.passagens}x` : ''}`
+    ? `${rotuloDaPassagem(l.fonte, l.secao)} ${diaHora(l.passouEm)}${l.categoria ? ` · ${ROTULO_CATEGORIA[l.categoria]}` : ''}${l.passagens > 1 ? ` · ${l.passagens}x` : ''}`
     : '';
   /* em "Para resolver": "Desde 26/11 · 2 dias úteis", ou "Veio da Fila · Prioridade" para quem veio da Fila antiga */
   const sub = l.secao === 'resolver' ? textoParaResolver(l) : passouCurto;
@@ -377,7 +377,7 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
           <span className="pcl-sub-linha">
             {/* a dica tem sempre a linha inteira (ela corta com …) e, quando a Iris passou, a passagem */}
             {/* (em "Do dia" a linha pequena já é a passagem: a dica longa basta, sem repetir) */}
-            {sub && <span className="pcl-sub" title={l.secao === 'dia' ? (passou ?? sub) : passou ? `${sub} — ${passou}` : sub}>{sub}</span>}
+            {sub && <span className="pcl-sub" title={l.secao !== 'resolver' ? (passou ?? sub) : passou ? `${sub} — ${passou}` : sub}>{sub}</span>}
             {l.senha && <span className="pcl-senha" title="O cliente passou a senha do INSS"><IcChave t={9} />Senha do INSS</span>}
           </span>
         )}
@@ -666,7 +666,9 @@ export default function PlanilhaClientes({
   const daPessoa = useMemo(() => (!admin || todas ? base : base.filter((l) => l.atendenteId === quem)), [base, admin, todas, quem]);
   const doDia = useMemo(() => daPessoa.filter((l) => l.secao === 'dia'), [daPessoa]);
   const paraResolver = useMemo(() => daPessoa.filter((l) => l.secao === 'resolver'), [daPessoa]);
-  const daSecao = secao === 'dia' ? doDia : paraResolver;
+  /* dono 30/11: quem o Henrique recuperou fica à parte, sem prazo de dia */
+  const remarketing = useMemo(() => daPessoa.filter((l) => l.secao === 'remarketing'), [daPessoa]);
+  const daSecao = secao === 'dia' ? doDia : secao === 'resolver' ? paraResolver : remarketing;
   /* a busca filtra a parte aberta; com o cursor na tabela, a ordem para: o que já estava na tela fica no lugar (mesmo se a
      releitura mudou a linha de parte ou de atendente) e o que é novo entra no fim; o cursor saiu, a ordem de sempre volta.
      A tabela desenha de 150 em 150 ("Para resolver" tem centenas por atendente); os números do topo contam a parte inteira */
@@ -828,6 +830,7 @@ export default function PlanilhaClientes({
               opcoes={[
                 { valor: 'dia', rotulo: `Do dia (${contagem(doDia.length)})` },
                 { valor: 'resolver', rotulo: `Para resolver (${contagem(paraResolver.length)})` },
+                { valor: 'remarketing', rotulo: `Remarketing (${contagem(remarketing.length)})` },
               ]} />
             <label className="fi-busca pcl-busca" title="Buscar pelo nome ou pelo telefone · atalho: /">
               <IcBusca t={14} />
@@ -877,7 +880,7 @@ export default function PlanilhaClientes({
             )
           ) : (<>
             <table className="pcl-tab" data-todas={todas ? '' : undefined}>
-              <caption className="fi-sr">{`Planilha de clientes de ${diaAlvo ? diaPorExtenso(diaAlvo) : ''}: ${secao === 'dia' ? 'do dia' : 'para resolver'}`}</caption>
+              <caption className="fi-sr">{`Planilha de clientes de ${diaAlvo ? diaPorExtenso(diaAlvo) : ''}: ${secao === 'dia' ? 'do dia' : secao === 'resolver' ? 'para resolver' : 'remarketing'}`}</caption>
               <colgroup>
                 <col className="pcl-col-cli" />
                 {todas && <col className="pcl-col-at" />}

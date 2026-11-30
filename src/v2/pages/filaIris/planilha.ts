@@ -20,7 +20,7 @@ import { nomeBonito } from './lead';
 export type Situacao = 'pendente' | 'falta_assinar' | 'fechado' | 'nao_deu';
 export type ContatoTipo = 'mensagem' | 'ligacao';
 export type CampoPlanilha = 'ligar_em' | 'contato_tipo' | 'situacao' | 'observacao';
-export type SecaoPlanilha = 'dia' | 'resolver';
+export type SecaoPlanilha = 'dia' | 'resolver' | 'remarketing';
 /** a categoria da fila em que a Iris passou o cliente */
 export type CategoriaPassagem = 'quente' | 'documentacao' | 'sem_resposta';
 /** de onde veio a linha da planilha */
@@ -68,7 +68,8 @@ export interface InfoDia {
 export interface LinhaPlanilha {
   id: string;
   /** 'dia' = a Iris passou neste dia; 'resolver' = de um dia anterior, ainda sem solução e com o card aberto no Kanban
-      (sem prazo de dias), ou resolvida desde o começo da janela deste dia */
+      (sem prazo de dias), ou resolvida desde o começo da janela deste dia; 'remarketing' (dono 30/11) = o Henrique
+      recuperou o cliente (ou a equipe assumiu do Henrique): sem prazo de dia, enquanto estiver aberto com o card aberto */
   secao: SecaoPlanilha;
   /** o usuário (usuarios.id) e o nome; '' = o cliente não tem dono nenhum (só o administrador recebe: "Sem atendente") */
   atendenteId: string;
@@ -154,7 +155,7 @@ export function linhaDaRpc(r: LinhaPlanilhaRpc): LinhaPlanilha {
   const comNome = nome && nome.toLowerCase() !== 'sem nome' ? nomeBonito(nome, null) : '';
   return {
     id: r.id,
-    secao: r.secao === 'resolver' ? 'resolver' : 'dia',
+    secao: r.secao === 'resolver' || r.secao === 'remarketing' ? r.secao : 'dia',
     /* sem dono nenhum (null): '' — essas linhas ficam juntas em "Sem atendente" (nunca uma opção null na escolha) */
     atendenteId: r.atendente_id ?? '',
     atendente: (r.atendente ?? '').trim() || 'Sem atendente',
@@ -445,15 +446,21 @@ export function textoParaResolver(
 
 /** a dica da linha pequena: só quando a Iris passou de fato ("A Iris passou 28/11 14:20 · Prioridade"); quem veio da
     Fila sem passagem não tem */
-export function dicaDaIris(l: Pick<LinhaPlanilha, 'passouEm' | 'categoria' | 'passagens'> & { fonte?: FontePassagem | null }): string | undefined {
+export function dicaDaIris(
+  l: Pick<LinhaPlanilha, 'passouEm' | 'categoria' | 'passagens'> & { fonte?: FontePassagem | null; secao?: SecaoPlanilha },
+): string | undefined {
   if (!l.passouEm) return undefined;
   const cat = l.categoria ? ` · ${ROTULO_CATEGORIA_LONGO[l.categoria]}` : '';
   /* dono 28/11: quem a equipe assumiu (desligou a Iris) também entra */
   if (l.fonte === 'assumiu') return `A equipe assumiu ${diaHora(l.passouEm)}${cat}`;
+  /* dono 30/11: o Remarketing é quem o Henrique recuperou */
+  if (l.secao === 'remarketing') return `O Henrique recuperou ${diaHora(l.passouEm)}${cat}`;
   return `A Iris passou ${diaHora(l.passouEm)}${cat}${l.passagens > 1 ? ` · passou ${l.passagens} vezes` : ''}`;
 }
-/** o começo da linha pequena em "Do dia": "Passou" (a Iris terminou) ou "Assumido" (a equipe assumiu) */
-export const rotuloDaPassagem = (fonte: FontePassagem | null | undefined) => (fonte === 'assumiu' ? 'Assumido' : 'Passou');
+/** o começo da linha pequena em "Do dia" e no Remarketing: "Passou" (a Iris terminou), "Recuperado" (o Henrique recuperou
+    — dono 30/11) ou "Assumido" (a equipe assumiu) */
+export const rotuloDaPassagem = (fonte: FontePassagem | null | undefined, secao?: SecaoPlanilha) =>
+  (fonte === 'assumiu' ? 'Assumido' : secao === 'remarketing' ? 'Recuperado' : 'Passou');
 
 /* a busca: sem acento e sem maiúscula; o índice de cada linha é feito uma vez (a linha que não muda é o mesmo objeto) */
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -478,17 +485,18 @@ export function passaBusca(l: LinhaPlanilha, termo: string): boolean {
 }
 
 /** o nome de cada parte, como o seletor mostra */
-export const ROTULO_SECAO: Record<SecaoPlanilha, string> = { dia: 'Do dia', resolver: 'Para resolver' };
+export const ROTULO_SECAO: Record<SecaoPlanilha, string> = { dia: 'Do dia', resolver: 'Para resolver', remarketing: 'Remarketing' };
 /** a busca sem nada na parte aberta: quantos a outra parte tem ("3 em Para resolver", e o botão leva para lá) */
 export function buscaNaOutraParte(
   linhas: ReadonlyArray<LinhaPlanilha>, aberta: SecaoPlanilha, termo: string,
 ): { secao: SecaoPlanilha; n: number } | null {
   const t = termo.trim();
   if (!t) return null;
-  const outra: SecaoPlanilha = aberta === 'dia' ? 'resolver' : 'dia';
-  let n = 0;
-  for (const l of linhas) if (l.secao === outra && passaBusca(l, t)) n += 1;
-  return n ? { secao: outra, n } : null;
+  /* as outras partes, nesta ordem: a primeira que tem o cliente leva o botão */
+  const conta: Record<SecaoPlanilha, number> = { dia: 0, resolver: 0, remarketing: 0 };
+  for (const l of linhas) if (l.secao !== aberta && passaBusca(l, t)) conta[l.secao] += 1;
+  const outra = (['dia', 'resolver', 'remarketing'] as const).find((x) => x !== aberta && conta[x] > 0);
+  return outra ? { secao: outra, n: conta[outra] } : null;
 }
 
 /** uma contagem na tela: acima de 999, com o ponto do milhar ("2.700") */
@@ -506,6 +514,13 @@ export const avisoDeLeitura = (erro: string) =>
 export function vazioDaPlanilha(o: {
   secao: SecaoPlanilha; doDia: number; paraResolver: number; abertaAgora: boolean; paraVoce: boolean;
 }): { titulo: string; texto?: string; atalho?: boolean } {
+  /* o Remarketing (dono 30/11): quem o Henrique recuperou e ainda não foi resolvido */
+  if (o.secao === 'remarketing') {
+    return {
+      titulo: 'Nenhum cliente no remarketing para resolver.',
+      texto: o.paraVoce ? 'Quando o Henrique recuperar um cliente seu, ele aparece aqui sozinho.' : 'Quando o Henrique recuperar um cliente, ele aparece aqui sozinho.',
+    };
+  }
   if (o.secao === 'resolver' && o.doDia) {
     return { titulo: 'Nada para resolver dos dias anteriores.', texto: 'Quem ficar sem solução num dia aparece aqui nos dias seguintes.' };
   }
@@ -612,6 +627,13 @@ const senhaAntes = (l: LinhaPlanilha) => (l.senha ? 0 : 1);
     cliente na importação; sem hora, no fim) e o nome */
 export function ordenarLinhas(linhas: ReadonlyArray<LinhaPlanilha>, porAtendente: boolean): LinhaPlanilha[] {
   return [...linhas].sort((a, b) => {
+    if (a.secao === 'remarketing' && b.secao === 'remarketing') {
+      /* Remarketing (dono 30/11): sem prazo de dia — quem o Henrique recuperou por último primeiro (a senha do INSS antes) */
+      return (porAtendente ? porTexto(a.atendente, b.atendente) : 0)
+        || senhaAntes(a) - senhaAntes(b)
+        || instante(b.passouEm) - instante(a.passouEm)
+        || porTexto(a.cliente, b.cliente);
+    }
     if (a.secao === 'resolver' && b.secao === 'resolver') {
       return pesoCategoria(a) - pesoCategoria(b)
         || pesoSenha(a) - pesoSenha(b)
@@ -709,7 +731,7 @@ const EXTRAS: { id: string; nome: string; atendente: string; cat: Categoria }[] 
   { id: 'x06', nome: 'Carmem Lúcia Prates', atendente: 'matheus', cat: 'quente' },
 ];
 /** a linha guardada da demonstração: a da tela e o card do cliente no Kanban (o banco confere o card; a tela não recebe) */
-export type LinhaDemo = LinhaPlanilha & { cardAberto: boolean };
+export type LinhaDemo = LinhaPlanilha & { cardAberto: boolean; remarketing?: boolean };
 /** [cliente, dias úteis para trás (0 = a planilha de hoje), situação, contato, ligar ('HH:MM' de hoje), observação, e o
     card no Kanban (false = fechado; sem nada = aberto)] */
 type Exemplo = [string, number, Situacao | null, ContatoTipo | null, string | null, string | null, false?];
@@ -785,7 +807,44 @@ export function linhasDeExemplo(agora = Date.now()): LinhaDemo[] {
     ...CLIENTES.map((c) => ({ id: c.id, nome: c.nome, atendente: c.atendente, cat: c.cat, fone: telefoneFicticio(c), senha: c.senha != null })),
     ...EXTRAS.map((x) => ({ ...x, fone: telefoneFicticio({ ...CLIENTES[0], id: x.id, nome: x.nome }), senha: false })),
   ];
-  return [...linhasDaIris(hoje, agora, pessoas, iso), ...linhasDaFila(hoje, iso)];
+  return [...linhasDaIris(hoje, agora, pessoas, iso), ...linhasDaFila(hoje, iso), ...linhasDoRemarketing(hoje, agora, iso)];
+}
+
+/* dono 30/11: o REMARKETING — quem o Henrique recuperou (nomes fictícios): [cliente, atendente, dias úteis para trás,
+   como entrou, situação, observação] */
+const DO_REMARKETING: [string, string, number, FontePassagem, Situacao | null, string | null][] = [
+  ['Arnaldo Peixoto', 'matheus', 0, 'terminou', null, null],
+  ['Ivone Carvalho Dias', 'matheus', 0, 'assumiu', 'pendente', 'Já mandou os documentos. Ligar à tarde.'],
+  ['Nilza Brandão', 'matheus', 2, 'terminou', 'falta_assinar', 'Falta assinar a procuração.'],
+  ['Orlando Fagundes', 'juliana', 0, 'terminou', null, null],
+  ['Cecília Amaral', 'juliana', 1, 'assumiu', 'pendente', 'Pediu para ligar amanhã cedo.'],
+  ['Adelino Moraes', 'giovana', 0, 'terminou', null, null],
+  ['Jandira Lopes', 'isadora', 3, 'terminou', null, null],
+  /* resolvida ontem: some do Remarketing de hoje (fica à vista só no dia em que resolveu) */
+  ['Zilda Pires', 'matheus', 1, 'terminou', 'fechado', 'Assinou. Contrato com o administrativo.'],
+];
+function linhasDoRemarketing(hoje: string, agora: number, iso: (t: number) => string): LinhaDemo[] {
+  return DO_REMARKETING.flatMap(([nome, quem, atras, fonte, situacao, observacao], k): LinhaDemo[] => {
+    const a = EQUIPE.find((x) => x.id === quem);
+    if (!a) return [];
+    const id = `r${String(k + 1).padStart(2, '0')}`;
+    const dia = passoDiaUtil(hoje, -atras);
+    const j = janela(dia);
+    const passou = j.ini + Math.max(0, Math.min(j.fim, agora) - 60_000 - j.ini) * ((k + 1) / (DO_REMARKETING.length + 1));
+    const mexeu = Math.min(passou + 50 * 60_000, agora);
+    const preenchida = !!(situacao || observacao);
+    const resolvida = situacao === 'fechado' || situacao === 'nao_deu';
+    return [{
+      id: `pl-${id}-${dia}`, secao: 'remarketing', atendenteId: a.uid, atendente: a.nome, contatoId: id, conversaId: `demo-${id}`,
+      cliente: nome, telefone: `55${telefoneFicticio({ ...CLIENTES[0], id, nome }).replace(/\D/g, '')}`,
+      dia, primeiroDia: dia, diasUteis: 0, categoria: fonte === 'terminou' ? 'quente' : 'documentacao',
+      categoriaAgora: resolvida ? null : fonte === 'terminou' ? 'quente' : 'documentacao', origem: 'iris',
+      senha: false, ordemEm: iso(passou), passouEm: iso(passou), passagens: 1, fonte,
+      ligarEm: null, contatoTipo: preenchida ? 'ligacao' : null, situacao, observacao,
+      resolvidoEm: resolvida ? iso(mexeu) : null, atualizadoEm: iso(preenchida ? mexeu : passou), atualizadoPor: preenchida ? a.nome : null,
+      cardAberto: true, remarketing: true,
+    }];
+  });
 }
 
 /** as que vieram da Fila antiga: no dia útil anterior (ficam em "Para resolver" enquanto o card estiver aberto), sem
@@ -863,11 +922,13 @@ const emAberto = (s: Situacao | null) => s == null || s === 'pendente' || s === 
       ou até o card ser fechado no Kanban */
 export function listarLinhas(linhas: ReadonlyArray<LinhaDemo>, dia: string, atendenteId: string | null): LinhaPlanilha[] {
   const { ini } = janela(dia);
-  return linhas.filter((r) => !atendenteId || r.atendenteId === atendenteId).flatMap(({ cardAberto, ...r }): LinhaPlanilha[] => {
+  return linhas.filter((r) => !atendenteId || r.atendenteId === atendenteId).flatMap(({ cardAberto, remarketing, ...r }): LinhaPlanilha[] => {
     if (r.primeiroDia > dia || r.dia > dia) return [];
     const na = (secao: SecaoPlanilha): LinhaPlanilha[] => [{ ...r, secao, diasUteis: diasUteisEntre(r.primeiroDia, dia) }];
-    if (r.dia === dia) return r.origem === 'fila' ? [] : na('dia');
     const resolvidaNaJanela = !!r.resolvidoEm && Date.parse(r.resolvidoEm) >= ini;
+    /* o Remarketing (dono 30/11): sem prazo de dia — aberto com o card aberto, o que entrou no dia e o resolvido no dia */
+    if (remarketing) return r.dia === dia || (emAberto(r.situacao) && cardAberto) || resolvidaNaJanela ? na('remarketing') : [];
+    if (r.dia === dia) return r.origem === 'fila' ? [] : na('dia');
     return (emAberto(r.situacao) && cardAberto) || resolvidaNaJanela ? na('resolver') : [];
   });
 }
