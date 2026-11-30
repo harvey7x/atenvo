@@ -529,3 +529,7 @@ verify_jwt = false
 # planilha-dia-envio: a Planilha de clientes de cada atendente no grupo às 18:30, seg–sex (agendador com x-planilha-secret).
 [functions.planilha-dia-envio]
 verify_jwt = false
+
+# iris-curiosos: áudios da Iris para quem não respondeu a abertura do empréstimo (cron com x-curiosos-secret).
+[functions.iris-curiosos]
+verify_jwt = false
