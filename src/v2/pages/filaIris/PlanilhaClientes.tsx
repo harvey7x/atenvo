@@ -4,22 +4,21 @@
    banco confirma; deu erro, volta como estava e avisa. A lista relê sozinha a cada minuto e ao voltar para a aba, sem
    passar por cima do que está sendo escrito: sair de um campo sem mudar nada nunca regrava o valor velho, e a linha em
    edição não muda de lugar. Títulos e conteúdo centralizados; só o Cliente à esquerda (regra do dono).
-   Dono 28/11: a Fila saiu e "Para resolver" recebe todos os clientes (centenas por atendente; ~2.700 com todas): a
-   tabela desenha de 150 em 150 (mais ao rolar ou no "Mostrar mais"), "Buscar cliente" filtra a parte aberta (atalho: /)
-   e o "Ver na planilha" dos avisos acende a linha do cliente.
+   Dono 02/12: UMA lista só ("não seja mais dividido em tópicos"): Do dia, Para resolver e Remarketing juntos, cada linha
+   com a marca da parte, a hora mais recente primeiro (a última mensagem do cliente ou a entrada na planilha) e a coluna
+   "Última mensagem". Centenas por atendente (~2.700 com todas): a tabela desenha de 150 em 150 (mais ao rolar ou no
+   "Mostrar mais"), "Buscar cliente" filtra a lista (atalho: /) e o "Ver na planilha" dos avisos acende a linha do cliente.
    ============================================================================ */
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
-import { Segmentado } from '../../components/Segmentado';
 import { BotaoSec } from '../../components/Botao';
 import { IcBaixo, IcBusca, IcChave, IcConversa, IcSeta, IcVoltar, IcX } from './icones';
 import {
-  AVISO_HORARIO, CONTATOS, MAX_OBSERVACAO, ROTULO_CATEGORIA, ROTULO_SECAO, SITUACOES, avisoDeLeitura, buscaDoPedido, buscaNaOutraParte,
-  comCampo, contagem, decidirAoSair, decidirHorario, decidirTexto, diaHora, diaPorExtenso, dicaDaIris, foneDaPlanilha, limitesDoHorario, mesclarLinhas,
+  AVISO_HORARIO, CONTATOS, MAX_OBSERVACAO, ROTULO_CATEGORIA, ROTULO_SECAO, SECOES, SITUACOES, avisoDeLeitura, buscaDoPedido,
+  comCampo, contagem, contarPartes, decidirAoSair, decidirHorario, decidirTexto, diaHora, diaPorExtenso, dicaDaIris, foneDaPlanilha, limitesDoHorario, mesclarLinhas,
   mudouDesdeOErro, nomeParaAviso, rotuloDaPassagem, opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, resumoPlanilha, rotuloDia,
   textoJanela, textoParaResolver, vazioDaPlanilha, valorDatetimeLocal,
-  type CampoPlanilha, type ContatoTipo, type FaltaHorario, type FontePlanilha, type InfoDia, type LinhaPlanilha, type SecaoPlanilha,
-  type Situacao,
+  type CampoPlanilha, type ContatoTipo, type FaltaHorario, type FontePlanilha, type InfoDia, type LinhaPlanilha, type Situacao,
 } from './planilha';
 import './planilha.css';
 
@@ -371,18 +370,20 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
     <tr data-id={l.id} data-situacao={l.situacao ?? undefined} data-destaque={destacada ? '' : undefined}>
       <td className="pcl-c-cli">
         <span className="pcl-nome" title={nome}>{nome}</span>
-        {/* a marca da senha do INSS (dono 19/11; só a presença) no fim da linha pequena: o nome fica inteiro e a coluna não
-            muda de largura */}
-        {(sub || l.senha) && (
-          <span className="pcl-sub-linha">
-            {/* a dica tem sempre a linha inteira (ela corta com …) e, quando a Iris passou, a passagem */}
-            {/* (em "Do dia" a linha pequena já é a passagem: a dica longa basta, sem repetir) */}
-            {sub && <span className="pcl-sub" title={l.secao !== 'resolver' ? (passou ?? sub) : passou ? `${sub} — ${passou}` : sub}>{sub}</span>}
-            {l.senha && <span className="pcl-senha" title="O cliente passou a senha do INSS"><IcChave t={9} />Senha do INSS</span>}
-          </span>
-        )}
+        {/* a linha pequena: a marca da parte (dono 02/12: "quando for o cliente do remarket, deixa marcado ali remarket;
+            quando for o cliente do dia, deixa marcado do dia"), o texto e, no fim, a marca da senha do INSS (dono 19/11;
+            só a presença) — o nome fica inteiro e a coluna não muda de largura */}
+        <span className="pcl-sub-linha">
+          <span className="pcl-parte" data-parte={l.secao}>{ROTULO_SECAO[l.secao]}</span>
+          {/* a dica tem sempre a linha inteira (ela corta com …) e, quando a Iris passou, a passagem */}
+          {/* (em "Do dia" a linha pequena já é a passagem: a dica longa basta, sem repetir) */}
+          {sub && <span className="pcl-sub" title={l.secao !== 'resolver' ? (passou ?? sub) : passou ? `${sub} — ${passou}` : sub}>{sub}</span>}
+          {l.senha && <span className="pcl-senha" title="O cliente passou a senha do INSS"><IcChave t={9} />Senha do INSS</span>}
+        </span>
       </td>
       {todas && <td><span className="pcl-elip" title={l.atendente}>{l.atendente}</span></td>}
+      {/* a última mensagem que o cliente mandou (a lista vem na ordem da hora mais recente) */}
+      <td className="pcl-num">{diaHora(l.ultimaMsgEm)}</td>
       <td className="pcl-num">{foneDaPlanilha(l.telefone) || '—'}</td>
       <td>
         <CelulaHorario valor={l.ligarEm} nome={nome} chave={chaveDe(l.id, 'ligar_em')} estado={estados.ligar_em}
@@ -427,7 +428,6 @@ export default function PlanilhaClientes({
     inicial ? { dia: inicial.info.dia, linhas: inicial.linhas } : null,
   );
   const [erro, setErro] = useState<string | null>(null);
-  const [secao, setSecao] = useState<SecaoPlanilha>('dia');
   /** a atendente que o administrador escolheu (null = ainda não decidida: a regra decide uma vez, ao ler o dia) */
   const [escolhida, setEscolhida] = useState<string | null>(null);
   /** o que foi mudado e o banco ainda não confirmou (`id|campo` → valor): a tela já mostra */
@@ -664,27 +664,22 @@ export default function PlanilhaClientes({
     [base, quem],
   );
   const daPessoa = useMemo(() => (!admin || todas ? base : base.filter((l) => l.atendenteId === quem)), [base, admin, todas, quem]);
-  const doDia = useMemo(() => daPessoa.filter((l) => l.secao === 'dia'), [daPessoa]);
-  const paraResolver = useMemo(() => daPessoa.filter((l) => l.secao === 'resolver'), [daPessoa]);
-  /* dono 30/11: quem o Henrique recuperou fica à parte, sem prazo de dia */
-  const remarketing = useMemo(() => daPessoa.filter((l) => l.secao === 'remarketing'), [daPessoa]);
-  const daSecao = secao === 'dia' ? doDia : secao === 'resolver' ? paraResolver : remarketing;
-  /* a busca filtra a parte aberta; com o cursor na tabela, a ordem para: o que já estava na tela fica no lugar (mesmo se a
-     releitura mudou a linha de parte ou de atendente) e o que é novo entra no fim; o cursor saiu, a ordem de sempre volta.
-     A tabela desenha de 150 em 150 ("Para resolver" tem centenas por atendente); os números do topo contam a parte inteira */
-  const vista = `${dados?.dia ?? ''}|${secao}|${quem ?? ''}|${termo}`;
+  /* dono 02/12: uma lista só — a contagem do topo diz quantos de cada parte (Do dia, Para resolver, Remarketing) */
+  const partes = useMemo(() => contarPartes(daPessoa), [daPessoa]);
+  /* a busca filtra a lista; com o cursor na tabela, a ordem para: o que já estava na tela fica no lugar (mesmo se a
+     releitura mudou a linha de parte, de hora ou de atendente) e o que é novo entra no fim; o cursor saiu, a ordem de
+     sempre volta. A tabela desenha de 150 em 150 (centenas por atendente); os números do topo contam a lista inteira */
+  const vista = `${dados?.dia ?? ''}|${quem ?? ''}|${termo}`;
   const ordenadas = useMemo(() => {
-    const ideal = ordenarLinhas(termo ? daSecao.filter((l) => passaBusca(l, termo)) : daSecao, todas);
+    const ideal = ordenarLinhas(termo ? daPessoa.filter((l) => passaBusca(l, termo)) : daPessoa);
     const antes = mostradas.current;
     return focoNaTabela && antes.vista === vista ? ordemEstavel(ideal, base, antes.ids) : ideal;
-  }, [daSecao, termo, todas, focoNaTabela, vista, base]);
+  }, [daPessoa, termo, focoNaTabela, vista, base]);
   const limite = limiteDe.vista === vista ? limiteDe.n : PASSO;
   const visiveis = useMemo(() => ordenadas.slice(0, limite), [ordenadas, limite]);
   const temMais = ordenadas.length > visiveis.length;
   useEffect(() => { mostradas.current = { vista, ids: visiveis.map((l) => l.id) }; }, [vista, visiveis]);
-  const resumo = useMemo(() => resumoPlanilha(daSecao), [daSecao]);
-  /* a busca sem nada aqui: quantos na outra parte (só então é contado) */
-  const naOutra = termo && !ordenadas.length ? buscaNaOutraParte(daPessoa, secao, termo) : null;
+  const resumo = useMemo(() => resumoPlanilha(daPessoa), [daPessoa]);
   const mais = () => setLimiteDe({ vista, n: limite + PASSO });
   const maisRef = useRef(mais);
   maisRef.current = mais;
@@ -722,15 +717,14 @@ export default function PlanilhaClientes({
     else void carregarRef.current(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destacarContato, releitura]);
-  /* com essa leitura: o cliente tem linha (em qualquer parte)? vai para a parte dela e a busca mostra só ele (o telefone,
-     ou o nome) — nada de desenhar centenas de linhas até chegar nele — e ele acende; limpar a busca volta à lista toda.
+  /* com essa leitura: o cliente tem linha (em qualquer parte)? a busca mostra só ele (o telefone, ou o nome) — nada de
+     desenhar centenas de linhas até chegar nele — e ele acende; limpar a busca volta à lista toda.
      Sem linha, o aviso diz */
   useEffect(() => {
     if (!pedido || !pronto || lidaN <= pedido.depoisDe) return;
     setPedido(null);
     const achou = buscaDoPedido(base, pedido.contato);
     if (!achou) { avisarRef.current?.(admin ? 'Este cliente não está na planilha.' : 'Este cliente não está na sua planilha.'); return; }
-    setSecao(achou.linha.secao);
     if (admin && quem !== TODAS && achou.linha.atendenteId !== quem) setEscolhida(achou.linha.atendenteId);
     setBusca(achou.busca);
     rolouPara.current = null;
@@ -771,12 +765,8 @@ export default function PlanilhaClientes({
   }, [estados]);
   const janelaTxt = info && info.dia === diaAlvo ? textoJanela(info.ini, info.fim) : '';
   const navegavel = !!info && pronto;
-  /* a parte aberta vazia, sem busca (28/11): a frase muda com o dia (o aberto agora ou um que passou), com quem olha e com
-     a outra parte (o "Do dia" vazio leva para "Para resolver") */
-  const vazio = vazioDaPlanilha({
-    secao, doDia: doDia.length, paraResolver: paraResolver.length,
-    abertaAgora: !!info && info.dia === info.hoje, paraVoce: !admin || quem === euId,
-  });
+  /* a planilha vazia, sem busca: a frase muda com o dia (o aberto agora ou um que passou) e com quem olha */
+  const vazio = vazioDaPlanilha({ abertaAgora: !!info && info.dia === info.hoje, paraVoce: !admin || quem === euId });
 
   return (
     <section className="pcl" aria-label="Planilha de clientes">
@@ -826,12 +816,12 @@ export default function PlanilhaClientes({
       <div className="pcl-cartao vidro">
         <div className="pcl-cartao-cab">
           <div className="pcl-cab-esq">
-            <Segmentado rotulo="Parte da planilha" valor={secao} aoMudar={setSecao}
-              opcoes={[
-                { valor: 'dia', rotulo: `Do dia (${contagem(doDia.length)})` },
-                { valor: 'resolver', rotulo: `Para resolver (${contagem(paraResolver.length)})` },
-                { valor: 'remarketing', rotulo: `Remarketing (${contagem(remarketing.length)})` },
-              ]} />
+            {/* dono 02/12: sem separar em partes — quantos de cada uma (a cor do ponto é a da marca na linha) */}
+            <ul className="pcl-chips pcl-partes" aria-label="Quantos clientes de cada parte">
+              {SECOES.map((p) => (
+                <li key={p} className="pcl-chip" data-parte={p}><i aria-hidden />{ROTULO_SECAO[p]}<b>{contagem(partes[p])}</b></li>
+              ))}
+            </ul>
             <label className="fi-busca pcl-busca" title="Buscar pelo nome ou pelo telefone · atalho: /">
               <IcBusca t={14} />
               <input ref={campoBusca} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente"
@@ -842,7 +832,7 @@ export default function PlanilhaClientes({
                 : <kbd className="fi-busca-k" aria-hidden>/</kbd>}
             </label>
           </div>
-          <ul className="pcl-chips" aria-label={`Resumo da parte ${ROTULO_SECAO[secao]}`}>
+          <ul className="pcl-chips" aria-label="Resumo da planilha">
             {SITUACOES.map((s) => (
               <li key={s.slug} className="pcl-chip" data-tipo={s.slug}><i aria-hidden />{s.rotulo}<b>{contagem(resumo[s.slug])}</b></li>
             ))}
@@ -864,26 +854,21 @@ export default function PlanilhaClientes({
             termo ? (
               <div className="pcl-vazio">
                 <b>{`Nenhum cliente com “${termo}”`}</b>
-                {/* a busca olha a parte aberta: se a outra tem, diz quantos e leva para lá */}
-                {naOutra
-                  ? <button type="button" className="fi-link" onClick={() => setSecao(naOutra.secao)}>{`${contagem(naOutra.n)} em ${ROTULO_SECAO[naOutra.secao]}`}</button>
-                  : <span>Confira o nome ou digite só uma parte do telefone.</span>}
+                <span>Confira o nome ou digite só uma parte do telefone.</span>
               </div>
             ) : (
               <div className="pcl-vazio">
                 <b>{vazio.titulo}</b>
-                {/* "Do dia" vazio com gente em "Para resolver": o mesmo atalho da busca, para lá */}
-                {vazio.atalho
-                  ? <button type="button" className="fi-link" onClick={() => setSecao('resolver')}>{`${contagem(paraResolver.length)} em ${ROTULO_SECAO.resolver}`}</button>
-                  : vazio.texto && <span>{vazio.texto}</span>}
+                {vazio.texto && <span>{vazio.texto}</span>}
               </div>
             )
           ) : (<>
             <table className="pcl-tab" data-todas={todas ? '' : undefined}>
-              <caption className="fi-sr">{`Planilha de clientes de ${diaAlvo ? diaPorExtenso(diaAlvo) : ''}: ${secao === 'dia' ? 'do dia' : secao === 'resolver' ? 'para resolver' : 'remarketing'}`}</caption>
+              <caption className="fi-sr">{`Planilha de clientes de ${diaAlvo ? diaPorExtenso(diaAlvo) : ''}`}</caption>
               <colgroup>
                 <col className="pcl-col-cli" />
                 {todas && <col className="pcl-col-at" />}
+                <col className="pcl-col-msg" />
                 <col className="pcl-col-fone" />
                 <col className="pcl-col-hora" />
                 <col className="pcl-col-contato" />
@@ -895,6 +880,7 @@ export default function PlanilhaClientes({
                 <tr>
                   <th scope="col">Cliente</th>
                   {todas && <th scope="col">Atendente</th>}
+                  <th scope="col" title="A última mensagem que o cliente mandou">Última mensagem</th>
                   <th scope="col">Telefone</th>
                   <th scope="col">Horário agendado</th>
                   <th scope="col">Mensagem ou ligação</th>
