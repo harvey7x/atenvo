@@ -1,0 +1,117 @@
+/* =====================================================================
+   O SISTEMA NO CELULAR (03/12) — tudo o que a casca e as telas precisam para funcionar bem num
+   iPhone ou Android (≤760px = a zona "gaveta" da barra lateral, já usada pelo shell).
+   1. barra de abas embaixo (BarraCelular) e o conteúdo com espaço para ela;
+   2. altura real da tela com o teclado aberto no iOS (--m-alt, espelhada pela casca);
+   3. o Atendimento num painel por vez some a casca (barra do topo e abas) para a conversa ter a tela inteira;
+   4. ajustes das telas que ainda eram só de computador (grades fixas, painéis laterais, barras presas).
+   Tudo sob @media (max-width: 760px): no computador nada daqui age.
+   ===================================================================== */
+
+@media (max-width: 760px) {
+  /* ---- 1. barra de abas embaixo ---- */
+  html[data-barra-alfa] .v2 .cel-barra {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: flex; align-items: stretch;
+    height: calc(58px + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom);
+    background: var(--ba-fundo); border-top: 1px solid var(--ba-fio); color: var(--ba-mudo);
+  }
+  html[data-barra-alfa] .v2 .cel-aba {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    padding: 6px 2px 4px; border: 0; background: none; color: var(--ba-mudo); font-family: var(--fonte); text-decoration: none;
+    -webkit-tap-highlight-color: transparent; cursor: pointer;
+  }
+  html[data-barra-alfa] .v2 .cel-aba.on { color: var(--ba-txt); }
+  html[data-barra-alfa] .v2 .cel-ico { position: relative; display: grid; place-items: center; width: 44px; height: 26px; border-radius: 13px; }
+  html[data-barra-alfa] .v2 .cel-aba.on .cel-ico { background: var(--ba-hover); }
+  html[data-barra-alfa] .v2 .cel-ico svg { width: 20px; height: 20px; }
+  html[data-barra-alfa] .v2 .cel-tx { font-size: 10.5px; line-height: 12px; font-weight: 500; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  html[data-barra-alfa] .v2 .cel-aba.on .cel-tx { font-weight: 650; }
+  html[data-barra-alfa] .v2 .cel-badge {
+    position: absolute; top: -4px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px;
+    display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; line-height: 1;
+    background: var(--ba-badge-bg, var(--azul)); color: var(--ba-badge-tx, #fff); border: 2px solid var(--ba-fundo);
+  }
+  html[data-barra-alfa] .v2 .cel-aba:focus { outline: none; }
+  html[data-barra-alfa] .v2 .cel-aba:focus-visible .cel-ico { outline: 2px solid var(--ba-foco); outline-offset: 2px; }
+  /* o conteúdo termina acima da barra de abas */
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .principal { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  /* a gaveta do menu fica por cima da barra de abas (a barra continua clicável para fechar? não: o véu fecha) */
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-barra { z-index: 60; }
+
+  /* ---- 2. a tela do app na altura REAL visível (teclado do iOS não encolhe o viewport; a casca espelha
+          o visualViewport em --m-alt — ver AppShellV2) ---- */
+  html[data-barra-alfa] .v2.app-v2[data-cel] { height: 100vh; height: 100dvh; height: var(--m-alt, 100dvh); }
+
+  /* ---- 3. Atendimento: a conversa (e a ficha) aberta ocupa a tela inteira — some a barra do topo e as abas ---- */
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"]:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) .principal { padding-bottom: 0; }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"]:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) :is(.cel-barra, .p-topbar) { display: none; }
+  /* cabeçalho da conversa COMPACTO: linha 1 = voltar · foto · nome e as linhas de chips (cada uma rola de lado, nunca
+     quebra) · ⓘ dados · ⋮ ações no canto; linha 2 = etapa + ações, uma linha que rola de lado */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo { position: relative; padding: 8px 10px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw { padding-right: 92px; min-width: 0; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw .nm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw .sb { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw .sb::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw .sb > * { flex: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-cel-so { position: absolute; top: 8px; right: 52px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .ib2[aria-label="Ações da conversa"] { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir { padding-right: 0; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir > * { flex: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-acao { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; width: auto; height: 32px; padding: 0 10px; white-space: nowrap; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-acao svg { width: 15px; height: 15px; flex: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-acao .rot { display: inline; }
+  /* no celular não há teclado de atalhos: as teclas (⌘K, ⌘,) somem da gaveta */
+  html[data-barra-alfa] .v2 .ba-barra .ba-kbd { display: none; }
+  /* a lista de conversas: o cabeçalho da fila começa já no topo da página */
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .wa-pg .wa-fila { padding-top: 0; }
+  /* a barra de topo do celular: o título da página centralizado entre o menu e os botões */
+  html[data-barra-alfa][data-repaginada][data-repaginada] .v2.app-v2 .p-topbar { height: 52px; padding-top: env(safe-area-inset-top); box-sizing: content-box; }
+
+  /* ---- 4. telas que eram só de computador ---- */
+  /* páginas comuns: respiro menor nas laterais */
+  html[data-barra-alfa] .v2 .pagina:not(.cheia) { padding-left: 12px; padding-right: 12px; }
+  /* modais e gavetas: largura da tela, com 12px de cada lado; corpo rolando */
+  html[data-barra-alfa] .v2 .veu { padding: 12px; }
+  html[data-barra-alfa] .v2 .p-modal { width: 100% !important; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  html[data-barra-alfa] .v2 .veu-drawer > * { max-width: 100vw; }
+  /* tabelas largas rolam de lado, nunca espremem */
+  html[data-barra-alfa] .v2 .pagina :is(.rl2-scroll, .d5-tab-rolo), html[data-barra-alfa] .v2 .pagina :has(> table.mo-tab) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* Contatos: a busca cabe na linha; a tabela rola de lado */
+  html[data-barra-alfa] .v2 .cnt-busca { width: 100%; max-width: none; }
+  /* Agendamentos de mensagens: um painel embaixo do outro; KPIs em 2 colunas */
+  html[data-barra-alfa] .v2 .ag-main.com-painel { grid-template-columns: minmax(0, 1fr); }
+  html[data-barra-alfa] .v2 .ag-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-barra-alfa] .v2 .pc-grade { grid-template-columns: minmax(0, 1fr); }
+  /* Scripts: cartões numa coluna; o editor embaixo do formulário */
+  html[data-barra-alfa] .v2 .ars-grade { grid-template-columns: minmax(0, 1fr) !important; }
+  html[data-barra-alfa] .v2 .scr-builder { grid-template-columns: minmax(0, 1fr); }
+  /* Simulador: a barra de totais presa embaixo começa na borda (o 84px era o trilho do computador) e fica acima das abas */
+  html[data-barra-alfa] .v2 .sim-barra-total { left: 0; bottom: calc(58px + env(safe-area-inset-bottom)); padding: 0 12px; grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 56px; }
+  /* Pós-venda (painel): a tabela vira linhas rolando de lado */
+  html[data-barra-alfa] .v2 .pv-tab { overflow-x: auto; }
+  html[data-barra-alfa] .v2 .pv-tab .lin { min-width: 560px; }
+  /* Pendências e Portabilidades: mestre-detalhe vira uma coluna (lista, depois o detalhe) */
+  html[data-barra-alfa] .v2 :is(.pd-corpo, .pd-corpo[data-cheia], .pd-corpo[data-sem-painel], .pt-corpo, .pt-corpo[data-sem-painel]) { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  html[data-barra-alfa] .v2 :is(.pd-regua, .pd-regua[data-so-um]) { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  /* Kanban: as colunas rolam de lado (já previsto no kanban-pro.css); a barra de filtros rola em uma linha */
+  html[data-barra-alfa] .v2 .kb-ph-dir { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* Agenda: a grade da semana rola de lado com 7 dias largos o bastante para ler */
+  html[data-barra-alfa] .v2 .agd-grade { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  html[data-barra-alfa] .v2 .agd-grade :is(.agd-cab, .agd-corpo) { min-width: calc(52px + var(--n, 1) * 92px); }
+  html[data-barra-alfa] .v2 .agd-mes-dia { min-height: 64px; }
+  /* Planilha de clientes: a tabela já rola de lado; o toast não passa da tela */
+  html[data-barra-alfa] .v2 .fi-toast { max-width: calc(100vw - 24px); }
+  /* avisos e balões flutuantes ficam acima da barra de abas */
+  html[data-barra-alfa] .v2.app-v2[data-cel] { --ast-base: calc(72px + env(safe-area-inset-bottom)); --lmb-base: calc(136px + env(safe-area-inset-bottom)); --rcd-base: calc(72px + env(safe-area-inset-bottom)); }
+  /* Pendências: título e o botão "Nova pendência" em linhas separadas (o botão cobria o subtítulo) */
+  html[data-barra-alfa] .v2 .pd-cab { flex-wrap: wrap; gap: 10px; }
+  /* Dashboard: o seletor de período numa linha que rola (os rótulos "3 dias"/"7 dias" ficavam cortados) */
+  html[data-barra-alfa] .v2 .d5-cab-per .segm { overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  html[data-barra-alfa] .v2 .d5-cab-per .segm > button { flex: none; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+  /* o comparador Antes/Depois (só no demo local) cobria a barra de abas */
+  html[data-barra-alfa] .v2 .rp-comparador { display: none; }
+  /* campos de texto com 16px: o iPhone não dá zoom ao focar */
+  html[data-barra-alfa] .v2 :is(input, select, textarea) { font-size: 16px; }
+}

@@ -29,7 +29,8 @@ export default function Agenda() {
   const { user } = useAuth();
   const { currentOrg } = useOrg();
   const hoje = diaSP(new Date());
-  const [visao, setVisao] = useState<Visao>('semana');
+  // celular (03/12): abre no DIA — a semana inteira não cabe em 375px (no computador segue a semana)
+  const [visao, setVisao] = useState<Visao>(() => (typeof window !== 'undefined' && window.innerWidth <= 760 ? 'dia' : 'semana'));
   // 29/11 (dono: "o que o Theo agendar tem que aparecer aqui pra gente já"): no sábado e no domingo a semana já abre na próxima (a equipe liga de
   // segunda a sexta, então as ligações marcadas estão lá)
   const inicioPadrao = (() => { const w = new Date(`${hoje}T12:00:00Z`).getUTCDay(); return w === 6 ? somaDias(hoje, 2) : w === 0 ? somaDias(hoje, 1) : hoje; })();

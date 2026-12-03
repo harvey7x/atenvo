@@ -85,12 +85,7 @@ const KanbanV2 = lazy(() => import('@/v2/pages/Kanban'));
 const PosVendaV2 = lazy(() => import('@/v2/pages/PosVenda'));
 const RemarketingHenriqueV2 = lazy(() => import('@/v2/pages/RemarketingHenrique'));
 const SupervisaoV2 = lazy(() => import('@/v2/pages/Supervisao'));
-// /whatsapp passa por um gate de viewport: celular → chat mobile (/m); desktop → inbox intocado.
 const GateWhatsApp = lazy(() => import('@/v2/mobile/GateWhatsApp'));
-const GateMobileApp = lazy(() => import('@/v2/mobile/GateMobileApp'));
-const MobileShell = lazy(() => import('@/v2/mobile/MobileShell'));
-const ListaConversasMobile = lazy(() => import('@/v2/mobile/ListaConversasMobile'));
-const ConversaMobile = lazy(() => import('@/v2/mobile/ConversaMobile'));
 const ManutencaoV2 = lazy(() => import('@/v2/pages/Manutencao'));
 const VitrineV2 = lazy(() => import('@/v2/pages/Vitrine'));
 const RedefinirSenhaV2 = lazy(() => import('@/v2/pages/RedefinirSenha'));
@@ -108,6 +103,12 @@ function Lz({ children }: { children: ReactNode }) {
 // tela que depende de uma peça do servidor (config/recursos.ts): sem ela nesta instalação, volta ao WhatsApp
 function ComRecurso({ r, children }: { r: Recurso; children: ReactNode }) {
   return temRecurso(r) ? <>{children}</> : <Navigate to="/whatsapp" replace />;
+}
+
+// Compat: o deep-link do chat de celular antigo (/m/<conversa>) abre a mesma conversa no Atendimento.
+function RedirDeM() {
+  const { conversaId } = useParams();
+  return <Navigate to={conversaId ? `/whatsapp?conversa=${encodeURIComponent(conversaId)}` : '/whatsapp'} replace />;
 }
 
 // Compat: bookmarks do preview antigo (/v2/<x>) caem na rota oficial equivalente (/<x>).
@@ -132,20 +133,14 @@ const routes: RouteObject[] = [
     children: [
       // troca de senha obrigatória: fora do shell (sem navegação); o guard força vir para cá.
       { path: 'alterar-senha', element: <Lz><AlterarSenhaV2 /></Lz> },
-      // chat MOBILE (/m): fora do shell (sem sidebar/topbar); layout route mantém o inbox
-      // montado (realtime + otimista sobrevivem à navegação lista ↔ conversa).
+      // CELULAR (dono 03/12: "exatamente as mesmas funcionalidades do notebook"): o chat simplificado de /m
+      // SAIU da navegação — o celular usa o sistema inteiro (a casca com a barra de abas embaixo e o
+      // Atendimento completo em modo "um painel por vez"). Os endereços antigos (/m e /m/<conversa>, a tela
+      // inicial do app instalado) caem no WhatsApp. Os arquivos de src/v2/mobile seguem no repositório.
+      { path: 'm', element: <Navigate to="/whatsapp" replace /> },
+      { path: 'm/:conversaId', element: <RedirDeM /> },
       {
-        path: 'm',
-        element: <RevizaGate><Lz><MobileShell /></Lz></RevizaGate>,
-        children: [
-          { index: true, element: <Lz><ListaConversasMobile /></Lz> },
-          { path: ':conversaId', element: <Lz><ConversaMobile /></Lz> },
-        ],
-      },
-      {
-        // celular → SÓ o chat: o GateMobileApp intercepta TODAS as rotas de módulo
-        // e manda pra /m (preservando ?conversa=); no desktop é pass-through.
-        element: <Lz><GateMobileApp><AppShellV2 /></GateMobileApp></Lz>,
+        element: <Lz><AppShellV2 /></Lz>,
         children: [
           // Home: entra pelo WhatsApp (entrada do v1) — decisão de escopo do dono.
           // Reviza: entra pela Cobrança (o coração dela); quem é só do Atendimento o shell leva ao WhatsApp.

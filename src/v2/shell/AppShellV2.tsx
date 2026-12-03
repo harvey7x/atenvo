@@ -62,6 +62,7 @@ import { BotaoDesfazer } from './BotaoDesfazer';
 import { EstadoVazio } from '../components/Estado';
 import { BarraAlfa, TopoAlfa, IcFechar, IcSair, ICONE_AMBIENTE, rotuloAtalho, type AcaoTopoBarra, type GrupoBarra, type ItemBarra, type ModoBarra } from './BarraAlfa';
 import { ModalV2 } from '../components/ModalV2';
+import { BarraCelular, abasDoCelular } from './BarraCelular';
 
 /* ALFA (Reviza de verdade e a demo): barra lateral e topo no desenho da referência "Dashboard
    Sidebar" (dono 12/11) — BarraAlfa.tsx. O Atenvo (fora daqui) segue com a cápsula flutuante. */
@@ -701,6 +702,24 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
     return () => { html.style.overflow = prev[0]; body.style.overflow = prev[1]; };
   }, []);
 
+  /* CELULAR (03/12): no iPhone o teclado NÃO encolhe o viewport de layout (o Android encolhe sozinho,
+     pela meta interactive-widget) — a casca espelha a altura REAL visível (visualViewport) em --m-alt
+     e desfaz o "pan" do WebKit, para o compositor do chat ficar acima do teclado (celular.css §2).
+     Com um modal aberto (.veu) o pan é o que revela o campo focado — aí não se desfaz. */
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv || window.innerWidth > LARGURA_CELULAR) return;
+    const raiz = document.documentElement;
+    const aplica = () => {
+      raiz.style.setProperty('--m-alt', vv.height + 'px');
+      if (!document.querySelector('.veu')) window.scrollTo(0, 0);
+    };
+    aplica();
+    vv.addEventListener('resize', aplica);
+    vv.addEventListener('scroll', aplica);
+    return () => { vv.removeEventListener('resize', aplica); vv.removeEventListener('scroll', aplica); raiz.style.removeProperty('--m-alt'); };
+  }, []);
+
   const [notif, setNotif] = useState<(DadosNotificacao & { conversaId?: string }) | null>(null);
   const [sinoOn, setSinoOn] = useState(false);
   const [badgePop, setBadgePop] = useState(0);
@@ -1168,6 +1187,13 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
     .map((g) => ({ rotulo: g.rotulo, itens: filtrarItensNav(g.itens).map(itemDaBarra) }))
     .filter((g) => g.itens.length > 0);
   const rodapeBarra: ItemBarra[] = modulo.grupos.filter((g) => g.fixo).flatMap((g) => filtrarItensNav(g.itens)).map(itemDaBarra);
+  // CELULAR (03/12): as 4 abas de baixo = as telas mais usadas do ambiente que a pessoa vê (o resto fica no Menu)
+  const abasCelular = abasDoCelular(
+    [...gruposBarra.flatMap((g) => g.itens), ...rodapeBarra],
+    modulo.id === 'cobrancas' ? ['cobrancas/painel', 'cobrancas/planilha', 'cobrancas/conversas', 'cobrancas/novos']
+      : modulo.id === 'configuracoes' ? ['config/conta', 'config/whatsapp', 'config/usuarios', 'config/iris']
+      : ['whatsapp', 'kanban', 'contatos', 'tarefas', 'agenda', 'fila-iris', 'scripts'],
+  );
   // ⌘, (Ctrl+, no Windows) abre Configurações — só onde o item está no pé (Atendimento), nunca digitando
   // num campo nem com a busca aberta
   const atalhoConfigRef = useRef(false);
@@ -1256,7 +1282,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   if (aguardaAtendimento) return <AtendimentoAguardando nome={papelSessao?.nome ?? null} aoSair={() => void sair()} />;
 
   return (
-    <div className="v2 app-v2">
+    <div className="v2 app-v2" data-cel={ALFA && zonaBarra === 'gaveta' ? '' : undefined}>
       <div className="luz" />
       <div className="grao" />
       <div className="p-app" data-barra={ALFA ? modoBarra : undefined} data-sobre={ALFA && sobreposta ? '' : undefined}
@@ -1533,6 +1559,10 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
             </div>
           </div>
         </main>
+        {/* CELULAR (03/12): a barra de abas embaixo — as telas mais usadas do ambiente e o Menu (abre a gaveta) */}
+        {ALFA && zonaBarra === 'gaveta' && !acessoCarregando && (
+          <BarraCelular itens={abasCelular} menuAberto={sobreposta} aoMenu={alternarBarra} />
+        )}
 
         {/* portais soltos: intro do dia + aviso de deploy (dono 28/08) + paleta ⌘K */}
         {paletaAberta && <PaletaBusca grupos={gruposPaleta} acoes={acoesPaleta} raiz={raizMenu} aoFechar={fecharPaleta} comClientes={buscaClientes} alfa={ALFA} />}

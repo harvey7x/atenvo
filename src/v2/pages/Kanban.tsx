@@ -368,7 +368,7 @@ export default function KanbanV2() {
   const [foco, setFoco] = useState(false); // some por padrão (Kanban é o protagonista) — liga sob demanda
   // Quadro | Lista (26/11, como no CRM do sistema de antes) — fica lembrado no navegador de cada um
   const listaLigada = temRecurso('crm-extra');
-  const [vista, setVistaSt] = useState<'quadro' | 'lista'>(() => { try { return localStorage.getItem('reviza-kb-vista') === 'lista' ? 'lista' : 'quadro'; } catch { return 'quadro'; } });
+  const [vista, setVistaSt] = useState<'quadro' | 'lista'>(() => { try { const v = localStorage.getItem('reviza-kb-vista'); if (v === 'lista' || v === 'quadro') return v; } catch { /* sem storage */ } return typeof window !== 'undefined' && window.innerWidth <= 760 ? 'lista' : 'quadro'; }); // celular (03/12): sem escolha salva, abre na LISTA (arrastar cartão não funciona bem no toque; o quadro continua a um toque)
   const setVista = (v: 'quadro' | 'lista') => { setVistaSt(v); try { localStorage.setItem('reviza-kb-vista', v); } catch { /* sem navegador */ } };
   const emLista = listaLigada && vista === 'lista';
   const [equipe, setEquipe] = useState(false); // painel "Carga por responsável" — opt-in, não ocupa espaço quando off
