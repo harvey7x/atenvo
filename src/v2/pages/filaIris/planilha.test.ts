@@ -6,8 +6,8 @@ import { MemoryRouter } from 'react-router-dom';
 import PlanilhaClientes, { type PropsPlanilha } from './PlanilhaClientes';
 import PaginaPlanilha from './PaginaPlanilha';
 import {
-  AVISO_HORARIO, SITUACOES, anoForaDoHorario, avisoDeLeitura, buscaDoPedido, buscaNaOutraParte, contagem, decidirAoSair, decidirHorario,
-  decidirTexto, erroDaPlanilha, lerEmPaginas, rotuloDaPassagem,
+  AVISO_HORARIO, SITUACOES, anoForaDoHorario, avisoDeLeitura, buscaDoPedido, contagem, contarPartes, decidirAoSair, decidirHorario,
+  decidirTexto, erroDaPlanilha, horaMaisRecente, lerEmPaginas, rotuloDaPassagem,
   diaDaPlanilha, diaHora, diasUteisEntre, dicaDaIris, doisNomes, fontePlanilhaLocal, foneDaPlanilha, infoDaRpc, infoLocal,
   isoDoDatetimeLocal, janela, limitesDoHorario, linhaDaRpc, linhasDeExemplo, listarLinhas, mesclarLinhas, mudouDesdeOErro, nomeParaAviso,
   opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, passoDiaUtil, resumoPlanilha, rotuloDia, textoDesde, textoJanela,
@@ -257,15 +257,15 @@ describe('o que a planilha mostra', () => {
     const a = linhaDaRpc(rpc({ id: 'a', passou_em: '2026-11-30T12:00:00Z' }));
     const b = linhaDaRpc(rpc({ id: 'b', passou_em: '2026-11-30T13:00:00Z' }));
     const c = linhaDaRpc(rpc({ id: 'c', passou_em: '2026-11-30T14:00:00Z' }));
-    /* a releitura: "a" foi passada de novo (iria para o fim), "b" mudou de parte e de atendente, "d" é nova */
+    /* a releitura: "a" foi passada de novo (iria para o topo), "b" mudou de parte e de atendente, "d" é nova */
     const a2: LinhaPlanilha = { ...a, passouEm: '2026-11-30T15:00:00Z' };
     const b2: LinhaPlanilha = { ...b, secao: 'resolver', atendenteId: 'u2' };
     const d = linhaDaRpc(rpc({ id: 'd', passou_em: '2026-11-30T14:30:00Z' }));
-    const ideal = ordenarLinhas([a2, c, d], false);
-    expect(ideal.map((l) => l.id)).toEqual(['c', 'd', 'a']);
+    const ideal = ordenarLinhas([a2, c, d]);
+    expect(ideal.map((l) => l.id)).toEqual(['a', 'd', 'c']);
     expect(ordemEstavel(ideal, [a2, b2, c, d], ['a', 'b', 'c']).map((l) => l.id)).toEqual(['a', 'b', 'c', 'd']);
     /* nada na tela antes: a ordem de sempre */
-    expect(ordemEstavel(ideal, [a2, b2, c, d], []).map((l) => l.id)).toEqual(['c', 'd', 'a']);
+    expect(ordemEstavel(ideal, [a2, b2, c, d], []).map((l) => l.id)).toEqual(['a', 'd', 'c']);
   });
   it('o resumo: cada cor, sem cor e sem observação', () => {
     expect(resumoPlanilha([
@@ -349,61 +349,52 @@ describe('o que a planilha mostra', () => {
     expect(linhaDaRpc(rpc({ senha: true, ordem_em: '2026-11-27T12:00:00Z' }))).toMatchObject({ senha: true, ordemEm: '2026-11-27T12:00:00Z' });
     expect(linhaDaRpc(rpc())).toMatchObject({ senha: false, ordemEm: null });
     expect(linhaDaRpc(rpc({ senha: null, ordem_em: '' }))).toMatchObject({ senha: false, ordemEm: null });
+    /* dono 02/12: a última mensagem do cliente (o banco de antes não manda: null) */
+    expect(linhaDaRpc(rpc({ ultima_msg_em: '2026-12-02T18:40:00Z' })).ultimaMsgEm).toBe('2026-12-02T18:40:00Z');
+    expect(linhaDaRpc(rpc()).ultimaMsgEm).toBeNull();
+    expect(linhaDaRpc(rpc({ ultima_msg_em: '' })).ultimaMsgEm).toBeNull();
     /* dono 28/11: como entrou — a Iris terminou ou a equipe assumiu (o banco de antes não manda: null) */
     expect(linhaDaRpc(rpc({ fonte: 'assumiu' }))).toMatchObject({ fonte: 'assumiu' });
     expect(linhaDaRpc(rpc({ fonte: 'terminou' }))).toMatchObject({ fonte: 'terminou' });
     expect(linhaDaRpc(rpc({ fonte: 'aviso' }))).toMatchObject({ fonte: null });
     expect(linhaDaRpc(rpc())).toMatchObject({ fonte: null });
   });
-  it('"Para resolver" em ordem: Prioridade (com a senha do INSS antes), Documentação, Sem resposta, sem categoria; a atividade mais recente, o nome', () => {
-    const r = (id: string, p: Partial<LinhaPlanilhaRpc>) => linhaDaRpc(rpc({ id, secao: 'resolver', categoria_agora: null, ...p }));
+  it('uma lista só (dono 02/12): a hora mais recente primeiro — a última mensagem do cliente ou a entrada —, qualquer parte; a senha e a categoria não puxam para cima', () => {
+    const l = (id: string, p: Partial<LinhaPlanilhaRpc>) => linhaDaRpc(rpc({ id, ordem_em: null, passou_em: null, ...p }));
     const linhas = [
-      r('semcat', { categoria: null, ordem_em: '2026-11-29T10:00:00Z' }),
-      r('sem', { categoria: 'sem_resposta', ordem_em: '2026-11-29T10:00:00Z', senha: true }),
-      r('doc', { categoria: 'documentacao', ordem_em: '2026-11-25T10:00:00Z' }),
-      r('q-antigo', { categoria: 'quente', ordem_em: '2026-11-20T10:00:00Z' }),
-      r('q-recente', { categoria: 'quente', ordem_em: '2026-11-27T10:00:00Z' }),
-      r('q-senha-antigo', { categoria: 'quente', senha: true, ordem_em: '2026-11-10T10:00:00Z' }),
-      r('q-senha-recente', { categoria: 'quente', senha: true, ordem_em: '2026-11-26T10:00:00Z' }),
-      r('q-sem-hora-b', { categoria: 'quente', ordem_em: null, passou_em: null, cliente: 'Bruno Alves' }),
-      r('q-sem-hora-a', { categoria: 'quente', ordem_em: null, passou_em: null, cliente: 'Ângela Alves' }),
+      l('dia-cedo', { secao: 'dia', passou_em: '2026-12-02T12:00:00Z', ultima_msg_em: '2026-12-02T11:58:00Z' }),
+      l('dia-senha', { secao: 'dia', passou_em: '2026-12-02T13:00:00Z', senha: true }),
+      /* o caso do dono: em "Para resolver" desde o dia 26, mandou mensagem agora há pouco — vai para o topo */
+      l('resolver-mandou', { secao: 'resolver', passou_em: '2026-11-26T15:00:00Z', ordem_em: '2026-11-26T15:00:00Z', ultima_msg_em: '2026-12-02T18:40:00Z' }),
+      l('resolver-parado', {
+        secao: 'resolver', passou_em: '2026-11-25T15:00:00Z', ordem_em: '2026-11-25T15:00:00Z', ultima_msg_em: '2026-11-25T14:58:00Z',
+        categoria: 'quente', categoria_agora: 'quente', senha: true,
+      }),
+      /* quem veio da Fila: a última mensagem na importação */
+      l('fila', { secao: 'resolver', origem: 'fila', ordem_em: '2026-11-27T10:00:00Z' }),
+      l('remarketing', { secao: 'remarketing', passou_em: '2026-12-02T14:30:00Z', fonte: 'terminou' }),
+      /* a equipe assumiu hoje um cliente que não escreve há dias: entra pela hora em que foi assumido */
+      l('assumido', { secao: 'dia', fonte: 'assumiu', passou_em: '2026-12-02T16:00:00Z', ultima_msg_em: '2026-11-28T10:00:00Z' }),
+      l('sem-hora-b', { secao: 'resolver', cliente: 'Bruno Alves' }),
+      l('sem-hora-a', { secao: 'resolver', cliente: 'Ângela Alves' }),
     ];
-    expect(ordenarLinhas(linhas, false).map((l) => l.id)).toEqual([
-      'q-senha-recente', 'q-senha-antigo', 'q-recente', 'q-antigo', 'q-sem-hora-a', 'q-sem-hora-b', 'doc', 'sem', 'semcat',
+    expect(ordenarLinhas(linhas).map((x) => x.id)).toEqual([
+      'resolver-mandou', 'assumido', 'remarketing', 'dia-senha', 'dia-cedo', 'fila', 'resolver-parado', 'sem-hora-a', 'sem-hora-b',
     ]);
-    /* a categoria de agora na fila manda; com todas as atendentes, a mesma ordem (sem separar por atendente) */
-    const mudou = r('mudou', { categoria: 'sem_resposta', categoria_agora: 'quente', ordem_em: '2026-11-01T10:00:00Z', atendente: 'Zélia' });
-    expect(ordenarLinhas([linhas[2], mudou], true).map((l) => l.id)).toEqual(['mudou', 'doc']);
-    /* o banco de antes (sem ordem_em): a passagem da Iris */
-    const semOrdem = [r('p1', { categoria: 'quente', passou_em: '2026-11-20T10:00:00Z' }), r('p2', { categoria: 'quente', passou_em: '2026-11-28T10:00:00Z' })];
-    expect(ordenarLinhas(semOrdem, false).map((l) => l.id)).toEqual(['p2', 'p1']);
+    /* a mesma hora: o nome */
+    const mesma = [l('b', { cliente: 'Bruno', passou_em: '2026-12-02T12:00:00Z' }), l('a', { cliente: 'Ângela', passou_em: '2026-12-02T12:00:00Z' })];
+    expect(ordenarLinhas(mesma).map((x) => x.id)).toEqual(['a', 'b']);
+    /* com todas as atendentes: a mesma ordem, sem separar por atendente */
+    const j = l('j', { atendente_id: 'u1', atendente: 'Juliana', passou_em: '2026-12-02T12:00:00Z' });
+    const g = l('g', { atendente_id: 'u2', atendente: 'Giovana', passou_em: '2026-12-02T13:00:00Z' });
+    const j2 = l('j2', { atendente_id: 'u1', atendente: 'Juliana', passou_em: '2026-12-02T14:00:00Z' });
+    expect(ordenarLinhas([j, g, j2]).map((x) => x.id)).toEqual(['j2', 'g', 'j']);
+    expect(horaMaisRecente({ ultimaMsgEm: null, ordemEm: null, passouEm: null })).toBe(0);
   });
-  it('"Do dia" em ordem: quem tem a senha do INSS primeiro (qualquer categoria), depois a ordem em que a Iris passou e o nome', () => {
-    const d = (id: string, quando: string, p: Partial<LinhaPlanilhaRpc> = {}) => linhaDaRpc(rpc({ id, passou_em: quando, ...p }));
-    const linhas = [
-      d('cedo', '2026-11-30T12:00:00Z'),
-      d('senha-tarde', '2026-11-30T15:00:00Z', { senha: true, categoria: 'sem_resposta', categoria_agora: 'sem_resposta' }),
-      d('tarde', '2026-11-30T14:00:00Z'),
-      d('senha-cedo', '2026-11-30T13:00:00Z', { senha: true, categoria: 'documentacao', categoria_agora: 'documentacao' }),
-      d('mesma-hora-b', '2026-11-30T12:30:00Z', { cliente: 'Bruno Alves' }),
-      d('mesma-hora-a', '2026-11-30T12:30:00Z', { cliente: 'Ângela Alves' }),
-    ];
-    expect(ordenarLinhas(linhas, false).map((l) => l.id)).toEqual(['senha-cedo', 'senha-tarde', 'cedo', 'mesma-hora-a', 'mesma-hora-b', 'tarde']);
-    /* com todas as atendentes: uma atendente depois da outra, e em cada uma a senha primeiro */
-    const j = (id: string, quando: string, senha = false) => d(id, quando, { atendente_id: 'u1', atendente: 'Juliana', senha });
-    const g = (id: string, quando: string, senha = false) => d(id, quando, { atendente_id: 'u2', atendente: 'Giovana', senha });
-    expect(ordenarLinhas([j('j1', '2026-11-30T12:00:00Z'), j('j2', '2026-11-30T14:00:00Z', true), g('g1', '2026-11-30T13:00:00Z'),
-      g('g2', '2026-11-30T15:00:00Z', true)], true).map((l) => l.id)).toEqual(['g2', 'g1', 'j2', 'j1']);
-  });
-  it('a busca sem nada na parte aberta conta a outra parte ("3 em Para resolver")', () => {
-    const l = (id: string, secao: 'dia' | 'resolver', cliente: string) => linhaDaRpc(rpc({ id, secao, cliente, telefone: null }));
-    const linhas = [l('1', 'dia', 'Ana Souza'), l('2', 'resolver', 'Ana Lima'), l('3', 'resolver', 'Anabela Dias'), l('4', 'resolver', 'Bruno')];
-    /* conta só a outra parte (a tela só pergunta quando a parte aberta não tem ninguém) */
-    expect(buscaNaOutraParte(linhas, 'dia', 'ANA')).toEqual({ secao: 'resolver', n: 2 });
-    expect(buscaNaOutraParte(linhas, 'dia', 'lima')).toEqual({ secao: 'resolver', n: 1 });
-    expect(buscaNaOutraParte(linhas, 'resolver', 'souza')).toEqual({ secao: 'dia', n: 1 });
-    expect(buscaNaOutraParte(linhas, 'dia', 'carla')).toBeNull();
-    expect(buscaNaOutraParte(linhas, 'dia', '  ')).toBeNull();
+  it('a contagem do topo: quantos de cada parte (a lista é uma só)', () => {
+    const l = (id: string, secao: 'dia' | 'resolver' | 'remarketing') => linhaDaRpc(rpc({ id, secao }));
+    expect(contarPartes([l('1', 'dia'), l('2', 'resolver'), l('3', 'resolver'), l('4', 'remarketing')])).toEqual({ dia: 1, resolver: 2, remarketing: 1 });
+    expect(contarPartes([])).toEqual({ dia: 0, resolver: 0, remarketing: 0 });
   });
   it('o "Ver na planilha": a linha do cliente (a do dia antes da de resolver) e a busca que mostra só ela', () => {
     const linhas = [
@@ -520,10 +511,9 @@ describe('a demonstração', () => {
     expect(daFila.length).toBe(6);
     expect(daFila.every((l) => l.passouEm === null && !!l.categoria)).toBe(true);
     expect(daFila.map((l) => textoParaResolver(l)).every((t) => t.startsWith('Veio da Fila · '))).toBe(true);
-    /* a senha do INSS (só a presença): em "Para resolver", a Prioridade com a senha vem primeiro */
+    /* a senha do INSS (só a presença) e a última mensagem de cada cliente */
     expect(linhas.some((l) => l.senha)).toBe(true);
-    const ordem = ordenarLinhas(resolver, false);
-    expect(ordem[0].senha && ordem[0].categoriaAgora === 'quente').toBe(true);
+    expect(linhas.every((l) => !!l.ultimaMsgEm)).toBe(true);
     expect(resolver.every((l) => !!l.ordemEm)).toBe(true);
     for (const s of SITUACOES) expect(linhas.some((l) => l.situacao === s.slug)).toBe(true);
     expect(linhas.some((l) => l.observacao) && linhas.some((l) => !l.observacao)).toBe(true);
@@ -544,6 +534,19 @@ describe('a demonstração', () => {
     expect(porAtendente[EQUIPE.findIndex((a) => a.uid === MATHEUS)]).toBe(6);
     /* a atendente nunca recebe o cliente sem dono */
     for (const a of EQUIPE) expect((await f.listar(info.dia, a.uid)).some((l) => l.atendenteId === '')).toBe(false);
+  });
+  it('a lista única da demonstração: quem de "Para resolver" mandou mensagem há pouco fica no alto (dono 02/12)', () => {
+    /* quarta 02/12 16:30: a Lurdes (Para resolver desde ontem) escreveu às 16:21 e a Terezinha (do dia) às 16:04 */
+    const agora = emBrasilia('2026-12-02T16:30:00').getTime();
+    const linhas = listarLinhas(linhasDeExemplo(agora), diaDaPlanilha(agora), MATHEUS);
+    const ordem = ordenarLinhas(linhas);
+    expect(ordem.slice(0, 2).map((l) => [l.cliente, l.secao])).toEqual([['Lurdes Machado', 'resolver'], ['Terezinha de Jesus Prado', 'dia']]);
+    expect(diaHora(ordem[0].ultimaMsgEm)).toBe('02/12 16:21');
+    /* as três partes na mesma lista */
+    expect(new Set(ordem.map((l) => l.secao))).toEqual(new Set(['dia', 'resolver', 'remarketing']));
+    /* e a hora mais recente nunca sobe na descida da lista */
+    const horas = ordem.map((l) => horaMaisRecente(l));
+    expect(horas.every((h, i) => i === 0 || h <= horas[i - 1])).toBe(true);
   });
   it('salvar muda a linha, confere o valor e marca a solução (a resolvida hoje continua à vista)', async () => {
     const f = fontePlanilhaLocal({ atrasoMs: 0 });
@@ -586,7 +589,7 @@ describe('a aba na tela', () => {
     ini: '2026-11-27T21:00:00.000Z', fim: '2026-11-30T21:00:00.000Z',
   };
   const linhas: LinhaPlanilha[] = [
-    linhaDaRpc(rpc({ id: 'a' })),
+    linhaDaRpc(rpc({ id: 'a', ultima_msg_em: '2026-11-30T17:05:00Z' })),
     linhaDaRpc(rpc({ id: 'b', cliente: 'José Ribamar Costa', situacao: null, observacao: null, contato_tipo: null })),
     linhaDaRpc(rpc({ id: 'c', cliente: 'Iracema Gomes', situacao: 'nao_deu', observacao: null, senha: true })),
     linhaDaRpc(rpc({ id: 'd', secao: 'resolver', dia: '2026-11-26', primeiro_dia: '2026-11-26', dias_uteis: 2, situacao: 'falta_assinar' })),
@@ -601,7 +604,7 @@ describe('a aba na tela', () => {
 
   it('as colunas, as quatro cores, o "Para resolver" e nenhum emoji', () => {
     const html = tela();
-    for (const t of ['Cliente', 'Telefone', 'Horário agendado', 'Mensagem ou ligação', 'Situação', 'Observações', 'Conversa']) {
+    for (const t of ['Cliente', 'Última mensagem', 'Telefone', 'Horário agendado', 'Mensagem ou ligação', 'Situação', 'Observações', 'Conversa']) {
       expect(html).toContain(`>${t}</th>`);
     }
     expect(html).not.toContain('>Abrir</th>');
@@ -612,7 +615,10 @@ describe('a aba na tela', () => {
     expect(html).toContain('Passou 30/11 10:20 · Prioridade');
     /* em "Do dia" a dica é a passagem inteira (sem repetir a linha pequena) */
     expect(html).toContain('title="A Iris passou 30/11 10:20 · Prioridade"');
-    expect(html).toContain('aria-label="Resumo da parte Do dia"');
+    expect(html).toContain('aria-label="Resumo da planilha"');
+    /* a última mensagem do cliente, no horário de Brasília (sem nenhuma: o traço) */
+    expect(html).toContain('<td class="pcl-num">30/11 14:05</td>');
+    expect(html).toContain('<td class="pcl-num">—</td>');
     /* a raiz não é .fp (a página pública do formulário pinta .fp) */
     expect(html).toContain('<section class="pcl"');
     expect(html).not.toContain('class="fp"');
@@ -620,8 +626,15 @@ describe('a aba na tela', () => {
     expect(html).toContain('Planilha de clientes');
     expect(html).toContain('Segunda, 30/11');
     expect(html).toContain('Da sexta, 27/11 às 18h até segunda, 30/11 às 18h');
-    expect(html).toContain('Do dia (3)');
-    expect(html).toContain('Para resolver (1)');
+    /* dono 02/12: uma lista só — a contagem de cada parte no topo e a marca em cada linha (as do dia e a de resolver juntas) */
+    expect(html).not.toContain('Parte da planilha');
+    expect(html).toMatch(/data-parte="dia"><i aria-hidden="true"><\/i>Do dia<b>3<\/b>/);
+    expect(html).toMatch(/data-parte="resolver"><i aria-hidden="true"><\/i>Para resolver<b>1<\/b>/);
+    expect(html).toMatch(/data-parte="remarketing"><i aria-hidden="true"><\/i>Remarketing<b>0<\/b>/);
+    expect(html.match(/class="pcl-parte" data-parte="dia">Do dia</g)?.length).toBe(3);
+    expect(html.match(/class="pcl-parte" data-parte="resolver">Para resolver</g)?.length).toBe(1);
+    expect(html).toContain('Desde 26/11 · 2 dias úteis');
+    expect(html.match(/<tr data-id=/g)?.length).toBe(4);
     expect(html).toContain('Sem observação');
     expect(html).toContain('(51) 99999-8888');
     expect(html).toContain('href="/whatsapp?conversa=cv1"');
@@ -662,27 +675,21 @@ describe('a aba na tela', () => {
     expect(html).toContain('Quando a Iris passar um cliente, ele aparece aqui sozinho.');
     expect(html).not.toContain('para você');
   });
-  it('"Do dia" vazio com gente em "Para resolver": o título do dia e o atalho para lá (o mesmo link da busca)', () => {
+  it('só com gente de dias anteriores: a lista mostra (sem o "Nenhum cliente do dia" nem o atalho)', () => {
     const html = tela({ inicial: { info, linhas: [linhas[3]] } });
-    expect(html).toContain('<b>Nenhum cliente do dia ainda.</b>');
-    expect(html).toContain('<button type="button" class="fi-link">1 em Para resolver</button>');
-    expect(html).not.toContain('Quando a Iris passar');
+    expect(html).toContain('<tr data-id="d"');
+    expect(html).toContain('class="pcl-parte" data-parte="resolver">Para resolver<');
+    expect(html).not.toContain('Nenhum cliente');
+    expect(html).not.toContain('class="fi-link"');
   });
-  it('as frases da parte vazia: o dia aberto agora ou um que passou, e quem olha', () => {
-    const v = (p: Partial<Parameters<typeof vazioDaPlanilha>[0]>) => vazioDaPlanilha({
-      secao: 'dia', doDia: 0, paraResolver: 0, abertaAgora: true, paraVoce: true, ...p,
-    });
-    expect(v({})).toEqual({ titulo: 'Nenhum cliente nesta planilha ainda.', texto: 'Quando a Iris passar um cliente para você, ele aparece aqui sozinho.' });
-    expect(v({ paraVoce: false })).toEqual({ titulo: 'Nenhum cliente nesta planilha ainda.', texto: 'Quando a Iris passar um cliente, ele aparece aqui sozinho.' });
+  it('as frases da planilha vazia: o dia aberto agora ou um que passou, e quem olha', () => {
+    expect(vazioDaPlanilha({ abertaAgora: true, paraVoce: true }))
+      .toEqual({ titulo: 'Nenhum cliente nesta planilha ainda.', texto: 'Quando a Iris passar um cliente para você, ele aparece aqui sozinho.' });
+    expect(vazioDaPlanilha({ abertaAgora: true, paraVoce: false }))
+      .toEqual({ titulo: 'Nenhum cliente nesta planilha ainda.', texto: 'Quando a Iris passar um cliente, ele aparece aqui sozinho.' });
     /* num dia que passou: só o título */
-    expect(v({ abertaAgora: false })).toEqual({ titulo: 'Nenhum cliente nesta planilha.' });
-    expect(v({ abertaAgora: false, paraVoce: false, secao: 'resolver' })).toEqual({ titulo: 'Nenhum cliente nesta planilha.' });
-    /* "Do dia" vazio e "Para resolver" com gente: o atalho */
-    expect(v({ paraResolver: 3 })).toEqual({ titulo: 'Nenhum cliente do dia ainda.', atalho: true });
-    expect(v({ paraResolver: 3, abertaAgora: false })).toEqual({ titulo: 'Nenhum cliente neste dia.', atalho: true });
-    expect(v({ secao: 'resolver', doDia: 2 })).toEqual({
-      titulo: 'Nada para resolver dos dias anteriores.', texto: 'Quem ficar sem solução num dia aparece aqui nos dias seguintes.',
-    });
+    expect(vazioDaPlanilha({ abertaAgora: false, paraVoce: true })).toEqual({ titulo: 'Nenhum cliente nesta planilha.' });
+    expect(vazioDaPlanilha({ abertaAgora: false, paraVoce: false })).toEqual({ titulo: 'Nenhum cliente nesta planilha.' });
   });
   it('o aviso de erro da leitura não repete "Não deu para carregar a planilha"', () => {
     expect(avisoDeLeitura('Não deu para carregar a planilha agora.')).toBe('Não deu para carregar a planilha agora.');
@@ -695,17 +702,17 @@ describe('a aba na tela', () => {
     expect(contagem(2700)).toBe('2.700');
     const muitas = Array.from({ length: 1200 }, (_, i) => linhaDaRpc(rpc({ id: `m${i}`, contato_id: `c${i}`, situacao: null, observacao: null })));
     const html = tela({ inicial: { info, linhas: muitas } }).replace(/<!-- -->/g, '');
-    expect(html).toContain('Do dia (1.200)');
+    expect(html).toMatch(/Do dia<b>1\.200<\/b>/);
     expect(html).toMatch(/Sem cor<b>1\.200<\/b>/);
     expect(html).toContain('Mostrando 150 de 1.200');
   });
-  it('desenha de 150 em 150; os números do topo contam a parte inteira', () => {
+  it('desenha de 150 em 150; os números do topo contam a lista inteira', () => {
     const muitas = Array.from({ length: 200 }, (_, i) => linhaDaRpc(rpc({ id: `m${i}`, contato_id: `c${i}`, situacao: null, observacao: null })));
     const html = tela({ inicial: { info, linhas: muitas } }).replace(/<!-- -->/g, '');
     expect(html.match(/<tr data-id=/g)?.length).toBe(150);
     expect(html).toContain('Mostrando 150 de 200');
     expect(html).toContain('Mostrar mais 50');
-    expect(html).toContain('Do dia (200)');
+    expect(html).toMatch(/Do dia<b>200<\/b>/);
     expect(html).toMatch(/Sem cor<b>200<\/b>/);
     expect(html).toContain('placeholder="Buscar cliente"');
   });
@@ -719,7 +726,7 @@ describe('a aba na tela', () => {
     expect(html).not.toContain('Fila da Iris');
     /* a planilha não repete o título ao lado do dia */
     expect(html.match(/Planilha de clientes</g)?.length).toBe(1);
-    expect(html).toContain('Do dia (3)');
+    expect(html).toMatch(/Do dia<b>3<\/b>/);
     expect(html).toContain('placeholder="Buscar cliente"');
     expect(html).not.toMatch(/\p{Extended_Pictographic}/u);
   });
@@ -735,19 +742,6 @@ describe('o Remarketing (dono 30/11: "uma aba de remarket… não precisa ser do
     expect(rotuloDaPassagem('terminou', 'dia')).toBe('Passou');
     expect(dicaDaIris(r)).toBe('O Henrique recuperou 30/11 10:20 · Prioridade');
     expect(dicaDaIris({ ...r, fonte: 'assumiu' })).toBe('A equipe assumiu 30/11 10:20 · Prioridade');
-  });
-  it('a busca sem nada na parte aberta acha o cliente no Remarketing', () => {
-    const l = (id: string, secao: 'dia' | 'resolver' | 'remarketing', cliente: string) => linhaDaRpc(rpc({ id, secao, cliente, telefone: null }));
-    const linhas = [l('1', 'dia', 'Ana Souza'), l('2', 'resolver', 'Bruno Lima'), l('3', 'remarketing', 'Carla Dias'), l('4', 'remarketing', 'Carlos')];
-    expect(buscaNaOutraParte(linhas, 'dia', 'carl')).toEqual({ secao: 'remarketing', n: 2 });
-    expect(buscaNaOutraParte(linhas, 'remarketing', 'ana')).toEqual({ secao: 'dia', n: 1 });
-    expect(buscaNaOutraParte(linhas, 'remarketing', 'bruno')).toEqual({ secao: 'resolver', n: 1 });
-    expect(buscaNaOutraParte(linhas, 'remarketing', 'carla')).toBeNull();
-  });
-  it('o Remarketing vazio tem a frase dele', () => {
-    const v = (paraVoce: boolean) => vazioDaPlanilha({ secao: 'remarketing', doDia: 4, paraResolver: 9, abertaAgora: true, paraVoce });
-    expect(v(true)).toEqual({ titulo: 'Nenhum cliente no remarketing para resolver.', texto: 'Quando o Henrique recuperar um cliente seu, ele aparece aqui sozinho.' });
-    expect(v(false).texto).toBe('Quando o Henrique recuperar um cliente, ele aparece aqui sozinho.');
   });
   it('sem prazo de dia: fica enquanto aberto com o card aberto; o resolvido fica só no dia em que resolveu', () => {
     const base: LinhaDemo = {
@@ -776,10 +770,10 @@ describe('o Remarketing (dono 30/11: "uma aba de remarket… não precisa ser do
     expect(rmk.length).toBe(7);
     expect(rmk.some((l) => l.cliente === 'Zilda Pires')).toBe(false);
     expect(vistas.filter((l) => l.secao === 'dia').some((l) => l.contatoId.startsWith('r'))).toBe(false);
-    const ordem = ordenarLinhas(rmk.filter((l) => l.atendente === 'Matheus'), false).map((l) => l.cliente);
+    const ordem = ordenarLinhas(rmk.filter((l) => l.atendente === 'Matheus')).map((l) => l.cliente);
     expect(ordem[ordem.length - 1]).toBe('Nilza Brandão');
   });
-  it('a tela mostra a parte Remarketing com a contagem', () => {
+  it('a tela mostra o Remarketing na mesma lista, com a marca e a contagem (dono 02/12)', () => {
     const info: InfoDia = {
       dia: '2026-11-30', hoje: '2026-11-30', anterior: '2026-11-27', seguinte: '2026-12-01',
       ini: '2026-11-27T21:00:00.000Z', fim: '2026-11-30T21:00:00.000Z',
@@ -791,8 +785,9 @@ describe('o Remarketing (dono 30/11: "uma aba de remarket… não precisa ser do
     };
     const html = renderToString(createElement(MemoryRouter, null,
       createElement(PlanilhaClientes, { fonte, admin: false, euId: 'u1', inicial: { info, linhas } }))).replace(/<!-- -->/g, '');
-    expect(html).toContain('Do dia (1)');
-    expect(html).toContain('Remarketing (1)');
-    expect(html).not.toContain('Orlando Fagundes');
+    expect(html).toMatch(/Do dia<b>1<\/b>/);
+    expect(html).toMatch(/Remarketing<b>1<\/b>/);
+    expect(html).toContain('Orlando Fagundes');
+    expect(html).toContain('class="pcl-parte" data-parte="remarketing">Remarketing<');
   });
 });

@@ -21,6 +21,11 @@
   --pcl-link: var(--cor-acento-txt, var(--azul));
   --pcl-azul-suave: rgba(var(--azul-rgb), .14);
   --pcl-ok: #4CC38A;
+  /* as marcas das partes (dono 02/12, uma lista só): Do dia = azul · Para resolver = neutro · Remarketing = roxo — nenhuma
+     é cor de situação (tx = texto, fd = fundo, fio = contorno, pt = o ponto da contagem do topo) */
+  --pcl-dia-tx: var(--pcl-link); --pcl-dia-fd: rgba(var(--azul-rgb), .14); --pcl-dia-fio: rgba(var(--azul-rgb), .34); --pcl-dia-pt: var(--azul);
+  --pcl-res-tx: var(--txt-2); --pcl-res-fd: rgba(var(--tint), .07); --pcl-res-fio: rgba(var(--tint), .22); --pcl-res-pt: rgba(var(--tint), .55);
+  --pcl-rmk-tx: #B9A4FF; --pcl-rmk-fd: rgba(167, 139, 250, .14); --pcl-rmk-fio: rgba(167, 139, 250, .36); --pcl-rmk-pt: #A78BFA;
 }
 :root[data-tema="light"] .v2 .fi {
   --pcl-pend-l: #FFF4C7; --pcl-pend-c: #FCE291; --pcl-pend-pt: #E3AE12;
@@ -32,6 +37,9 @@
   --pcl-link: #1F56B8;
   --pcl-azul-suave: #E3EEFF;
   --pcl-ok: #17773F;
+  --pcl-dia-tx: #1F56B8; --pcl-dia-fd: #E3EEFF; --pcl-dia-fio: #B9D0F7; --pcl-dia-pt: #2F6FDB;
+  --pcl-res-tx: rgba(20, 18, 16, .72); --pcl-res-fd: rgba(20, 18, 16, .05); --pcl-res-fio: rgba(20, 18, 16, .18); --pcl-res-pt: rgba(20, 18, 16, .45);
+  --pcl-rmk-tx: #5B3CC4; --pcl-rmk-fd: #EFE9FF; --pcl-rmk-fio: #D5C8FB; --pcl-rmk-pt: #7C5CE0;
 }
 
 /* ---------------------------------------------------------------- a planilha (a raiz é .pcl: .fp é da página pública do
@@ -70,7 +78,8 @@
   min-height: 52px; padding: 10px 16px; border-bottom: 1px solid var(--linha);
 }
 .v2 .fi .pcl-rolo { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-/* à esquerda do cabeçalho do cartão: a parte (Do dia · Para resolver) e "Buscar cliente" (a busca da Fila: .fi-busca) */
+/* à esquerda do cabeçalho do cartão: quantos de cada parte (Do dia · Para resolver · Remarketing — dono 02/12, sem
+   separar a lista) e "Buscar cliente" (a busca da Fila: .fi-busca) */
 .v2 .fi .pcl-cab-esq { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; min-width: 0; }
 .v2 .fi .pcl-busca { width: 232px; height: 30px; }
 /* a tabela desenha de 150 em 150: no fim, quantas estão na tela e o botão para mais (rolando até perto dele, entram sozinhas) */
@@ -98,6 +107,12 @@
 .v2 .fi .pcl-chip[data-tipo="sem_obs"] i { border: 1.5px dashed rgba(var(--rubro-rgb), .7); }
 .v2 .fi .pcl-chip[data-alerta] { border-color: rgba(var(--rubro-rgb), .32); color: var(--rubro); }
 .v2 .fi .pcl-chip[data-alerta] b { color: var(--rubro); }
+/* a contagem das partes fica à esquerda, antes da busca */
+.v2 .fi .pcl-partes { justify-content: flex-start; }
+/* a cor de cada parte: a marca na linha e o ponto da contagem do topo */
+.v2 .fi [data-parte="dia"] { --pcl-p-tx: var(--pcl-dia-tx); --pcl-p-fd: var(--pcl-dia-fd); --pcl-p-fio: var(--pcl-dia-fio); --pcl-pt: var(--pcl-dia-pt); }
+.v2 .fi [data-parte="resolver"] { --pcl-p-tx: var(--pcl-res-tx); --pcl-p-fd: var(--pcl-res-fd); --pcl-p-fio: var(--pcl-res-fio); --pcl-pt: var(--pcl-res-pt); }
+.v2 .fi [data-parte="remarketing"] { --pcl-p-tx: var(--pcl-rmk-tx); --pcl-p-fd: var(--pcl-rmk-fd); --pcl-p-fio: var(--pcl-rmk-fio); --pcl-pt: var(--pcl-rmk-pt); }
 
 /* ---------------------------------------------------------------- a tabela
    A régua global das tabelas (repaginada/fundação) usa :not(#id) no thead/tbody: aqui dois :not(#…) a mais para a
@@ -109,12 +124,15 @@
    x de 16 px encostado à direita sem tocar nele. Sem o CPF (dono 28/11). Conversa 80 (28/11: o título "CONVERSA", ~62 px
    em caixa alta, cabe nos 64 entre os 8 px de cada lado; o "Abrir" de antes cabia em 52). A tabela cabe num espaço de
    1066 px com a Observação de pelo menos 172 px: 200 + 116 + 128 + 116 + 172 + 80 + 172 = 984; com "Todas" (+104 da
-   Atendente) o Cliente cede 22 px: 1066. Mais estreito que isso, a tabela rola de lado com o Cliente grudado */
-.v2 .fi .pcl-tab { width: 100%; min-width: 984px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
-.v2 .fi .pcl-tab[data-todas] { min-width: 1066px; }
-.v2 .fi .pcl-col-cli { width: 200px; }
-.v2 .fi .pcl-tab[data-todas] .pcl-col-cli { width: 178px; }
+   Atendente) o Cliente cede 22 px: 1066. Dono 02/12 (uma lista só): + a Última mensagem (92: "30/11 14:00" = 67 e o
+   título em duas linhas) e o Cliente com 32 px a mais para a marca da parte na linha pequena (232; com "Todas", 210) —
+   1108 e, com "Todas", 1190. Mais estreito que isso, a tabela rola de lado com o Cliente grudado */
+.v2 .fi .pcl-tab { width: 100%; min-width: 1108px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.v2 .fi .pcl-tab[data-todas] { min-width: 1190px; }
+.v2 .fi .pcl-col-cli { width: 232px; }
+.v2 .fi .pcl-tab[data-todas] .pcl-col-cli { width: 210px; }
 .v2 .fi .pcl-col-at { width: 104px; }
+.v2 .fi .pcl-col-msg { width: 92px; }
 .v2 .fi .pcl-col-fone { width: 116px; }
 .v2 .fi .pcl-col-hora { width: 128px; }
 .v2 .fi .pcl-col-contato { width: 116px; }
@@ -160,6 +178,14 @@
 }
 .v2 .fi .pcl-senha svg { flex: none; color: var(--txt-2); }
 .v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-senha { color: var(--pcl-sit-tx); }
+/* a marca da parte (dono 02/12: "quando for o cliente do remarket, deixa marcado ali remarket; quando for o cliente do
+   dia, deixa marcado do dia"), no começo da linha pequena: pílula pequena, sem caixa alta (a "Senha do INSS", no fim, é
+   a etiqueta em caixa alta) */
+.v2 .fi .pcl-parte {
+  flex: none; display: inline-flex; align-items: center; height: 15px; padding: 0 6px; border-radius: 8px;
+  border: 1px solid var(--pcl-p-fio); background: var(--pcl-p-fd); color: var(--pcl-p-tx);
+  font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap;
+}
 .v2 .fi .pcl-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v2 .fi .pcl-elip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
