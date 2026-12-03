@@ -678,6 +678,9 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
      (reviza-sistema.css §16) mostra só o painel de data-cel-painel; no computador o atributo não age. */
   const [celPainel, setCelPainel] = useState<'lista' | 'conversa' | 'ficha'>('lista');
   const abrirFichaCel = () => { setCtxAberto(true); setCelPainel('ficha'); };
+  // CELULAR (03/12): o compositor compacto — uma linha (+ · texto · áudio/enviar); o "+" abre as ferramentas
+  // (mídia, scripts, agendar, contato, Mensagem/Nota, Responder por). No computador o botão nem aparece (CSS).
+  const [celFerr, setCelFerr] = useState(false);
   const [lightbox, setLightbox] = useState<{ url: string; nome?: string; mensagemId?: string; anexoPath?: string } | null>(null);
   /* "Mídia, documentos e links" (dono 25/11): null = painel de dados normal; uma aba = a tela de arquivos no lugar dele */
   const [midiasAba, setMidiasAba] = useState<AbaMidia | null>(null);
@@ -1979,7 +1982,11 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                   );
                 })()
               ) : (
-              <div className={'cmsg' + (notaAtiva ? ' cmsg-nota' : '')}>
+              <div className={'cmsg' + (notaAtiva ? ' cmsg-nota' : '') + (celFerr ? ' cel-ferr' : '')}>
+                <button type="button" className={'wa-cel-mais' + (celFerr ? ' on' : '')} aria-label={celFerr ? 'Fechar as opções' : 'Mais opções: mídia, scripts, agendar, nota'}
+                  aria-expanded={celFerr} onClick={() => setCelFerr((v) => !v)}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+                </button>
                 <textarea
                   ref={textareaRef} rows={1}
                   value={notaAtiva ? draftNota : draft}

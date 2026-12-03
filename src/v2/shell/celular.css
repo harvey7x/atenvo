@@ -64,6 +64,67 @@
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-acao .rot { display: inline; }
   /* no celular não há teclado de atalhos: as teclas (⌘K, ⌘,) somem da gaveta */
   html[data-barra-alfa] .v2 .ba-barra .ba-kbd { display: none; }
+  /* COMPOSITOR COMPACTO (03/12): uma linha só — [+] [texto] [áudio] [enviar]. O "+" abre as ferramentas em
+     tiles de 4 colunas (imagem, vídeo, scripts, documento, contato, agendar, IA) e, embaixo, "Responder por";
+     o seletor Mensagem/Nota só aparece com o + aberto (ou com a nota já ativa). Gravando, o painel do áudio
+     toma a linha inteira. */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg {
+    grid-template-columns: 40px minmax(0, 1fr) 40px 44px; grid-template-areas: "mais ta mic env";
+    grid-auto-rows: auto; gap: 6px; padding: 6px; align-items: end;
+  }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .wa-cel-mais {
+    grid-area: mais; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(var(--tint), .07); color: var(--txt-2); cursor: pointer; transition: transform .2s var(--ease), background .15s;
+  }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .wa-cel-mais svg { width: 20px; height: 20px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .wa-cel-mais.on { transform: rotate(45deg); background: rgba(var(--tint), .14); color: var(--txt); }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg textarea { grid-area: ta; min-height: 40px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .env-b { grid-area: env; width: 44px; height: 44px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools { display: contents; }
+  /* aberto: a linha do texto cresce sobre a vaga do microfone, e as ferramentas viram uma faixa de tiles (4 por linha) */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr { grid-template-areas: "mais ta ta env"; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > * { flex: 0 0 calc(25% - 4.5px); box-sizing: border-box; }
+  /* o microfone fica sempre à vista, redondo, na linha do texto */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools > .p-btn.btn-mini[title="Gravar áudio"] {
+    grid-area: mic; display: inline-flex; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 50%; justify-content: center;
+  }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools > .p-btn.btn-mini[title="Gravar áudio"] > span { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools > .p-btn.btn-mini[title="Gravar áudio"] svg { width: 20px; height: 20px; }
+  /* fechado: só a linha do texto */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools > :not([title="Gravar áudio"]):not(.arec-panel),
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .wa-resp-sel { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-conv:not(:has(.cmsg.cel-ferr)):not(:has(.cmsg.cmsg-nota)) .wa-modo { display: none; }
+  /* aberto: tiles de 4 colunas com o nome embaixo do ícone */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > :not(.arec-panel) {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    width: auto; min-width: 0; height: auto; min-height: 60px; padding: 8px 4px; border-radius: 12px;
+    font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--txt-2);
+    background: rgba(var(--tint), .05); border: 1px solid rgba(var(--tint), .08);
+  }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > :not(.arec-panel) svg { width: 20px; height: 20px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .p-btn.btn-mini > span { display: inline; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool::after { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool[title="Enviar imagem"]::after { content: "Imagem"; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool[title="Enviar vídeo"]::after { content: "Vídeo"; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool[title="Enviar documento"]::after { content: "Documento"; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool[title="Compartilhar contato"]::after { content: "Contato"; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool[title="Agendar mensagem"]::after { content: "Agendar"; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-sug-btn::after { content: "Sugerir com IA"; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-scr-btn { flex-direction: column; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-scr-btn .ct { position: absolute; top: 6px; right: 6px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-scr-btn { position: relative; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .wa-resp-sel { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: space-between; min-height: 40px; }
+  /* gravando: o painel do áudio ocupa a linha inteira (ele tem o próprio botão de enviar) */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:has(.arec-panel) :is(textarea, .wa-cel-mais, .env-b, .wa-resp-sel) { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:has(.arec-panel) .arec-panel { grid-row: 1; grid-column: 1 / -1; }
+  /* nota interna: a dica da nota ocupa a linha das ferramentas */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .nota-tools { display: flex; grid-column: 1 / -1; }
+  /* cartão da lista mais limpo: nome · prévia · UMA linha de chips (rola de lado); sem o alfinete de hover */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips > * { flex: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .wa-pin { display: none; }
   /* a lista de conversas: o cabeçalho da fila começa já no topo da página */
   html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .wa-pg .wa-fila { padding-top: 0; }
   /* a barra de topo do celular: o título da página centralizado entre o menu e os botões */

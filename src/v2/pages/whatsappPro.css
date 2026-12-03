@@ -520,7 +520,7 @@ html:root[data-inbox-pro][data-inbox-pro][data-inbox-pro][data-inbox-pro] .v2 .a
    whatsapp.css vai para um chunk próprio (MobileShell e ConversaWa também o importam) carregado DEPOIS
    deste, e o `.v2 .ib2 { display: flex }` dele (0,2,0) vencia o `display: none` — o "<" e o "i" do
    celular apareciam no computador (as duas telas do dono de 27/11 mostram isso). */
-.v2 .ib2:is(.wa-cel-volta, .wa-cel-so), .v2 :is(.wa-cel-volta, .wa-cel-so) { display: none; }
+.v2 .ib2:is(.wa-cel-volta, .wa-cel-so), .v2 :is(.wa-cel-volta, .wa-cel-so, .wa-cel-mais) { display: none; }
 
 /* ---------- fila ---------- */
 /* a barra à esquerda marca SÓ a selecionada (a espera virou selo escrito) */
