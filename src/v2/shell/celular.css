@@ -1,93 +1,250 @@
 /* =====================================================================
-   O SISTEMA NO CELULAR (03/12) — tudo o que a casca e as telas precisam para funcionar bem num
-   iPhone ou Android (≤760px = a zona "gaveta" da barra lateral, já usada pelo shell).
-   1. barra de abas embaixo (BarraCelular) e o conteúdo com espaço para ela;
-   2. altura real da tela com o teclado aberto no iOS (--m-alt, espelhada pela casca);
-   3. o Atendimento num painel por vez some a casca (barra do topo e abas) para a conversa ter a tela inteira;
-   4. ajustes das telas que ainda eram só de computador (grades fixas, painéis laterais, barras presas).
-   Tudo sob @media (max-width: 760px): no computador nada daqui age.
+   O ATENVO NO CELULAR — a camada de desenho do iPhone e do Android (03/12).
+   Pedido do dono: "um ambiente para celular que funcione bem… exatamente as mesmas funcionalidades do notebook,
+   principalmente o chat… designer excelente, tudo bem organizado, de ponta a ponta".
+
+   Vale só em telas de até 760px (a zona "gaveta" da barra lateral). No computador nada daqui age.
+   A regra de ouro: NENHUMA função muda — só o jeito de caber na mão. As telas são as mesmas do computador;
+   aqui mora o padrão do celular, em ordem:
+     0. medidas (escala de respiro, tipos, raios, alvo do dedo)
+     1. casca: barra do topo, barra de abas embaixo, o menu em tela cheia
+     2. folhas de baixo: todo menu, pop-up e janela abre deslizando de baixo (no lugar de flutuar ao lado do mouse)
+     3. esqueleto de página: título, cartões, botões, campos, chips, tabelas
+     4. Atendimento: lista de conversas, conversa, ficha do cliente, compositor
+     5. as outras telas, uma a uma
+   GOTCHA de especificidade: as regras do Atendimento precisam de `.wa-pg[data-cel-painel]` para ganhar das regras
+   de ≤760px do whatsappPro.css (que carrega depois desta folha).
    ===================================================================== */
 
 @media (max-width: 760px) {
-  /* ---- 1. barra de abas embaixo ---- */
+  /* ---------------------------------------------------------------- 0. MEDIDAS ---- */
+  html[data-barra-alfa] .v2.app-v2[data-cel] {
+    --cel-gut: 16px;          /* respiro das laterais */
+    --cel-r: 14px;            /* raio dos cartões */
+    --cel-r-s: 10px;          /* raio de botões e campos */
+    --cel-toque: 44px;        /* alvo mínimo do dedo */
+    --cel-topo: 52px;         /* barra do topo */
+    --cel-abas: 60px;         /* barra de abas */
+    --cel-tx: 15px;           /* texto corrido */
+    --cel-tx-s: 13px;         /* texto secundário */
+    --cel-tx-xs: 11.5px;      /* rótulos, horas, chips */
+    --cel-sombra: 0 -8px 30px rgba(0, 0, 0, .35);
+    /* a tela do app na altura REAL visível: o teclado do iPhone não encolhe o viewport — a casca espelha o
+       visualViewport em --m-alt (AppShellV2) */
+    height: 100vh; height: 100dvh; height: var(--m-alt, 100dvh);
+    /* os balões flutuantes (assistente, lembrete, recado) sobem para cima da barra de abas */
+    --ast-base: calc(var(--cel-abas) + 14px + env(safe-area-inset-bottom));
+    --lmb-base: calc(var(--cel-abas) + 78px + env(safe-area-inset-bottom));
+    --rcd-base: calc(var(--cel-abas) + 14px + env(safe-area-inset-bottom));
+  }
+  /* campos com 16px: o iPhone não dá zoom ao focar */
+  html[data-barra-alfa] .v2 :is(input, select, textarea) { font-size: 16px; }
+  /* o comparador Antes/Depois (só no demo local) cobria a barra de abas */
+  html[data-barra-alfa] .v2 .rp-comparador { display: none; }
+
+  /* ---------------------------------------------------------------- 1. CASCA ---- */
+  /* barra do topo: título da página à esquerda (sem o botão de abrir a barra — o Menu mora nas abas), sino e conta à direita */
+  html[data-barra-alfa][data-repaginada][data-repaginada] .v2.app-v2 .p-topbar {
+    height: var(--cel-topo); padding: env(safe-area-inset-top) var(--cel-gut) 0; gap: 8px; box-sizing: content-box;
+  }
+  html[data-barra-alfa] .v2 .p-topbar .ba-alternar { display: none; }
+  html[data-barra-alfa] .v2 .ba-topo { gap: 0; }
+  html[data-barra-alfa] .v2 .ba-trilha { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+  html[data-barra-alfa] .v2 .ba-trilha-pag { font-weight: 650; }
+  /* o botão do tema sai do topo (está no menu da conta); fica sino + conta */
+  html[data-barra-alfa] .v2 .p-topbar .ib[aria-label^="Mudar para o tema"] { display: none; }
+  html[data-barra-alfa][data-repaginada][data-repaginada] .v2.app-v2 .p-topbar .top-dir { gap: 4px; }
+  html[data-barra-alfa][data-repaginada][data-repaginada] .v2.app-v2 .p-topbar :is(.ib, .avatar.avatar-btn) { width: 36px; height: 36px; border-radius: 10px; }
+  html[data-barra-alfa][data-repaginada][data-repaginada] .v2.app-v2 .p-topbar .avatar.avatar-btn { border-radius: 50%; margin-left: 4px; }
+
+  /* barra de abas embaixo: 5 vagas iguais, ícone com pílula no ativo, rótulo pequeno */
   html[data-barra-alfa] .v2 .cel-barra {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 40;
     display: flex; align-items: stretch;
-    height: calc(58px + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom);
-    background: var(--ba-fundo); border-top: 1px solid var(--ba-fio); color: var(--ba-mudo);
+    height: calc(var(--cel-abas) + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom);
+    background: color-mix(in srgb, var(--ba-fundo) 92%, transparent); border-top: 1px solid var(--ba-fio); color: var(--ba-mudo);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
   }
   html[data-barra-alfa] .v2 .cel-aba {
-    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    padding: 6px 2px 4px; border: 0; background: none; color: var(--ba-mudo); font-family: var(--fonte); text-decoration: none;
-    -webkit-tap-highlight-color: transparent; cursor: pointer;
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    padding: 7px 2px 5px; border: 0; background: none; color: var(--ba-mudo); font-family: var(--fonte); text-decoration: none;
+    -webkit-tap-highlight-color: transparent; cursor: pointer; transition: color .15s;
   }
   html[data-barra-alfa] .v2 .cel-aba.on { color: var(--ba-txt); }
-  html[data-barra-alfa] .v2 .cel-ico { position: relative; display: grid; place-items: center; width: 44px; height: 26px; border-radius: 13px; }
+  html[data-barra-alfa] .v2 .cel-ico { position: relative; display: grid; place-items: center; width: 52px; height: 28px; border-radius: 14px; transition: background .15s; }
   html[data-barra-alfa] .v2 .cel-aba.on .cel-ico { background: var(--ba-hover); }
-  html[data-barra-alfa] .v2 .cel-ico svg { width: 20px; height: 20px; }
-  html[data-barra-alfa] .v2 .cel-tx { font-size: 10.5px; line-height: 12px; font-weight: 500; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  html[data-barra-alfa] .v2 .cel-ico svg { width: 21px; height: 21px; }
+  html[data-barra-alfa] .v2 .cel-tx { font-size: 10.5px; line-height: 12px; font-weight: 500; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; letter-spacing: .01em; }
   html[data-barra-alfa] .v2 .cel-aba.on .cel-tx { font-weight: 650; }
   html[data-barra-alfa] .v2 .cel-badge {
-    position: absolute; top: -4px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px;
+    position: absolute; top: -5px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
     display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; line-height: 1;
     background: var(--ba-badge-bg, var(--azul)); color: var(--ba-badge-tx, #fff); border: 2px solid var(--ba-fundo);
   }
   html[data-barra-alfa] .v2 .cel-aba:focus { outline: none; }
   html[data-barra-alfa] .v2 .cel-aba:focus-visible .cel-ico { outline: 2px solid var(--ba-foco); outline-offset: 2px; }
   /* o conteúdo termina acima da barra de abas */
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .principal { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
-  /* a gaveta do menu fica por cima da barra de abas (a barra continua clicável para fechar? não: o véu fecha) */
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-barra { z-index: 60; }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .principal { padding-bottom: calc(var(--cel-abas) + env(safe-area-inset-bottom)); }
 
-  /* ---- 2. a tela do app na altura REAL visível (teclado do iOS não encolhe o viewport; a casca espelha
-          o visualViewport em --m-alt — ver AppShellV2) ---- */
-  html[data-barra-alfa] .v2.app-v2[data-cel] { height: 100vh; height: 100dvh; height: var(--m-alt, 100dvh); }
+  /* o MENU (a gaveta da barra lateral) em tela cheia: linhas de 48px, grupos com título, a conta no pé */
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] { --ba-cheia: 100vw; }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-barra { z-index: 60; border-right: 0; }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-in { padding: calc(10px + env(safe-area-inset-top)) var(--cel-gut) calc(12px + env(safe-area-inset-bottom)); }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-item { min-height: 48px; padding: 0 12px; border-radius: 12px; font-size: var(--cel-tx); }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-ico svg { width: 20px; height: 20px; }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-grupo-rot { min-height: 36px; font-size: 11.5px; letter-spacing: .06em; }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-ws-gat { min-height: 52px; }
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-cab-bt { width: 40px; height: 40px; }
+  html[data-barra-alfa] .v2 .ba-barra .ba-kbd { display: none; }
+  html[data-barra-alfa] .v2 .ba-barra .ba-busca { display: none; }   /* a busca é do teclado; no celular cada tela tem a sua */
 
-  /* ---- 3. Atendimento: a conversa (e a ficha) aberta ocupa a tela inteira — some a barra do topo e as abas ---- */
+  /* ---------------------------------------------------------------- 2. FOLHAS DE BAIXO ---- */
+  /* todo menu flutuante (sino, conta, ambientes, ações da conversa, filtros, responder por, scripts, status…) vira
+     uma FOLHA que sobe de baixo, na largura da tela, com a alça no topo e linhas do tamanho do dedo */
+  html[data-barra-alfa] .v2 :is(.usuario-menu, .wa-pop, .ba-menu) {
+    position: fixed !important; inset: auto 0 0 0 !important; transform: none !important;
+    width: auto !important; max-width: none !important; min-width: 0 !important;
+    max-height: min(82dvh, 720px); overflow-y: auto; overscroll-behavior: contain;
+    margin: 0; padding: 14px 10px calc(12px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0; border-bottom: 0;
+    box-shadow: var(--cel-sombra); z-index: 1500;
+    animation: cel-sobe .22s var(--ease, ease-out);
+  }
+  html[data-barra-alfa] .v2 :is(.usuario-menu, .wa-pop, .ba-menu)::before {
+    content: ""; display: block; width: 40px; height: 4px; margin: -4px auto 12px; border-radius: 99px;
+    background: rgba(var(--tint), .22);
+  }
+  html[data-barra-alfa] .v2 .um-backdrop { background: rgba(4, 6, 10, .5); z-index: 1499; }
+  html[data-barra-alfa] .v2 :is(.usuario-menu, .wa-pop, .ba-menu) :is(.um-item, .np-item, .it, .ba-menu-item, .rs-it, .fp-it, .wa-pop button:not(.x):not(.p-btn):not(.chip)) {
+    min-height: 48px; font-size: var(--cel-tx); border-radius: 12px; padding-left: 12px; padding-right: 12px;
+  }
+  html[data-barra-alfa] .v2 .usuario-menu .um-head { padding: 6px 12px 12px; }
+  html[data-barra-alfa] .v2 .usuario-menu .um-item { display: flex; align-items: center; gap: 12px; }
+  html[data-barra-alfa] .v2 .usuario-menu .um-item > svg { width: 18px; height: 18px; flex: none; }
+  /* a busca dentro da linha de ações de uma página não encolhe até virar só a lupa */
+  html[data-barra-alfa] .v2 .ph :is(input.inp, .kb-busca, .cnt-busca) { min-width: 180px; }
+  html[data-barra-alfa] .v2 .usuario-menu .um-nome { font-size: 16px; }
+  html[data-barra-alfa] .v2 .usuario-menu.notif-panel .np-head { padding: 4px 12px 10px; font-size: 16px; }
+  html[data-barra-alfa] .v2 .usuario-menu.notif-panel .np-item { padding: 12px; }
+  html[data-barra-alfa][data-repaginada][data-repaginada] .v2 .usuario-menu.notif-panel.cel { width: auto; max-height: min(82dvh, 720px); }
+  /* a janela (modal) também sobe de baixo, com o corpo rolando; a gaveta lateral ocupa a tela */
+  html[data-barra-alfa] .v2 .veu { padding: 0; align-items: flex-end; }
+  html[data-barra-alfa] .v2 .p-modal {
+    width: 100% !important; max-width: none; max-height: 92dvh; border-radius: 20px 20px 0 0;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom)); animation: cel-sobe .22s var(--ease, ease-out);
+  }
+  html[data-barra-alfa] .v2 .veu-drawer > * { max-width: 100vw; width: 100vw; }
+  html[data-barra-alfa] .v2 .p-modal-x { width: 40px; height: 40px; }
+  @keyframes cel-sobe { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* o aviso (toast) fica acima da barra de abas, centralizado */
+  html[data-barra-alfa] .v2 .toast-v2, html[data-barra-alfa] .v2 .bd-toast { bottom: calc(var(--cel-abas) + 14px + env(safe-area-inset-bottom)) !important; max-width: calc(100vw - 32px) !important; }
+
+  /* ---------------------------------------------------------------- 3. ESQUELETO DE PÁGINA ---- */
+  html[data-barra-alfa] .v2 .pagina:not(.cheia) { padding: 14px var(--cel-gut) 28px; }
+  /* título da página: grande, com o subtítulo embaixo e as ações numa linha própria que rola */
+  html[data-barra-alfa]:not(#rv-sis) .v2 .ph { flex-wrap: wrap; row-gap: 12px; margin-bottom: 14px; }
+  html[data-barra-alfa] .v2 .ph :is(h1, h2) { font-size: 24px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
+  html[data-barra-alfa] .v2 .ph p { font-size: var(--cel-tx-s); margin-top: 4px; }
+  html[data-barra-alfa]:not(#rv-sis) .v2 .ph > :is(.acoes, .ph-acoes, .kb-ph-dir) { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; gap: 8px; padding-bottom: 2px; }
+  html[data-barra-alfa]:not(#rv-sis) .v2 .ph > :is(.acoes, .ph-acoes, .kb-ph-dir) > * { flex: none; }
+  /* cartões: raio maior e respiro de 16 */
+  html[data-barra-alfa] .v2 .pagina .vidro { border-radius: var(--cel-r); }
+  html[data-barra-alfa] .v2 .pagina .vidro:not(.kpi):not(.p-modal) { padding-left: var(--cel-gut); padding-right: var(--cel-gut); }
+  html[data-barra-alfa] .v2 .kpi { padding: 14px var(--cel-gut) 12px; }
+  html[data-barra-alfa] .v2 .kpi .val { font-size: 28px; }
+  html[data-barra-alfa] .v2 .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  /* botões e campos no tamanho do dedo */
+  html[data-barra-alfa] .v2 .p-btn:not(.btn-mini) { min-height: var(--cel-toque); padding-left: 16px; padding-right: 16px; font-size: 14px; border-radius: var(--cel-r-s); }
+  html[data-barra-alfa] .v2 .p-btn.btn-mini { min-height: 36px; font-size: 12.5px; border-radius: 9px; }
+  html[data-barra-alfa] .v2 .btn-pri:hover:not(:disabled) { transform: none; }
+  html[data-barra-alfa]:not(#rv-sis) .v2 :is(input.inp, select.inp) { min-height: var(--cel-toque); border-radius: var(--cel-r-s); padding-left: 12px; padding-right: 12px; }
+  html[data-barra-alfa] .v2 textarea.inp { min-height: 96px; border-radius: var(--cel-r-s); padding: 12px; }
+  html[data-barra-alfa] .v2 .segm { min-height: 40px; border-radius: 11px; }
+  html[data-barra-alfa] .v2 .segm > button { min-height: 36px; font-size: 13px; flex: 1 1 0; white-space: nowrap; }
+  html[data-barra-alfa] .v2 .chip { min-height: 34px; padding: 0 12px; font-size: var(--cel-tx-s); border-radius: 99px; }
+  html[data-barra-alfa] .v2 .ib2 { min-width: 40px; min-height: 40px; border-radius: 10px; }
+  /* tabelas: rolam de lado dentro do cartão, nunca espremem; linhas de 48 */
+  html[data-barra-alfa] .v2 .pagina :is(.rl2-scroll, .d5-tab-rolo), html[data-barra-alfa] .v2 .pagina :has(> table.mo-tab) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  html[data-barra-alfa] .v2 .mo-tab :is(th, td) { padding-top: 12px; padding-bottom: 12px; font-size: var(--cel-tx-s); white-space: nowrap; }
+  html[data-barra-alfa] .v2 .mo-tab th { font-size: 11px; }
+
+  /* ---------------------------------------------------------------- 4. ATENDIMENTO ---- */
+  /* a conversa (e a ficha) aberta ocupa a tela inteira: some a barra do topo e as abas */
   html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"]:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) .principal { padding-bottom: 0; }
   html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"]:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) :is(.cel-barra, .p-topbar) { display: none; }
-  /* cabeçalho da conversa COMPACTO: linha 1 = voltar · foto · nome e as linhas de chips (cada uma rola de lado, nunca
-     quebra) · ⓘ dados · ⋮ ações no canto; linha 2 = etapa + ações, uma linha que rola de lado */
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo { position: relative; padding: 8px 10px; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw { padding-right: 92px; min-width: 0; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw .nm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw .sb { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw .sb::-webkit-scrollbar { display: none; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .idw .sb > * { flex: none; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-cel-so { position: absolute; top: 8px; right: 52px; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .ib2[aria-label="Ações da conversa"] { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir { padding-right: 0; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir::-webkit-scrollbar { display: none; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir > * { flex: none; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-acao { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; width: auto; height: 32px; padding: 0 10px; white-space: nowrap; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-acao svg { width: 15px; height: 15px; flex: none; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-acao .rot { display: inline; }
-  /* no celular não há teclado de atalhos: as teclas (⌘K, ⌘,) somem da gaveta */
-  html[data-barra-alfa] .v2 .ba-barra .ba-kbd { display: none; }
-  /* COMPOSITOR COMPACTO (03/12): uma linha só — [+] [texto] [áudio] [enviar]. O "+" abre as ferramentas em
-     tiles de 4 colunas (imagem, vídeo, scripts, documento, contato, agendar, IA) e, embaixo, "Responder por";
-     o seletor Mensagem/Nota só aparece com o + aberto (ou com a nota já ativa). Gravando, o painel do áudio
-     toma a linha inteira. */
+  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .pagina.cheia { border-radius: 0; }
+  /* com a conversa aberta, o balão do assistente não fica por cima das mensagens */
+  html[data-barra-alfa] .v2.app-v2:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) :is(.ast-balao, .ast-raiz) { display: none; }
+
+  /* --- 4a. a LISTA: título grande com os botões redondos, busca de 44, abas em pílulas, conversas em linhas de 72 --- */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ftopo { padding: 10px var(--cel-gut) 8px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ftopo h3 { font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ftopo .l1 { margin-bottom: 12px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ftopo .l1 .bts { gap: 8px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ftopo .l1 .bts .ib2 { width: 40px; height: 40px; border-radius: 50%; background: rgba(var(--tint), .06); }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-busca { margin-bottom: 10px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-busca input { height: var(--cel-toque); padding-left: 40px; font-size: 16px; border-radius: 12px; background: rgba(var(--tint), .06); }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-busca svg { left: 14px; width: 16px; height: 16px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-abas-wrap { background: none; border: 0; border-radius: 0; padding: 0; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-abas { gap: 6px; padding: 0 0 2px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-abas-seta { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-aba { min-height: 36px; padding: 0 13px; border-radius: 99px; font-size: var(--cel-tx-s); background: rgba(var(--tint), .06); }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-aba.on { background: var(--txt); color: var(--base); }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-aba.on .n { color: var(--base); background: rgba(0, 0, 0, .12); }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 { min-height: 72px; padding: 12px var(--cel-gut); gap: 12px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .av2 { width: 48px; height: 48px; font-size: 14px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .n { font-size: var(--cel-tx); font-weight: 600; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .p { font-size: var(--cel-tx-s); margin-top: 2px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .h2 { font-size: 12px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .nl { min-width: 22px; height: 22px; font-size: 12px; }
+  /* UMA linha de chips por conversa (rola de lado); sem o alfinete de hover */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: 6px; gap: 6px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips > * { flex: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .wa-pin { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-grupo { padding-left: var(--cel-gut); padding-right: var(--cel-gut); min-height: 40px; }
+
+  /* --- 4b. a CONVERSA: cabeçalho compacto (voltar · foto · nome · ⓘ · ⋮), chips rolam de lado, ações numa linha --- */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo { position: relative; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; gap: 10px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .idw { padding-right: 96px; min-width: 0; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .idw .nm { font-size: 16px; font-weight: 650; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .idw .sb { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; gap: 6px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .idw .sb::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .idw .sb > * { flex: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo :is(.wa-cel-volta, .wa-cel-so) { width: 40px; height: 40px; border-radius: 50%; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir .wa-cel-so { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 56px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir .ib2[aria-label="Ações da conversa"] { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 12px; width: 40px; height: 40px; border-radius: 50%; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir { padding-right: 0; gap: 8px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir > * { flex: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir .wa-acao { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; width: auto; height: 36px; padding: 0 12px; border-radius: 99px; white-space: nowrap; font-size: 13px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir .wa-acao svg { width: 15px; height: 15px; flex: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir .wa-acao .rot { display: inline; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir .wa-hetapa { height: 36px; border-radius: 99px; }
+  /* as bolhas: mais largas e com letra de celular */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-msgs { padding: 10px 12px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .bolha { max-width: 84%; font-size: var(--cel-tx); line-height: 1.4; padding: 9px 13px; border-radius: 16px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-msgs .dia { font-size: var(--cel-tx-xs); }
+
+  /* --- 4c. o COMPOSITOR: uma linha — [+] [texto] [áudio] [enviar]; o + abre as ferramentas em tiles --- */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-composer { padding-left: 6px; padding-right: 6px; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg {
-    grid-template-columns: 40px minmax(0, 1fr) 40px 44px; grid-template-areas: "mais ta mic env";
-    grid-auto-rows: auto; gap: 6px; padding: 6px; align-items: end;
+    grid-template-columns: 36px minmax(0, 1fr) 36px 40px; grid-template-areas: "mais ta mic env";
+    grid-auto-rows: auto; gap: 6px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); align-items: end;
+    border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0;
   }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .wa-cel-mais {
-    grid-area: mais; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+    grid-area: mais; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
     background: rgba(var(--tint), .07); color: var(--txt-2); cursor: pointer; transition: transform .2s var(--ease), background .15s;
   }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .wa-cel-mais svg { width: 20px; height: 20px; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .wa-cel-mais.on { transform: rotate(45deg); background: rgba(var(--tint), .14); color: var(--txt); }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg textarea { grid-area: ta; min-height: 40px; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .env-b { grid-area: env; width: 44px; height: 44px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg textarea { grid-area: ta; min-height: 40px; font-size: 16px; padding: 9px 12px; border-radius: 20px; background: rgba(var(--tint), .06); }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .env-b { grid-area: env; width: 40px; height: 40px; border-radius: 50%; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools { display: contents; }
-  /* aberto: a linha do texto cresce sobre a vaga do microfone, e as ferramentas viram uma faixa de tiles (4 por linha) */
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr { grid-template-areas: "mais ta ta env"; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; grid-row: 2; min-width: 0; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > * { flex: 0 0 calc(25% - 4.5px); box-sizing: border-box; }
   /* o microfone fica sempre à vista, redondo, na linha do texto */
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools > .p-btn.btn-mini[title="Gravar áudio"] {
-    grid-area: mic; display: inline-flex; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 50%; justify-content: center;
+    grid-area: mic; display: inline-flex; width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: 50%; justify-content: center;
   }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools > .p-btn.btn-mini[title="Gravar áudio"] > span { display: none; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools > .p-btn.btn-mini[title="Gravar áudio"] svg { width: 20px; height: 20px; }
@@ -95,14 +252,16 @@
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .tools > :not([title="Gravar áudio"]):not(.arec-panel),
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:not(.cel-ferr) .wa-resp-sel { display: none; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-conv:not(:has(.cmsg.cel-ferr)):not(:has(.cmsg.cmsg-nota)) .wa-modo { display: none; }
-  /* aberto: tiles de 4 colunas com o nome embaixo do ícone */
+  /* aberto: a linha do texto cresce sobre a vaga do microfone; as ferramentas viram tiles (3 por linha) com nome */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr { grid-template-areas: "mais ta ta env"; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; grid-column: 1 / -1; grid-row: 2; min-width: 0; padding-top: 4px; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > :not(.arec-panel) {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-    width: auto; min-width: 0; height: auto; min-height: 60px; padding: 8px 4px; border-radius: 12px;
-    font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--txt-2);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    width: auto; min-width: 0; height: auto; min-height: 64px; padding: 10px 6px; border-radius: 14px;
+    font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--txt-2);
     background: rgba(var(--tint), .05); border: 1px solid rgba(var(--tint), .08);
   }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > :not(.arec-panel) svg { width: 20px; height: 20px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > :not(.arec-panel) svg { width: 22px; height: 22px; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .p-btn.btn-mini > span { display: inline; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool::after { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool[title="Enviar imagem"]::after { content: "Imagem"; }
@@ -111,34 +270,26 @@
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool[title="Compartilhar contato"]::after { content: "Contato"; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .tool[title="Agendar mensagem"]::after { content: "Agendar"; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-sug-btn::after { content: "Sugerir com IA"; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-scr-btn { flex-direction: column; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-scr-btn .ct { position: absolute; top: 6px; right: 6px; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-scr-btn { position: relative; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .wa-resp-sel { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: space-between; min-height: 40px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-scr-btn { position: relative; flex-direction: column; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .tools > .wa-scr-btn .ct { position: absolute; top: 6px; right: 8px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg.cel-ferr .wa-resp-sel { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: space-between; min-height: 44px; border-radius: 12px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-modo { padding: 8px 12px 0; }
   /* gravando: o painel do áudio ocupa a linha inteira (ele tem o próprio botão de enviar) */
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:has(.arec-panel) :is(textarea, .wa-cel-mais, .env-b, .wa-resp-sel) { display: none; }
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg:has(.arec-panel) .arec-panel { grid-row: 1; grid-column: 1 / -1; }
   /* nota interna: a dica da nota ocupa a linha das ferramentas */
   html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .cmsg .nota-tools { display: flex; grid-column: 1 / -1; }
-  /* cartão da lista mais limpo: nome · prévia · UMA linha de chips (rola de lado); sem o alfinete de hover */
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips::-webkit-scrollbar { display: none; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .chips > * { flex: none; }
-  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .conv2 .wa-pin { display: none; }
-  /* a lista de conversas: o cabeçalho da fila começa já no topo da página */
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .wa-pg .wa-fila { padding-top: 0; }
-  /* a barra de topo do celular: o título da página centralizado entre o menu e os botões */
-  html[data-barra-alfa][data-repaginada][data-repaginada] .v2.app-v2 .p-topbar { height: 52px; padding-top: env(safe-area-inset-top); box-sizing: content-box; }
 
-  /* ---- 4. telas que eram só de computador ---- */
-  /* páginas comuns: respiro menor nas laterais */
-  html[data-barra-alfa] .v2 .pagina:not(.cheia) { padding-left: 12px; padding-right: 12px; }
-  /* modais e gavetas: largura da tela, com 12px de cada lado; corpo rolando */
-  html[data-barra-alfa] .v2 .veu { padding: 12px; }
-  html[data-barra-alfa] .v2 .p-modal { width: 100% !important; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
-  html[data-barra-alfa] .v2 .veu-drawer > * { max-width: 100vw; }
-  /* tabelas largas rolam de lado, nunca espremem */
-  html[data-barra-alfa] .v2 .pagina :is(.rl2-scroll, .d5-tab-rolo), html[data-barra-alfa] .v2 .pagina :has(> table.mo-tab) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* --- 4d. a FICHA do cliente: tela inteira, seções com respiro de 16, títulos pequenos em caixa alta --- */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .ctx-topo { padding: calc(14px + env(safe-area-inset-top)) var(--cel-gut) 16px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .ctx-topo .ctx-volta { top: calc(10px + env(safe-area-inset-top)); left: 10px; width: 40px; height: 40px; border-radius: 50%; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctx .ctx-b { padding-left: var(--cel-gut); padding-right: var(--cel-gut); padding-top: 14px; padding-bottom: 14px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctx :is(.ctx-t, .fjb-h) { font-size: 11.5px; letter-spacing: .06em; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctx { font-size: var(--cel-tx-s); }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctx .p-btn { min-height: 40px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctx-inner { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+  /* ---------------------------------------------------------------- 5. AS OUTRAS TELAS ---- */
   /* Contatos: a busca cabe na linha; a tabela rola de lado */
   html[data-barra-alfa] .v2 .cnt-busca { width: 100%; max-width: none; }
   /* Agendamentos de mensagens: um painel embaixo do outro; KPIs em 2 colunas */
@@ -149,30 +300,23 @@
   html[data-barra-alfa] .v2 .ars-grade { grid-template-columns: minmax(0, 1fr) !important; }
   html[data-barra-alfa] .v2 .scr-builder { grid-template-columns: minmax(0, 1fr); }
   /* Simulador: a barra de totais presa embaixo começa na borda (o 84px era o trilho do computador) e fica acima das abas */
-  html[data-barra-alfa] .v2 .sim-barra-total { left: 0; bottom: calc(58px + env(safe-area-inset-bottom)); padding: 0 12px; grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 56px; }
+  html[data-barra-alfa] .v2 .sim-barra-total { left: 0; bottom: calc(var(--cel-abas) + env(safe-area-inset-bottom)); padding: 0 var(--cel-gut); grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 56px; }
   /* Pós-venda (painel): a tabela vira linhas rolando de lado */
   html[data-barra-alfa] .v2 .pv-tab { overflow-x: auto; }
   html[data-barra-alfa] .v2 .pv-tab .lin { min-width: 560px; }
   /* Pendências e Portabilidades: mestre-detalhe vira uma coluna (lista, depois o detalhe) */
   html[data-barra-alfa] .v2 :is(.pd-corpo, .pd-corpo[data-cheia], .pd-corpo[data-sem-painel], .pt-corpo, .pt-corpo[data-sem-painel]) { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   html[data-barra-alfa] .v2 :is(.pd-regua, .pd-regua[data-so-um]) { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
-  /* Kanban: as colunas rolam de lado (já previsto no kanban-pro.css); a barra de filtros rola em uma linha */
+  html[data-barra-alfa] .v2 .pd-cab { flex-wrap: wrap; gap: 10px; }
+  /* Kanban: as colunas rolam de lado (kanban-pro.css); a barra de filtros rola em uma linha */
   html[data-barra-alfa] .v2 .kb-ph-dir { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  /* Agenda: a grade da semana rola de lado com 7 dias largos o bastante para ler */
+  /* Agenda: a grade rola de lado com dias largos o bastante para ler; o mês mais baixo */
   html[data-barra-alfa] .v2 .agd-grade { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   html[data-barra-alfa] .v2 .agd-grade :is(.agd-cab, .agd-corpo) { min-width: calc(52px + var(--n, 1) * 92px); }
   html[data-barra-alfa] .v2 .agd-mes-dia { min-height: 64px; }
-  /* Planilha de clientes: a tabela já rola de lado; o toast não passa da tela */
-  html[data-barra-alfa] .v2 .fi-toast { max-width: calc(100vw - 24px); }
-  /* avisos e balões flutuantes ficam acima da barra de abas */
-  html[data-barra-alfa] .v2.app-v2[data-cel] { --ast-base: calc(72px + env(safe-area-inset-bottom)); --lmb-base: calc(136px + env(safe-area-inset-bottom)); --rcd-base: calc(72px + env(safe-area-inset-bottom)); }
-  /* Pendências: título e o botão "Nova pendência" em linhas separadas (o botão cobria o subtítulo) */
-  html[data-barra-alfa] .v2 .pd-cab { flex-wrap: wrap; gap: 10px; }
-  /* Dashboard: o seletor de período numa linha que rola (os rótulos "3 dias"/"7 dias" ficavam cortados) */
+  /* Dashboard: o seletor de período numa linha que rola */
   html[data-barra-alfa] .v2 .d5-cab-per .segm { overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-  html[data-barra-alfa] .v2 .d5-cab-per .segm > button { flex: none; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
-  /* o comparador Antes/Depois (só no demo local) cobria a barra de abas */
-  html[data-barra-alfa] .v2 .rp-comparador { display: none; }
-  /* campos de texto com 16px: o iPhone não dá zoom ao focar */
-  html[data-barra-alfa] .v2 :is(input, select, textarea) { font-size: 16px; }
+  html[data-barra-alfa] .v2 .d5-cab-per .segm > button { flex: none; padding-left: 12px; padding-right: 12px; }
+  /* Planilha de clientes: o toast não passa da tela */
+  html[data-barra-alfa] .v2 .fi-toast { max-width: calc(100vw - 32px); }
 }
