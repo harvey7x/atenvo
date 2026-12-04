@@ -1113,7 +1113,9 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   useEffect(() => { setLimiteLista(PASSO_LISTA); }, [tabEf, search]);
   const ordemIds = useMemo(() => grupos.flatMap(([, l]) => l.map((c) => c.id)), [grupos]);
   const posAtual = currentId ? ordemIds.indexOf(currentId) : -1;
-  const limiteEf = posAtual >= limiteLista ? posAtual + 20 : limiteLista;
+  // 04/12: a conversa aberta "sempre entra", mas com teto — com a última conversa aberta lá no fim da lista (posição
+  // 2.600) isto desenhava a lista INTEIRA (50 mil nós). Além de 400, ela abre no painel, mas o card fica para a busca.
+  const limiteEf = posAtual >= limiteLista ? Math.min(posAtual + 20, Math.max(limiteLista, 400)) : limiteLista;
   const sentinelaRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinelaRef.current; if (!el) return;
