@@ -19,8 +19,8 @@ export function useSlaAlertas() {
   const query = useQuery({
     queryKey: ['sla-alertas', orgId],
     enabled: SLA_REAL && !!orgId,
-    staleTime: 50_000,
-    refetchInterval: 60_000,           // backstop; o cron atualiza a cada 1 min (mesmo ritmo do dado)
+    staleTime: 110_000,
+    refetchInterval: 120_000,          // backstop; o cron avalia a cada 2 min desde 04/12 (mesmo ritmo do dado)
     refetchOnWindowFocus: true,
     queryFn: async (): Promise<SlaAlertasResumo> => {
       const { data, error } = await supabase!.rpc('sla_alertas_ativos', { p_org: orgId });
