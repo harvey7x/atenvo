@@ -681,6 +681,23 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   // CELULAR (03/12): o compositor compacto — uma linha (+ · texto · áudio/enviar); o "+" abre as ferramentas
   // (mídia, scripts, agendar, contato, Mensagem/Nota, Responder por). No computador o botão nem aparece (CSS).
   const [celFerr, setCelFerr] = useState(false);
+  // CELULAR (03/12, dono: "bem lento, não carrega nem as mensagens"): o fio mostra só as ÚLTIMAS 80 mensagens e um
+  // botão "Ver anteriores" — uma conversa longa com mídia e áudio travava o aparelho. No computador, tudo como antes.
+  const ehCel = typeof window !== 'undefined' && window.innerWidth <= 760;
+  const [verTudoCel, setVerTudoCel] = useState(false);
+  useEffect(() => { setVerTudoCel(false); }, [current.id]);
+  const ancoraFioRef = useRef<{ h: number; t: number } | null>(null);
+  const verAnterioresCel = () => {
+    const el = msgsRef.current;
+    ancoraFioRef.current = el ? { h: el.scrollHeight, t: el.scrollTop } : null;
+    setVerTudoCel(true);
+  };
+  useLayoutEffect(() => {
+    const a = ancoraFioRef.current; const el = msgsRef.current;
+    if (!verTudoCel || !a || !el) return;
+    el.scrollTop = el.scrollHeight - a.h + a.t;   // o ponto de leitura fica no lugar (iOS não tem scroll anchoring)
+    ancoraFioRef.current = null;
+  }, [verTudoCel]);
   const [lightbox, setLightbox] = useState<{ url: string; nome?: string; mensagemId?: string; anexoPath?: string } | null>(null);
   /* "Mídia, documentos e links" (dono 25/11): null = painel de dados normal; uma aba = a tela de arquivos no lugar dele */
   const [midiasAba, setMidiasAba] = useState<AbaMidia | null>(null);
@@ -750,6 +767,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     setVideoAberto(null);
     const box = msgsRef.current;
     const el = box?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`);
+    if (box && !el && ehCel && !verTudoCel) { setVerTudoCel(true); window.setTimeout(() => irParaMensagem(id), 80); return; }
     if (!box || !el) return;
     if (celPainel === 'ficha') setCelPainel('conversa');
     const topo = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
@@ -1221,7 +1239,9 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   const notasDaEquipe = useMemo(() => msgsFio.filter((m) => m.tipo === 'nota_interna' && !m.nota?.automatica), [msgsFio]);
   // itens do fio memoizados: construirItensConversa formata Intl.DateTimeFormat por mensagem;
   // sem memo isso refazia a cada tecla do composer / tick de 60s. Só depende das mensagens.
-  const itensConversa = useMemo(() => construirItensConversa(msgsFio, (m) => m.tsISO ?? null), [msgsFio]);
+  const JANELA_CEL = 80;
+  const ocultasCel = ehCel && !verTudoCel ? Math.max(0, msgsFio.length - JANELA_CEL) : 0;
+  const itensConversa = useMemo(() => construirItensConversa(ocultasCel > 0 ? msgsFio.slice(-JANELA_CEL) : msgsFio, (m) => m.tsISO ?? null), [msgsFio, ocultasCel]);
   // ---- PEÇA 3: HANDOFF como EVENTO no fio ----
   // "A IA pediu um humano" é o alerta operacional crítico — entra como DIVISOR no ponto
   // certo do fluxo: antes da primeira mensagem após precisa_humano_em; sem timestamp (ou
@@ -1803,6 +1823,9 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
               <div className="cofre-aberta" role="status">Conversa do cofre aberta nesta aba até {new Date(cofre.ateQuando(current.id) ?? Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.<button type="button" onClick={() => cofre.fechar(current.id)}>Fechar agora</button></div>
             )}
             <div className="wa-msgs" ref={msgsRef}>
+              {ocultasCel > 0 && !(current && noCofre(current.id)) && (
+                <button type="button" className="wa-vermais" onClick={verAnterioresCel}>Ver {ocultasCel} mensagens anteriores</button>
+              )}
               {current && noCofre(current.id) ? (
                 <CofrePortao aoAbrir={(senha) => cofre.abrir(current.id, senha)}
                   aoTirar={async (senha) => { const r = await cofre.tirar(current.id, senha); if (r === 'ok') aoAvisar({ tom: 'ok', texto: 'Conversa tirada do cofre.' }); return r; }} />

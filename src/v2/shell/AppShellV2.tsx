@@ -709,6 +709,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv || window.innerWidth > LARGURA_CELULAR) return;
+    // celular: sempre o Modo Leve (sem desfoque, brilho e animações) — o aparelho não sustenta o visual completo
+    document.documentElement.setAttribute('data-perf', 'lite');
     const raiz = document.documentElement;
     const aplica = () => {
       raiz.style.setProperty('--m-alt', vv.height + 'px');

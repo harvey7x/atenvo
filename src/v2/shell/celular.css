@@ -62,9 +62,11 @@
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 40;
     display: flex; align-items: stretch;
     height: calc(var(--cel-abas) + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom);
-    background: color-mix(in srgb, var(--ba-fundo) 92%, transparent); border-top: 1px solid var(--ba-fio); color: var(--ba-mudo);
-    -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+    background: var(--ba-fundo); border-top: 1px solid var(--ba-fio); color: var(--ba-mudo);
   }
+  /* celular: NENHUM desfoque (vidro) — é o que mais pesa na GPU do aparelho */
+  html[data-barra-alfa] .v2.app-v2[data-cel] :is(.vidro, .vidro-pro, .wa-pop, .usuario-menu, .p-modal, .ba-barra, .cel-barra), html[data-barra-alfa] .v2.app-v2[data-cel] :is(.vidro, .vidro-pro)::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html[data-barra-alfa] .v2.app-v2[data-cel] :is(.luz, .grao) { display: none; }
   html[data-barra-alfa] .v2 .cel-aba {
     flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
     padding: 7px 2px 5px; border: 0; background: none; color: var(--ba-mudo); font-family: var(--fonte); text-decoration: none;
@@ -319,4 +321,13 @@
   html[data-barra-alfa] .v2 .d5-cab-per .segm > button { flex: none; padding-left: 12px; padding-right: 12px; }
   /* Planilha de clientes: o toast não passa da tela */
   html[data-barra-alfa] .v2 .fi-toast { max-width: calc(100vw - 32px); }
+}
+
+/* "Ver N mensagens anteriores" (celular: o fio começa nas últimas 80) */
+@media (max-width: 760px) {
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-vermais {
+    align-self: center; margin: 4px auto 10px; min-height: 36px; padding: 0 16px; border-radius: 99px;
+    border: 1px solid rgba(var(--tint), .12); background: rgba(var(--tint), .06); color: var(--txt-2);
+    font-family: var(--fonte); font-size: 13px; cursor: pointer;
+  }
 }
