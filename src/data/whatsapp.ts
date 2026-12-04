@@ -786,13 +786,36 @@ export function useWaConversations() {
           ]);
           if (primeira) publicarProgresso(PROGRESSO_WA, { feitas: 1, total: 1, itens: linhas.length });
         } else if (primeira) {
+          // ETAPA 0 (04/12, dono: "o sistema está completamente lento"): as 400 ativas mais recentes numa
+          // consulta só (a mesma do celular) vão para a tela em ~1 s; a carga completa segue atrás e pousa por
+          // cima (pousarCargaCompleta). Melhor esforço: se falhar, a abertura é a de antes.
+          try {
+            let q0 = consultaListaConversas(orgId)
+              .is('arquivada_em', null)
+              .order('ultima_interacao_em', { ascending: false, nullsFirst: false })
+              .limit(TETO_CEL);
+            if (signal) q0 = q0.abortSignal(signal);
+            const { data: d0, error: e0 } = await q0;
+            lancarSeAbortado(signal);
+            const l0 = e0 ? [] : ((d0 as unknown as DbConv[]) ?? []);
+            if (l0.length) {
+              const c0 = [...new Set(l0.map((c) => c.contatos?.id).filter((x): x is string => !!x))];
+              const [et0, ia0] = await Promise.all([etapasDosContatos(orgId, c0, signal), iaDasConversas(orgId, l0.map((c) => c.id), signal)]);
+              lancarSeAbortado(signal);
+              const r0 = l0.map((l) => montar(l, et0, ia0));
+              ordenarListaConversas(r0);
+              qc.setQueryData<WaContact[]>(['wa-conversas', orgId], r0);
+            }
+          } catch (e) {
+            if (ehAbortado(e)) throw e;
+          }
           // ABERTURA EM DUAS ETAPAS (dono 27/11: "faz a abertura mais rápida"): na CAF, 31% das conversas
           // estão ARQUIVADAS (2.431 de 6.770) e ninguém precisa delas para começar a atender. Partida a
           // frio: 1) só as ATIVAS, 6 faixas por vez, e a lista vai para a tela NA HORA (setQueryData: o
           // esqueleto some e o realtime já aplica os eventos nela); 2) as arquivadas, 2 por vez, de fundo.
           // No fim a carga inteira pousa como sempre (reconciliação abaixo) e a aba Arquivadas e a busca
           // passam a enxergá-las. Recarga de fundo é sempre completa (o cache já existe → não é "primeira").
-          const ativas = await faixas('sem', 6, true);
+          const ativas = await faixas('sem', 4, true);   // [20261204] 6 → 4 faixas por vez: menos rajada no banco (a etapa 0 já pintou a tela)
           etapas = await etapasPromise;
           iaEstados = await iaPromise;
           lancarSeAbortado(signal);
