@@ -1117,7 +1117,17 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   const sentinelaRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinelaRef.current; if (!el) return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setLimiteLista((n) => n + PASSO_LISTA); }, { root: el.closest('.wa-lista'), rootMargin: '600px 0px' });
+    // 04/12 (dono: "completamente lento"): em produção a lista chegava a desenhar as 7,4 mil conversas (135 mil nós) com a
+    // rolagem no topo — o observador disparava sem a pessoa rolar. Agora só cresce quando a rolagem está DE FATO perto do
+    // fim da lista (medido no container), no máximo um degrau a cada 300 ms.
+    const raiz = el.closest('.wa-lista') as HTMLElement | null;
+    let ultimo = 0;
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      if (raiz && raiz.scrollTop + raiz.clientHeight < raiz.scrollHeight - 900) return;
+      const agora = Date.now(); if (agora - ultimo < 300) return; ultimo = agora;
+      setLimiteLista((n) => n + PASSO_LISTA);
+    }, { root: raiz, rootMargin: '600px 0px' });
     io.observe(el);
     return () => io.disconnect();
   }, [limiteEf, ordemIds.length]);
