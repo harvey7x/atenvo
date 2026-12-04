@@ -118,6 +118,7 @@ export default function DashboardV2() {
   const [ini, setIniRaw] = useState(() => addDias(spHoje(), -6));
   const [fim, setFimRaw] = useState(() => spHoje());
   const [mesCaf, setMesCaf] = useState(0); // 0 = mês comercial corrente; -1 = anterior…
+  const [dia, setDia] = useState(() => spHoje()); // preset 'dia': o dia escolhido (chips dos últimos 7 dias ou a data)
   const setPreset = (v: PresetDash) => { setPresetRaw(v); if (v !== 'mes_caf') setMesCaf(0); };
   // personalizado: mantém o intervalo dentro do teto puxando a outra ponta
   const setIni = (v: string) => { setIniRaw(v); if (difDias(v, fim) > MAX_DIF) setFimRaw(addDias(v, MAX_DIF)); };
@@ -135,7 +136,7 @@ export default function DashboardV2() {
   };
 
   // `hoje` entra nas dependências: depois da meia-noite "Hoje" passa a ser o dia novo
-  const periodo = useMemo(() => periodoDash(preset, ini, fim, mesCaf), [preset, ini, fim, mesCaf, hoje]); // eslint-disable-line react-hooks/exhaustive-deps
+  const periodo = useMemo(() => periodoDash(preset, ini, fim, mesCaf, dia), [preset, ini, fim, mesCaf, dia, hoje]); // eslint-disable-line react-hooks/exhaustive-deps
   const qc = useQueryClient();
   const q = useDashV5(periodo);
   const qCamp = useDashCampanhas(periodo, aba === 'campanhas');
@@ -171,7 +172,7 @@ export default function DashboardV2() {
         rotulo={aba === 'aovivo' ? 'Agora, ao vivo: atualiza sozinho a cada 30 segundos' : aba === 'resumo' ? 'Um dia só: escolha o dia logo abaixo' : aba === 'financeiro' ? 'O período e o responsável ficam logo abaixo' : rotuloPeriodoV5(preset, periodo, hoje)}
         semPeriodo={aba === 'aovivo' || aba === 'resumo' || aba === 'financeiro'}
         ini={ini} fim={fim} setIni={setIni} setFim={setFim} hoje={hoje}
-        mesCaf={mesCaf} setMesCaf={setMesCaf}
+        mesCaf={mesCaf} setMesCaf={setMesCaf} dia={dia} setDia={setDia}
         geradoEm={(qAtivo.data as { geradoEm?: string } | undefined)?.geradoEm ?? d?.geradoEm ?? null}
         atualizando={qAtivo.isFetching}
         aoAtualizar={atualizar}

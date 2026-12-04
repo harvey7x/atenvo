@@ -7,6 +7,7 @@ import { Input, Segmentado } from '../../components';
 
 export const PRESETS_V5: { valor: PresetDash; rotulo: string }[] = [
   { valor: 'hoje', rotulo: 'Hoje' },
+  { valor: 'dia', rotulo: 'Dia' },
   { valor: '3d', rotulo: '3 dias' },
   { valor: '7d', rotulo: '7 dias' },
   { valor: 'mes_caf', rotulo: 'Nosso mês' },
@@ -16,6 +17,8 @@ export const PRESETS_V5: { valor: PresetDash; rotulo: string }[] = [
 const TZ = 'America/Sao_Paulo';
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
 const DIAS_SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const DIAS_ABR = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const addDiasStr = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const diaSemana = (d: string) => DIAS_SEM[new Date(`${d}T12:00:00Z`).getUTCDay()];
 
@@ -32,6 +35,7 @@ function rotuloMes(p: Periodo, hoje: string): string {
 export function rotuloPeriodoV5(preset: PresetDash, p: Periodo, hoje: string): string {
   const ultimo = ultimoDiaDe(p);
   if (preset === 'hoje') return `Hoje, ${diaSemana(hoje)} ${ddmm(hoje)}`;
+  if (preset === 'dia') { const d = p.iniDate; const n = diaSemana(d); return d === hoje ? `Hoje, ${n} ${ddmm(d)}` : `${n.charAt(0).toUpperCase() + n.slice(1)}, ${ddmm(d)}`; }
   if (preset === '3d') return `Últimos 3 dias, ${ddmm(p.iniDate)} a ${ddmm(ultimo)}`;
   if (preset === '7d') return `Últimos 7 dias, ${ddmm(p.iniDate)} a ${ddmm(ultimo)}`;
   // mês corrente: os dados vão só até hoje — não anunciar um fim que ainda não chegou
@@ -41,12 +45,14 @@ export function rotuloPeriodoV5(preset: PresetDash, p: Periodo, hoje: string): s
 
 export function Cabecalho({
   preset, setPreset, periodo, rotulo, ini, fim, setIni, setFim, hoje,
-  mesCaf, setMesCaf, geradoEm, atualizando, aoAtualizar, demo, semPeriodo = false,
+  mesCaf, setMesCaf, dia, setDia, geradoEm, atualizando, aoAtualizar, demo, semPeriodo = false,
 }: {
   preset: PresetDash; setPreset: (p: PresetDash) => void;
   periodo: Periodo; rotulo: string;
   ini: string; fim: string; setIni: (v: string) => void; setFim: (v: string) => void; hoje: string;
   mesCaf: number; setMesCaf: (fn: (m: number) => number) => void;
+  /** preset 'dia': o dia escolhido (AAAA-MM-DD) */
+  dia: string; setDia: (v: string) => void;
   geradoEm: string | null; atualizando: boolean; aoAtualizar: () => void;
   demo: boolean;
   /** a aba não depende do período (Ao vivo: é sempre AGORA) — o seletor sai, o "Atualizado às" fica */
@@ -70,6 +76,19 @@ export function Cabecalho({
               <button type="button" className="d5-ib" aria-label="Próximo mês" disabled={mesCaf >= 0} onClick={() => setMesCaf((m) => Math.min(0, m + 1))}>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
+            </div>
+          )}
+          {preset === 'dia' && (
+            /* os últimos 7 dias em chips (dia da semana + número) e a data para qualquer outro dia */
+            <div className="d5-dias" role="group" aria-label="Escolher o dia">
+              {Array.from({ length: 7 }, (_, i) => addDiasStr(hoje, i - 6)).map((d) => (
+                <button key={d} type="button" className={'d5-dia' + (d === dia ? ' on' : '')} aria-pressed={d === dia} onClick={() => setDia(d)}
+                  title={`${diaSemana(d)}, ${ddmm(d)}`}>
+                  <span>{d === hoje ? 'Hoje' : DIAS_ABR[new Date(`${d}T12:00:00Z`).getUTCDay()]}</span>
+                  <b className="num">{d.slice(8, 10)}</b>
+                </button>
+              ))}
+              <Input type="date" value={dia} max={hoje} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Outro dia" />
             </div>
           )}
           {preset === 'custom' && (
