@@ -13,6 +13,7 @@ import {
 } from '@/data/whatsappRealtime';
 import { buscarKeyset, buscarKeysetEmFaixas, ehAbortado, lancarSeAbortado } from '@/data/paginacao';
 import { publicarProgresso } from '@/data/progressoCarga';
+import { ehCelular } from '@/lib/celular';
 import { definirEscopoLista, escopoLista, useVisibilidade } from '@/lib/visibilidade';
 
 export const WA_REAL = isSupabaseConfigured && !!supabase;
@@ -421,6 +422,8 @@ export const iaSessoesEstrito = (orgId: string, signal?: AbortSignal | null) => 
  * derivados saem iguais por construção. ESTRITA: qualquer erro (inclusive satélite) LANÇA — quem
  * chama cai na recarga completa; nunca aplica card sem etapa (cliente com ganho cairia em Todos). */
 const LOTE_ALVO = 100;   // ≤ 200 pedidos; 100 UUIDs mantêm a URL longe do teto (~4 KB de filtro)
+/** CELULAR: quantas conversas ativas (as mais recentes) a lista carrega. */
+const TETO_CEL = 400;
 async function etapasDosContatos(orgId: string, contatoIds: string[], signal?: AbortSignal | null): Promise<Map<string, EtapaContato>> {
   const linhas: OppLinha[] = [];
   for (let i = 0; i < contatoIds.length; i += LOTE_ALVO) {
@@ -711,8 +714,13 @@ export function useWaConversations() {
         // ABORTO REAL: o react-query cancela a carga em andamento a cada invalidate/refetch
         // (cancelRefetch). Com o signal em CADA página das 3 cadeias, as páginas restantes param
         // (antes a carga abandonada ia até o fim e o banco fazia o trabalho em dobro).
-        const etapasPromise = etapasPorContato(orgId, signal);   // dispara junto; espera depois do fetch principal
-        const iaPromise = iaSessoesPorConversa(orgId, signal);   // idem: estado da IA/bot por conversa (fetch paralelo)
+        // CELULAR (03/12, dono: "bem lento, não carrega nem as mensagens"): o aparelho não aguenta as 6,8k
+        // conversas da carga completa. No celular a lista é SÓ as ativas mais recentes (TETO_CEL), com a
+        // etapa e a IA só delas — uma consulta, segundos. Conversas mais antigas chegam pelo realtime quando
+        // o cliente escreve (busca-alvo) ou pelo deep-link; a aba Arquivadas fica vazia no celular.
+        const cel = ehCelular();
+        const etapasPromise = cel ? Promise.resolve(new Map<string, EtapaContato>()) : etapasPorContato(orgId, signal);   // dispara junto; espera depois do fetch principal
+        const iaPromise = cel ? Promise.resolve(new Map<string, IaEstadoLista>()) : iaSessoesPorConversa(orgId, signal);   // idem: estado da IA/bot por conversa (fetch paralelo)
         // abortados, os satélites rejeitam: marca como tratado p/ não virar "unhandled rejection"
         // se a cadeia principal lançar antes de chegar ao await deles
         etapasPromise.catch(() => undefined);
@@ -760,7 +768,24 @@ export function useWaConversations() {
         let linhas: DbConv[];
         let etapas: Awaited<typeof etapasPromise>;
         let iaEstados: Awaited<typeof iaPromise>;
-        if (primeira) {
+        if (cel) {
+          if (primeira) publicarProgresso(PROGRESSO_WA, { feitas: 0, total: 1, itens: 0 });
+          let q = consultaListaConversas(orgId)
+            .is('arquivada_em', null)
+            .order('ultima_interacao_em', { ascending: false, nullsFirst: false })
+            .limit(TETO_CEL);
+          if (signal) q = q.abortSignal(signal);
+          const { data, error } = await q;
+          lancarSeAbortado(signal);
+          if (error) throw new Error(error.message);
+          linhas = (data as unknown as DbConv[]) ?? [];
+          const contatos = [...new Set(linhas.map((c) => c.contatos?.id).filter((x): x is string => !!x))];
+          [etapas, iaEstados] = await Promise.all([
+            etapasDosContatos(orgId, contatos, signal),
+            iaDasConversas(orgId, linhas.map((c) => c.id), signal),
+          ]);
+          if (primeira) publicarProgresso(PROGRESSO_WA, { feitas: 1, total: 1, itens: linhas.length });
+        } else if (primeira) {
           // ABERTURA EM DUAS ETAPAS (dono 27/11: "faz a abertura mais rápida"): na CAF, 31% das conversas
           // estão ARQUIVADAS (2.431 de 6.770) e ninguém precisa delas para começar a atender. Partida a
           // frio: 1) só as ATIVAS, 6 faixas por vez, e a lista vai para a tela NA HORA (setQueryData: o
