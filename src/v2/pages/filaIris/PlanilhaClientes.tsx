@@ -382,8 +382,15 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
         </span>
       </td>
       {todas && <td><span className="pcl-elip" title={l.atendente}>{l.atendente}</span></td>}
-      {/* a última mensagem que o cliente mandou (a lista vem na ordem da hora mais recente) */}
-      <td className="pcl-num">{diaHora(l.ultimaMsgEm)}</td>
+      {/* a última mensagem que o cliente mandou (a lista vem na ordem da hora mais recente) e, embaixo, quando ninguém
+          mandou nada depois dela, a marca "Cliente esperando" (dono 04/12: "algum indicador quando a pessoa mandou
+          mensagem… pra gente não acabar deixando o cliente no vácuo") */}
+      <td className="pcl-num">
+        {l.clienteEsperando ? (<>
+          <b className="pcl-msg-hora">{diaHora(l.ultimaMsgEm)}</b>
+          <span className="pcl-esperando" title="O cliente mandou a última mensagem"><i aria-hidden />Cliente esperando</span>
+        </>) : diaHora(l.ultimaMsgEm)}
+      </td>
       <td className="pcl-num">{foneDaPlanilha(l.telefone) || '—'}</td>
       <td>
         <CelulaHorario valor={l.ligarEm} nome={nome} chave={chaveDe(l.id, 'ligar_em')} estado={estados.ligar_em}
@@ -839,6 +846,10 @@ export default function PlanilhaClientes({
             <li className="pcl-chip" data-tipo="sem_cor"><i aria-hidden />Sem cor<b>{contagem(resumo.semCor)}</b></li>
             <li className="pcl-chip" data-tipo="sem_obs" data-alerta={resumo.semObservacao ? '' : undefined}>
               <i aria-hidden />Sem observação<b>{contagem(resumo.semObservacao)}</b>
+            </li>
+            {/* dono 04/12: quantos mandaram a última mensagem (a marca "Cliente esperando" na linha) */}
+            <li className="pcl-chip" data-tipo="esperando" data-esperando={resumo.esperando ? '' : undefined}>
+              <i aria-hidden />Cliente esperando<b>{contagem(resumo.esperando)}</b>
             </li>
           </ul>
         </div>

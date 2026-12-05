@@ -267,12 +267,13 @@ describe('o que a planilha mostra', () => {
     /* nada na tela antes: a ordem de sempre */
     expect(ordemEstavel(ideal, [a2, b2, c, d], []).map((l) => l.id)).toEqual(['a', 'd', 'c']);
   });
-  it('o resumo: cada cor, sem cor e sem observação', () => {
+  it('o resumo: cada cor, sem cor, sem observação e o cliente esperando (dono 04/12)', () => {
     expect(resumoPlanilha([
-      { situacao: 'pendente', observacao: 'ok' }, { situacao: 'pendente', observacao: '  ' }, { situacao: 'falta_assinar', observacao: 'x' },
-      { situacao: 'fechado', observacao: 'x' }, { situacao: 'nao_deu', observacao: null }, { situacao: null, observacao: null },
+      { situacao: 'pendente', observacao: 'ok', clienteEsperando: true }, { situacao: 'pendente', observacao: '  ' },
+      { situacao: 'falta_assinar', observacao: 'x' }, { situacao: 'fechado', observacao: 'x', clienteEsperando: false },
+      { situacao: 'nao_deu', observacao: null, clienteEsperando: true }, { situacao: null, observacao: null },
       { situacao: null, observacao: 'y' },
-    ])).toEqual({ pendente: 2, falta_assinar: 1, fechado: 1, nao_deu: 1, semCor: 2, semObservacao: 3, total: 7 });
+    ])).toEqual({ pendente: 2, falta_assinar: 1, fechado: 1, nao_deu: 1, semCor: 2, semObservacao: 3, esperando: 2, total: 7 });
     expect(resumoPlanilha([]).total).toBe(0);
   });
   it('a linha do banco vira a da tela (o que não se conhece fica vazio)', () => {
@@ -353,6 +354,11 @@ describe('o que a planilha mostra', () => {
     expect(linhaDaRpc(rpc({ ultima_msg_em: '2026-12-02T18:40:00Z' })).ultimaMsgEm).toBe('2026-12-02T18:40:00Z');
     expect(linhaDaRpc(rpc()).ultimaMsgEm).toBeNull();
     expect(linhaDaRpc(rpc({ ultima_msg_em: '' })).ultimaMsgEm).toBeNull();
+    /* dono 04/12: o cliente mandou a última mensagem (o banco de antes não manda: não está esperando) */
+    expect(linhaDaRpc(rpc({ cliente_esperando: true })).clienteEsperando).toBe(true);
+    expect(linhaDaRpc(rpc({ cliente_esperando: false })).clienteEsperando).toBe(false);
+    expect(linhaDaRpc(rpc({ cliente_esperando: null })).clienteEsperando).toBe(false);
+    expect(linhaDaRpc(rpc()).clienteEsperando).toBe(false);
     /* dono 28/11: como entrou — a Iris terminou ou a equipe assumiu (o banco de antes não manda: null) */
     expect(linhaDaRpc(rpc({ fonte: 'assumiu' }))).toMatchObject({ fonte: 'assumiu' });
     expect(linhaDaRpc(rpc({ fonte: 'terminou' }))).toMatchObject({ fonte: 'terminou' });
@@ -542,6 +548,11 @@ describe('a demonstração', () => {
     const ordem = ordenarLinhas(linhas);
     expect(ordem.slice(0, 2).map((l) => [l.cliente, l.secao])).toEqual([['Lurdes Machado', 'resolver'], ['Terezinha de Jesus Prado', 'dia']]);
     expect(diaHora(ordem[0].ultimaMsgEm)).toBe('02/12 16:21');
+    /* dono 04/12: a marca "Cliente esperando" — as duas do alto mandaram a última mensagem; o f10 (mais embaixo) já teve
+       resposta */
+    expect(ordem.filter((l) => l.clienteEsperando).map((l) => l.contatoId).sort()).toEqual(['c05', 'c09', 'x04']);
+    expect(ordem.slice(0, 2).every((l) => l.clienteEsperando)).toBe(true);
+    expect(ordem.find((l) => l.contatoId === 'f10')?.clienteEsperando).toBe(false);
     /* as três partes na mesma lista */
     expect(new Set(ordem.map((l) => l.secao))).toEqual(new Set(['dia', 'resolver', 'remarketing']));
     /* e a hora mais recente nunca sobe na descida da lista */

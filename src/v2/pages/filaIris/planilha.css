@@ -26,6 +26,9 @@
   --pcl-dia-tx: var(--pcl-link); --pcl-dia-fd: rgba(var(--azul-rgb), .14); --pcl-dia-fio: rgba(var(--azul-rgb), .34); --pcl-dia-pt: var(--azul);
   --pcl-res-tx: var(--txt-2); --pcl-res-fd: rgba(var(--tint), .07); --pcl-res-fio: rgba(var(--tint), .22); --pcl-res-pt: rgba(var(--tint), .55);
   --pcl-rmk-tx: #B9A4FF; --pcl-rmk-fd: rgba(167, 139, 250, .14); --pcl-rmk-fio: rgba(167, 139, 250, .36); --pcl-rmk-pt: #A78BFA;
+  /* o cliente esperando (dono 04/12): azul cheio e FIXO — não segue a cor de destaque escolhida (pode ser verde ou dourado,
+     que lembram situação); esp = a marca, esp-tx = o texto dela, esp-chip / esp-fio = a contagem do topo */
+  --pcl-esp: #2E6BE6; --pcl-esp-tx: #FFFFFF; --pcl-esp-chip: #8DB5FF; --pcl-esp-fio: rgba(77, 140, 255, .42);
 }
 :root[data-tema="light"] .v2 .fi {
   --pcl-pend-l: #FFF4C7; --pcl-pend-c: #FCE291; --pcl-pend-pt: #E3AE12;
@@ -40,6 +43,7 @@
   --pcl-dia-tx: #1F56B8; --pcl-dia-fd: #E3EEFF; --pcl-dia-fio: #B9D0F7; --pcl-dia-pt: #2F6FDB;
   --pcl-res-tx: rgba(20, 18, 16, .72); --pcl-res-fd: rgba(20, 18, 16, .05); --pcl-res-fio: rgba(20, 18, 16, .18); --pcl-res-pt: rgba(20, 18, 16, .45);
   --pcl-rmk-tx: #5B3CC4; --pcl-rmk-fd: #EFE9FF; --pcl-rmk-fio: #D5C8FB; --pcl-rmk-pt: #7C5CE0;
+  --pcl-esp: #2563EB; --pcl-esp-chip: #1F56B8; --pcl-esp-fio: #B9D0F7;
 }
 
 /* ---------------------------------------------------------------- a planilha (a raiz é .pcl: .fp é da página pública do
@@ -107,6 +111,10 @@
 .v2 .fi .pcl-chip[data-tipo="sem_obs"] i { border: 1.5px dashed rgba(var(--rubro-rgb), .7); }
 .v2 .fi .pcl-chip[data-alerta] { border-color: rgba(var(--rubro-rgb), .32); color: var(--rubro); }
 .v2 .fi .pcl-chip[data-alerta] b { color: var(--rubro); }
+/* quantos clientes esperando (dono 04/12): o ponto azul da marca; com algum, o contorno e o número em azul */
+.v2 .fi .pcl-chip[data-tipo="esperando"] { --pcl-pt: var(--pcl-esp); }
+.v2 .fi .pcl-chip[data-esperando] { border-color: var(--pcl-esp-fio); color: var(--pcl-esp-chip); }
+.v2 .fi .pcl-chip[data-esperando] b { color: var(--pcl-esp-chip); }
 /* a contagem das partes fica à esquerda, antes da busca */
 .v2 .fi .pcl-partes { justify-content: flex-start; }
 /* a cor de cada parte: a marca na linha e o ponto da contagem do topo */
@@ -126,13 +134,14 @@
    1066 px com a Observação de pelo menos 172 px: 200 + 116 + 128 + 116 + 172 + 80 + 172 = 984; com "Todas" (+104 da
    Atendente) o Cliente cede 22 px: 1066. Dono 02/12 (uma lista só): + a Última mensagem (92: "30/11 14:00" = 67 e o
    título em duas linhas) e o Cliente com 32 px a mais para a marca da parte na linha pequena (232; com "Todas", 210) —
-   1108 e, com "Todas", 1190. Mais estreito que isso, a tabela rola de lado com o Cliente grudado */
-.v2 .fi .pcl-tab { width: 100%; min-width: 1108px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
-.v2 .fi .pcl-tab[data-todas] { min-width: 1190px; }
+   1108 e, com "Todas", 1190. Dono 04/12: a Última mensagem com 136 (a marca "Cliente esperando" embaixo da hora, ~118 px
+   em 10px 600) — 1152 e, com "Todas", 1234. Mais estreito que isso, a tabela rola de lado com o Cliente grudado */
+.v2 .fi .pcl-tab { width: 100%; min-width: 1152px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.v2 .fi .pcl-tab[data-todas] { min-width: 1234px; }
 .v2 .fi .pcl-col-cli { width: 232px; }
 .v2 .fi .pcl-tab[data-todas] .pcl-col-cli { width: 210px; }
 .v2 .fi .pcl-col-at { width: 104px; }
-.v2 .fi .pcl-col-msg { width: 92px; }
+.v2 .fi .pcl-col-msg { width: 136px; }
 .v2 .fi .pcl-col-fone { width: 116px; }
 .v2 .fi .pcl-col-hora { width: 128px; }
 .v2 .fi .pcl-col-contato { width: 116px; }
@@ -187,6 +196,16 @@
   font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap;
 }
 .v2 .fi .pcl-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* o cliente mandou a última mensagem (dono 04/12: "algum indicador… pra gente não acabar deixando o cliente no vácuo"):
+   a hora em negrito e, embaixo, a marca azul cheia com o ponto — nenhuma cor de situação nem de parte */
+.v2 .fi .pcl-msg-hora { display: block; font-weight: 600; color: var(--txt); }
+.v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-msg-hora { color: var(--pcl-sit-tx); }
+.v2 .fi .pcl-esperando {
+  display: flex; align-items: center; gap: 4px; width: max-content; max-width: 100%; height: 16px; margin: 2px auto 0;
+  padding: 0 7px 0 6px; border-radius: 8px; background: var(--pcl-esp); color: var(--pcl-esp-tx);
+  font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap;
+}
+.v2 .fi .pcl-esperando i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .v2 .fi .pcl-elip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------------------------------------------------------------- as células que se preenchem */

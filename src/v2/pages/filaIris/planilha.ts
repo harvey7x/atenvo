@@ -99,6 +99,11 @@ export interface LinhaPlanilha {
       planilha fica na ordem da hora mais recente (dono 02/12: "que as pessoas mais recentes fiquem em primeiro lugar");
       o banco de antes não manda: null */
   ultimaMsgEm: string | null;
+  /** o cliente mandou a última mensagem: a mais nova dele é mais nova que a mais nova que mandamos (a equipe, a Iris ou o
+      robô; nota interna e aviso do sistema não contam). A marca "Cliente esperando" ao lado da hora (dono 04/12: "algum
+      indicador quando a pessoa mandou mensagem… pra gente não acabar deixando o cliente no vácuo"); o banco de antes não
+      manda: false */
+  clienteEsperando: boolean;
   /** como o cliente entrou: a Iris terminou ou a equipe assumiu (o banco de antes não manda: null) */
   fonte: FontePassagem | null;
   /** ISO */
@@ -140,6 +145,8 @@ export interface LinhaPlanilhaRpc {
   ordem_em?: string | null;
   /** a última mensagem do cliente (o banco de antes não manda) */
   ultima_msg_em?: string | null;
+  /** o cliente mandou a última mensagem (o banco de antes não manda) */
+  cliente_esperando?: boolean | null;
   /** 'terminou' | 'assumiu' (o banco de antes não manda) */
   fonte?: string | null;
 }
@@ -179,6 +186,7 @@ export function linhaDaRpc(r: LinhaPlanilhaRpc): LinhaPlanilha {
     senha: r.senha === true,
     ordemEm: texto(r.ordem_em),
     ultimaMsgEm: texto(r.ultima_msg_em),
+    clienteEsperando: r.cliente_esperando === true,
     fonte: r.fonte === 'assumiu' ? 'assumiu' : r.fonte === 'terminou' ? 'terminou' : null,
     passouEm: texto(r.passou_em),
     passagens: Math.max(1, inteiro(r.passagens, 1)),
@@ -548,14 +556,19 @@ export function buscaDoPedido(linhas: ReadonlyArray<LinhaPlanilha>, contatoId: s
 /** a observação que falta: tem situação e não tem observação (o vermelho pede a explicação) */
 export const faltaObservacao = (l: Pick<LinhaPlanilha, 'situacao' | 'observacao'>) => !!l.situacao && !(l.observacao ?? '').trim();
 
-export type ResumoPlanilha = Record<Situacao, number> & { semCor: number; semObservacao: number; total: number };
-/** os números do topo: quantos de cada situação, sem cor e sem observação */
-export function resumoPlanilha(linhas: ReadonlyArray<Pick<LinhaPlanilha, 'situacao' | 'observacao'>>): ResumoPlanilha {
-  const r: ResumoPlanilha = { pendente: 0, falta_assinar: 0, fechado: 0, nao_deu: 0, semCor: 0, semObservacao: 0, total: linhas.length };
+export type ResumoPlanilha = Record<Situacao, number> & { semCor: number; semObservacao: number; esperando: number; total: number };
+/** os números do topo: quantos de cada situação, sem cor, sem observação e com o cliente esperando (dono 04/12) */
+export function resumoPlanilha(
+  linhas: ReadonlyArray<Pick<LinhaPlanilha, 'situacao' | 'observacao'> & Partial<Pick<LinhaPlanilha, 'clienteEsperando'>>>,
+): ResumoPlanilha {
+  const r: ResumoPlanilha = {
+    pendente: 0, falta_assinar: 0, fechado: 0, nao_deu: 0, semCor: 0, semObservacao: 0, esperando: 0, total: linhas.length,
+  };
   for (const l of linhas) {
     if (l.situacao) r[l.situacao] += 1;
     else r.semCor += 1;
     if (!(l.observacao ?? '').trim()) r.semObservacao += 1;
+    if (l.clienteEsperando) r.esperando += 1;
   }
   return r;
 }
@@ -708,6 +721,9 @@ const ASSUMIDOS_DEMO = new Set(['c06', 'c12']);
     lá esquecido"); o resto mandou a última mensagem um pouco antes de entrar na planilha */
 const MENSAGEM_RECENTE_DEMO: Record<string, number> = { c09: 9, x04: 47, f10: 125, c05: 26, c13: 14, c25: 33, c20: 52 };
 const mensagemDemo = (id: string, agora: number) => (id in MENSAGEM_RECENTE_DEMO ? agora - MENSAGEM_RECENTE_DEMO[id] * 60_000 : null);
+/** na demonstração, quem mandou a última mensagem e espera a resposta (dono 04/12): do Matheus, o c09 e o x04 (no alto
+    de "Para resolver") e o c05 (do dia); da Juliana, o c13. O f10 e o resto já tiveram resposta */
+const ESPERANDO_DEMO = new Set(['c09', 'x04', 'c05', 'c13']);
 const EXEMPLOS: Exemplo[] = [
   /* Matheus: 10 na planilha de hoje + 4 para resolver (e uma fechada antes, que só aparece no dia dela) */
   ['c01', 0, 'falta_assinar', 'ligacao', '14:00', 'Mandou tudo. Ligo às 14h para ela assinar com a filha.'],
@@ -810,7 +826,8 @@ function linhasDoRemarketing(hoje: string, agora: number, iso: (t: number) => st
       cliente: nome, telefone: `55${telefoneFicticio({ ...CLIENTES[0], id, nome }).replace(/\D/g, '')}`,
       dia, primeiroDia: dia, diasUteis: 0, categoria: fonte === 'terminou' ? 'quente' : 'documentacao',
       categoriaAgora: resolvida ? null : fonte === 'terminou' ? 'quente' : 'documentacao', origem: 'iris',
-      senha: false, ordemEm: iso(passou), ultimaMsgEm: iso(passou - 5 * 60_000), passouEm: iso(passou), passagens: 1, fonte,
+      senha: false, ordemEm: iso(passou), ultimaMsgEm: iso(passou - 5 * 60_000), clienteEsperando: false, passouEm: iso(passou),
+      passagens: 1, fonte,
       ligarEm: null, contatoTipo: preenchida ? 'ligacao' : null, situacao, observacao,
       resolvidoEm: resolvida ? iso(mexeu) : null, atualizadoEm: iso(preenchida ? mexeu : passou), atualizadoPor: preenchida ? a.nome : null,
       cardAberto: true, remarketing: true,
@@ -838,7 +855,8 @@ function linhasDaFila(hoje: string, agora: number, iso: (t: number) => string): 
       id: `pl-${id}-${dia}`, secao: 'dia', atendenteId: a.uid, atendente: a.nome, contatoId: id, conversaId: `demo-${id}`,
       cliente: nome, telefone: `55${telefoneFicticio({ ...CLIENTES[0], id, nome }).replace(/\D/g, '')}`,
       dia, primeiroDia: dia, diasUteis: 0, categoria: cat, categoriaAgora: cat, origem: 'fila',
-      senha: volta === 3, ordemEm: iso(ordem), ultimaMsgEm: iso(mensagemDemo(id, agora) ?? ordem), fonte: null,
+      senha: volta === 3, ordemEm: iso(ordem), ultimaMsgEm: iso(mensagemDemo(id, agora) ?? ordem),
+      clienteEsperando: ESPERANDO_DEMO.has(id), fonte: null,
       passouEm: null, passagens: 1, ligarEm: null, contatoTipo: null, situacao: pendente ? 'pendente' : null,
       observacao: pendente ? 'Cliente da Fila. Ligar para retomar.' : null, resolvidoEm: null,
       atualizadoEm: iso(ini + (k + 1) * 60_000), atualizadoPor: pendente ? a.nome : null,
@@ -872,7 +890,8 @@ function linhasDaIris(hoje: string, agora: number,
       id: `pl-${id}-${dia}`, secao: 'dia', atendenteId: a.uid, atendente: a.nome, contatoId: id, conversaId: `demo-${id}`,
       cliente: p.nome, telefone: semNove ? dig.slice(0, 4) + dig.slice(5) : dig,
       dia, primeiroDia: dia, diasUteis: 0, categoria: cat, categoriaAgora: situacao === 'fechado' ? null : cat, origem: 'iris',
-      senha: p.senha, ordemEm: iso(passou), ultimaMsgEm: iso(mensagemDemo(id, agora) ?? passou - 3 * 60_000), passouEm: iso(passou),
+      senha: p.senha, ordemEm: iso(passou), ultimaMsgEm: iso(mensagemDemo(id, agora) ?? passou - 3 * 60_000),
+      clienteEsperando: ESPERANDO_DEMO.has(id), passouEm: iso(passou),
       passagens: id === 'c04' ? 2 : 1,
       /* dono 28/11: a Iris terminou, ou a equipe assumiu (desligou a Iris) — dois exemplos */
       fonte: ASSUMIDOS_DEMO.has(id) ? 'assumiu' : 'terminou',
