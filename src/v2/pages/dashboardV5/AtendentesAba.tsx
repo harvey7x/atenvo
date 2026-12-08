@@ -40,7 +40,7 @@ const COLS: Coluna[] = [
   { chave: 'ganhos', rotulo: 'Fechados', primeira: 'desc', valor: (a) => a.ganhos, ajuda: AJUDA_FECHADOS },
   {
     chave: 'recebidos', rotulo: 'Recebidos', primeira: 'desc', valor: (a) => a.recebidos,
-    ajuda: 'Leads novos entregues pelo rodízio no período (um por cliente). Transferências aparecem embaixo, à parte — dias de redistribuição em lote explodem esse número.',
+    ajuda: 'Leads novos entregues pelo rodízio no período (um por cliente).',
   },
   {
     chave: 'neMarcados', rotulo: 'Marcou não elegível', linhas: ['Marcou não', 'elegível'], primeira: 'desc', valor: (a) => a.neMarcados,
@@ -168,7 +168,6 @@ export function AtendentesAba({ d, periodo, hoje }: { d: AtendentesAbaV5; period
                     <td className="d5-dir">
                       <span className="d5-cel2 d5-cel2-dir">
                         <b className={'num' + (a.recebidos ? '' : ' d5-mudo')}>{fmtInt(a.recebidos)}</b>
-                        {a.transferidos > 0 && <small className="num">+{fmtInt(a.transferidos)} {a.transferidos === 1 ? 'transferido' : 'transferidos'}</small>}
                       </span>
                     </td>
                     <td className="d5-dir"><b className={'num' + (a.neMarcados ? '' : ' d5-mudo')}>{fmtInt(a.neMarcados)}</b></td>

@@ -24,7 +24,7 @@ const COLS: Coluna[] = [
   { chave: 'nome', rotulo: 'Atendente', primeira: 'asc', valor: (a) => a.nome },
   {
     chave: 'recebidos', rotulo: 'Recebidos', primeira: 'desc', valor: (a) => a.recebidos,
-    ajuda: 'Leads novos que o rodízio entregou para a pessoa no período, um por cliente. Leads transferidos de outra pessoa aparecem embaixo, à parte.',
+    ajuda: 'Leads novos que o rodízio entregou para a pessoa no período, um por cliente.',
   },
   {
     chave: 'ganhos', rotulo: 'Fechados', primeira: 'desc', valor: (a) => a.ganhos,
@@ -119,7 +119,6 @@ export function Atendentes({ atendentes }: { atendentes: AtendenteV5[] }) {
                         <span className="d5-trilho d5-trilho-livre" aria-hidden><i style={{ width: `${a.recebidos ? Math.max(2, (a.recebidos / maxRec) * 100) : 0}%` }} /></span>
                         <b className={'num' + (a.recebidos ? '' : ' d5-mudo')}>{fmtInt(a.recebidos)}</b>
                       </span>
-                      {a.transferidos > 0 && <small className="num">+{fmtInt(a.transferidos)} {a.transferidos === 1 ? 'transferido' : 'transferidos'}</small>}
                     </span>
                   </td>
                   <td className="d5-dir"><b className={'num' + (a.ganhos ? '' : ' d5-mudo')}>{fmtInt(a.ganhos)}</b></td>
