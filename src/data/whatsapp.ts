@@ -950,9 +950,12 @@ export function useWaMensagens(conversaId: string | null | undefined) {
         .select(COLS_MSG_LISTA)
         .eq('conversa_id', conversaId!)
         .eq('organizacao_id', orgId) // Fase 2.0: escopo explícito — RLS vira cinto
-        .order('criado_em', { ascending: true });
+        // 09/12: as MAIS RECENTES. O PostgREST corta em 1000 linhas sem avisar; em ordem crescente, uma conversa com
+        // mais de 1000 ficaria nas antigas e a mensagem nova nunca apareceria (mesmo jeito da ficha da Fila).
+        .order('criado_em', { ascending: false })
+        .limit(1000);
       if (error) throw new Error(error.message);
-      return mapMensagens((data as unknown as DbMsg[]) ?? []);
+      return mapMensagens(((data as unknown as DbMsg[]) ?? []).slice().reverse());
     },
   });
 }

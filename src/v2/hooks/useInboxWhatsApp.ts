@@ -380,7 +380,10 @@ export function useInboxWhatsApp(opts: {
     if (!WA_REAL) { aoAvisar({ tom: 'ok', texto: 'Mensagem enviada' }); setReplyTo(null); return; }
     const convAlvo = currentId;
     const marcarFalha = (erro: string) => setContacts((cur) => aplicarFalha(cur, convAlvo, cid, erro));
-    const to = window.setTimeout(() => marcarFalha('Sem confirmação de envio a tempo. Tente novamente.'), 25_000);
+    // 09/12 (dono: "mandei e não tá aparecendo no sistema, mas no WhatsApp tá"): com 25 s, um envio lento (o servidor
+    // manda pelo WhatsApp e só depois grava) virava "falhou" e a bolha SUMIA no refetch seguinte, mesmo com a mensagem
+    // já no celular do cliente. 90 s: a bolha fica "enviando" até a linha do banco chegar (como na mídia, 120 s).
+    const to = window.setTimeout(() => marcarFalha('Sem confirmação de envio a tempo. Confira na conversa antes de reenviar.'), 90_000);
     // mutateAsync (não mutate): com envios em paralelo, os callbacks do mutate() só disparam
     // para a ÚLTIMA chamada — as anteriores ficariam sem confirmação e cairiam no timeout.
     sendMut.mutateAsync({ conversaId: currentId, text: v, canalId: replyCanalId || current.canalId, replyTo: replyEnvio })
