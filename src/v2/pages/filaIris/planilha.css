@@ -186,6 +186,9 @@
   font-size: 9px; font-weight: 600; line-height: 1; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
 }
 .v2 .fi .pcl-senha svg { flex: none; color: var(--txt-2); }
+/* a fase (dono 09/12): a mesma etiqueta; esperando atendente em âmbar, com atendente em verde */
+.v2 .fi .pcl-fase[data-fase="esperando"] { border-color: rgba(var(--ambar-rgb), .45); background: rgba(var(--ambar-rgb), .12); }
+.v2 .fi .pcl-fase[data-fase="atendente"] { border-color: rgba(var(--verde-rgb), .40); background: rgba(var(--verde-rgb), .10); }
 .v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-senha { color: var(--pcl-sit-tx); }
 /* a marca da parte (dono 02/12: "quando for o cliente do remarket, deixa marcado ali remarket; quando for o cliente do
    dia, deixa marcado do dia"), no começo da linha pequena: pílula pequena, sem caixa alta (a "Senha do INSS", no fim, é

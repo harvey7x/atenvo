@@ -696,8 +696,8 @@ describe('a aba na tela', () => {
     expect(html).toContain('Sem observação');
     expect(html).toContain('(51) 99999-8888');
     expect(html).toContain('href="/whatsapp?conversa=cv1"');
-    /* a marca da senha do INSS (o mesmo texto da Fila, dono 19/11) só em quem tem */
-    expect(html.match(/>Senha do INSS</g)?.length).toBe(1);
+    /* dono 09/12: a marca da senha do INSS saiu da planilha (no lugar, a fase) */
+    expect(html).not.toContain('>Senha do INSS<');
     /* com a situação marcada e sem observação, o campo pede */
     expect(html).toContain('placeholder="Falta a observação"');
     expect(html).toContain('placeholder="Escreva a observação"');

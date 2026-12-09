@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useOrg } from '@/context/OrgContext';
 import {
-  erroDaPlanilha, infoDaRpc, lerEmPaginas, linhaDaRpc, SEM_CONEXAO, type FontePlanilha, type LinhaPlanilhaRpc,
+  erroDaPlanilha, faseDaRpc, infoDaRpc, lerEmPaginas, linhaDaRpc, SEM_CONEXAO, type FontePlanilha, type LinhaPlanilhaRpc,
 } from './planilha';
 
 /* (erroDaPlanilha e a leitura em páginas moram em planilha.ts: assim têm teste sem o supabase) */
@@ -59,7 +59,20 @@ export function useFontePlanilhaReal(): FontePlanilha {
           if (res.error) throw new Error(erroDaPlanilha(res.error, 'ler'));
           return (Array.isArray(res.data) ? res.data : []) as LinhaPlanilhaRpc[];
         }, PAGINA);
-        return linhas.map(linhaDaRpc);
+        const lidas = linhas.map(linhaDaRpc);
+        /* dono 09/12: a fase de cada cliente (Iris qualificando, esperando atendente...), à parte — se falhar, sem fase */
+        try {
+          const ids = [...new Set(lidas.map((l) => l.contatoId))];
+          const fases = new Map<string, ReturnType<typeof faseDaRpc>>();
+          for (let i = 0; i < ids.length; i += 1000) {
+            const r = await sb.rpc('planilha_fases', { p_org: org, p_contatos: ids.slice(i, i + 1000) });
+            if (r.error) throw r.error;
+            for (const f of (Array.isArray(r.data) ? r.data : []) as { contato_id: string; fase: unknown }[]) fases.set(f.contato_id, faseDaRpc(f.fase));
+          }
+          return lidas.map((l) => ({ ...l, fase: fases.get(l.contatoId) ?? null }));
+        } catch {
+          return lidas;
+        }
       },
       salvar: async (id, campo, valor) => {
         const r = umaLinha(await chamar('planilha_dia_salvar', { p_id: id, p_campo: campo, p_valor: valor }, 'salvar')) as

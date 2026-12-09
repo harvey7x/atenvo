@@ -27,6 +27,14 @@ export type CategoriaPassagem = 'quente' | 'documentacao' | 'sem_resposta';
 export type OrigemLinha = 'iris' | 'fila';
 /** a última passagem que conta (dono 28/11): a Iris terminou (documentação completa) ou a equipe assumiu (desligou a Iris) */
 export type FontePassagem = 'terminou' | 'assumiu';
+/** a fase em que o cliente está agora (planilha_fases; dono 09/12: "tira o senha do inss e coloca a fase que ele está") */
+export type FaseCliente = 'qualificando' | 'proposta' | 'documentos' | 'govbr' | 'finalizando' | 'esperando' | 'atendente' | 'nao_elegivel';
+export const ROTULO_FASE: Record<FaseCliente, string> = {
+  qualificando: 'Iris qualificando', proposta: 'Iris na proposta', documentos: 'Iris nos documentos', govbr: 'Iris no gov.br',
+  finalizando: 'Iris finalizando', esperando: 'Esperando atendente', atendente: 'Com atendente', nao_elegivel: 'Não elegível',
+};
+export const faseDaRpc = (v: unknown): FaseCliente | null =>
+  typeof v === 'string' && Object.prototype.hasOwnProperty.call(ROTULO_FASE, v) ? (v as FaseCliente) : null;
 
 /** as cores da situação, na ordem do dono (amarelo · laranja · verde · vermelho) */
 export const SITUACOES: ReadonlyArray<{ slug: Situacao; rotulo: string }> = [
@@ -92,6 +100,8 @@ export interface LinhaPlanilha {
   origem: OrigemLinha;
   /** o cliente tem a senha do INSS no sistema — SÓ a presença, nunca o valor (a marca "Senha do INSS", dono 19/11) */
   senha: boolean;
+  /** a fase em que o cliente está agora (vem à parte, de planilha_fases; sem ela: null) */
+  fase?: FaseCliente | null;
   /** a hora da entrada: a da passagem da Iris; quem veio da Fila sem passagem, a última mensagem do cliente na
       importação (ISO) */
   ordemEm: string | null;
@@ -955,6 +965,15 @@ export function listarLinhas(linhas: ReadonlyArray<LinhaDemo>, dia: string, aten
   });
 }
 
+/** a fase da demonstração: assumido = com atendente; o resto, uma fase fixa por cliente */
+const FASES_DEMO: FaseCliente[] = ['qualificando', 'proposta', 'documentos', 'esperando', 'govbr', 'esperando', 'atendente'];
+function faseDemo(l: LinhaPlanilha): FaseCliente {
+  if (l.fonte === 'assumiu') return 'atendente';
+  let h = 0;
+  for (const c of l.contatoId) h = (h * 31 + c.charCodeAt(0)) % 997;
+  return FASES_DEMO[h % FASES_DEMO.length];
+}
+
 /* a demonstração guarda a planilha fora da página (vale até recarregar; nada é gravado) */
 let loja: LinhaDemo[] | null = null;
 const lerLoja = () => (loja ??= linhasDeExemplo());
@@ -967,7 +986,7 @@ export function fontePlanilhaLocal({ atrasoMs = 250 }: { atrasoMs?: number } = {
     info: async (dia) => { await espera(atrasoMs / 2); return infoLocal(dia); },
     listar: async (dia, atendenteId) => {
       await espera(atrasoMs);
-      return listarLinhas(lerLoja(), dia, atendenteId);
+      return listarLinhas(lerLoja(), dia, atendenteId).map((l) => ({ ...l, fase: faseDemo(l) }));
     },
     salvar: async (id, campo, valor) => {
       await espera(atrasoMs);

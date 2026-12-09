@@ -12,13 +12,13 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { BotaoSec } from '../../components/Botao';
-import { IcBaixo, IcBusca, IcChave, IcConversa, IcSeta, IcVoltar, IcX } from './icones';
+import { IcBaixo, IcBusca, IcConversa, IcSeta, IcVoltar, IcX } from './icones';
 import {
   AVISO_HORARIO, CONTATOS, MAX_OBSERVACAO, ROTULO_CATEGORIA, ROTULO_SECAO, SECOES, SITUACOES, avisoDeLeitura, buscaDoPedido,
   comCampo, contagem, contarPartes, decidirAoSair, decidirHorario, decidirTexto, diaHora, diaPorExtenso, dicaDaIris, foneDaPlanilha, limitesDoHorario, mesclarLinhas,
   mudouDesdeOErro, nomeParaAviso, rotuloDaPassagem, opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, resumoPlanilha, rotuloDia,
   textoJanela, textoParaResolver, vazioDaPlanilha, valorDatetimeLocal,
-  type CampoPlanilha, type ContatoTipo, type FaltaHorario, type FontePlanilha, type InfoDia, type LinhaPlanilha, type Situacao,
+  ROTULO_FASE, type CampoPlanilha, type ContatoTipo, type FaltaHorario, type FontePlanilha, type InfoDia, type LinhaPlanilha, type Situacao,
 } from './planilha';
 import './planilha.css';
 
@@ -389,7 +389,8 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
           {/* a dica tem sempre a linha inteira (ela corta com …) e, quando a Iris passou, a passagem */}
           {/* (em "Do dia" a linha pequena já é a passagem: a dica longa basta, sem repetir) */}
           {sub && <span className="pcl-sub" title={l.secao !== 'resolver' ? (passou ?? sub) : passou ? `${sub} — ${passou}` : sub}>{sub}</span>}
-          {l.senha && <span className="pcl-senha" title="O cliente passou a senha do INSS"><IcChave t={9} />Senha do INSS</span>}
+          {/* dono 09/12: no lugar da "Senha do INSS", a fase em que o cliente está */}
+          {l.fase && <span className="pcl-senha pcl-fase" data-fase={l.fase} title="A fase em que o cliente está agora">{ROTULO_FASE[l.fase]}</span>}
         </span>
       </td>
       {todas && <td><span className="pcl-elip" title={l.atendente}>{l.atendente}</span></td>}
