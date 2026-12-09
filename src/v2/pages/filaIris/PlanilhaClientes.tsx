@@ -337,6 +337,17 @@ function CelulaObservacao({ valor, nome, chave, pede, estado, aoSalvar, aoDesist
   );
 }
 
+/** o motivo do card perdido no Kanban (dono 08/12: "Ficou não elegível, fica vermelho e o motivo"): "Não elegível" em
+    negrito e o porquê ("Não elegível — Já tem muitos processos"), inteiro — quebra em duas linhas na coluna estreita */
+function MotivoDoKanban({ motivo }: { motivo: string }) {
+  const [titulo, ...resto] = motivo.split(' — ');
+  return (
+    <span className="pcl-motivo" title={motivo}>
+      {resto.length ? <><b>{titulo}</b>{` — ${resto.join(' — ')}`}</> : <b>{motivo}</b>}
+    </span>
+  );
+}
+
 /** uma linha da planilha (a cor da situação pinta a linha de leve; a pílula da situação, forte). Só redesenha quando a
     linha, os estados dela ou a coluna Atendente mudam (com ~300 linhas, salvar uma não redesenha as outras) */
 const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
@@ -405,7 +416,10 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
           estado={estados.situacao} aoMudar={(v) => salvar(l, 'situacao', v)} />
       </td>
       <td className="pcl-c-obs">
-        <CelulaObservacao valor={l.observacao} nome={nome} chave={chaveDe(l.id, 'observacao')} pede={!!l.situacao}
+        {/* o motivo do card perdido no Kanban (dono 08/12: "Ficou não elegível, fica vermelho e o motivo"), em cima da
+            observação da equipe — ele já explica o vermelho: a observação não falta */}
+        {l.motivo && <MotivoDoKanban motivo={l.motivo} />}
+        <CelulaObservacao valor={l.observacao} nome={nome} chave={chaveDe(l.id, 'observacao')} pede={!!l.situacao && !l.motivo}
           estado={estados.observacao} aoSalvar={(v) => salvar(l, 'observacao', v)}
           aoDesistir={() => esquecerErro(chaveDe(l.id, 'observacao'))} aoRascunho={aoRascunho}
           aoMudouNoErro={() => avisarObservacao(l.cliente)} lerAgora={() => observacaoAgora(l.id)} />

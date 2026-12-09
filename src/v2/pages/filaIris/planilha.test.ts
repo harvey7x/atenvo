@@ -6,8 +6,8 @@ import { MemoryRouter } from 'react-router-dom';
 import PlanilhaClientes, { type PropsPlanilha } from './PlanilhaClientes';
 import PaginaPlanilha from './PaginaPlanilha';
 import {
-  AVISO_HORARIO, SITUACOES, anoForaDoHorario, avisoDeLeitura, buscaDoPedido, contagem, contarPartes, decidirAoSair, decidirHorario,
-  decidirTexto, erroDaPlanilha, horaMaisRecente, lerEmPaginas, rotuloDaPassagem,
+  AVISO_HORARIO, SITUACOES, anoForaDoHorario, avisoDeLeitura, buscaDoPedido, comCampo, contagem, contarPartes, decidirAoSair, decidirHorario,
+  decidirTexto, erroDaPlanilha, faltaObservacao, horaMaisRecente, lerEmPaginas, rotuloDaPassagem,
   diaDaPlanilha, diaHora, diasUteisEntre, dicaDaIris, doisNomes, fontePlanilhaLocal, foneDaPlanilha, infoDaRpc, infoLocal,
   isoDoDatetimeLocal, janela, limitesDoHorario, linhaDaRpc, linhasDeExemplo, listarLinhas, mesclarLinhas, mudouDesdeOErro, nomeParaAviso,
   opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, passoDiaUtil, resumoPlanilha, rotuloDia, textoDesde, textoJanela,
@@ -276,6 +276,22 @@ describe('o que a planilha mostra', () => {
     ])).toEqual({ pendente: 2, falta_assinar: 1, fechado: 1, nao_deu: 1, semCor: 2, semObservacao: 3, esperando: 2, total: 7 });
     expect(resumoPlanilha([]).total).toBe(0);
   });
+  it('o motivo do Kanban explica o vermelho: a observação não falta (dono 08/12)', () => {
+    expect(resumoPlanilha([
+      { situacao: 'nao_deu', observacao: null, motivo: 'Não elegível — Cliente sem interesse' },
+      { situacao: 'nao_deu', observacao: null, motivo: null },
+    ])).toMatchObject({ nao_deu: 2, semObservacao: 1 });
+    expect(faltaObservacao({ situacao: 'nao_deu', observacao: '', motivo: 'Não elegível — Cliente sem interesse' })).toBe(false);
+    expect(faltaObservacao({ situacao: 'nao_deu', observacao: '' })).toBe(true);
+    expect(faltaObservacao({ situacao: null, observacao: '' })).toBe(false);
+  });
+  it('a equipe muda a Situação: o motivo do Kanban sai (como no banco); a observação e o mesmo valor não mexem nele', () => {
+    const v = linhaDaRpc(rpc({ situacao: 'nao_deu', motivo: 'Não elegível — Cliente sem interesse', observacao: null }));
+    expect(comCampo(v, 'situacao', 'pendente')).toMatchObject({ situacao: 'pendente', motivo: null });
+    expect(comCampo(v, 'situacao', 'fechado')).toMatchObject({ situacao: 'fechado', motivo: null });
+    expect(comCampo(v, 'situacao', 'nao_deu').motivo).toBe('Não elegível — Cliente sem interesse');
+    expect(comCampo(v, 'observacao', 'Ligou e confirmou').motivo).toBe('Não elegível — Cliente sem interesse');
+  });
   it('a linha do banco vira a da tela (o que não se conhece fica vazio)', () => {
     expect(linhaDaRpc(rpc())).toMatchObject({
       id: 'l1', secao: 'dia', atendenteId: 'u1', atendente: 'Juliana', contatoId: 'c1', conversaId: 'cv1', cliente: 'Maria da Silva',
@@ -359,6 +375,11 @@ describe('o que a planilha mostra', () => {
     expect(linhaDaRpc(rpc({ cliente_esperando: false })).clienteEsperando).toBe(false);
     expect(linhaDaRpc(rpc({ cliente_esperando: null })).clienteEsperando).toBe(false);
     expect(linhaDaRpc(rpc()).clienteEsperando).toBe(false);
+    /* dono 08/12: o motivo do card perdido no Kanban, só no vermelho (o banco de antes não manda: null) */
+    expect(linhaDaRpc(rpc({ situacao: 'nao_deu', motivo: 'Não elegível — Cliente sem interesse' })).motivo).toBe('Não elegível — Cliente sem interesse');
+    expect(linhaDaRpc(rpc({ situacao: 'fechado', motivo: 'Não elegível — Cliente sem interesse' })).motivo).toBeNull();
+    expect(linhaDaRpc(rpc({ situacao: 'nao_deu', motivo: ' ' })).motivo).toBeNull();
+    expect(linhaDaRpc(rpc({ situacao: 'nao_deu' })).motivo).toBeNull();
     /* dono 28/11: como entrou — a Iris terminou ou a equipe assumiu (o banco de antes não manda: null) */
     expect(linhaDaRpc(rpc({ fonte: 'assumiu' }))).toMatchObject({ fonte: 'assumiu' });
     expect(linhaDaRpc(rpc({ fonte: 'terminou' }))).toMatchObject({ fonte: 'terminou' });
@@ -489,6 +510,10 @@ describe('o que a planilha mostra', () => {
     expect(mesclarLinhas([igual], [linhaDaRpc(rpc())])[0]).toBe(igual);
     /* o dono mudou (o administrador repassou o cliente): vale o de agora */
     expect(mesclarLinhas([igual], [linhaDaRpc(rpc({ atendente_id: 'u2', atendente: 'Giovana' }))])[0].atendenteId).toBe('u2');
+    /* dono 08/12: a equipe mudou a cor da linha que o Kanban pintou — a leitura de antes não traz o motivo de volta */
+    const mudou = linhaDaRpc(rpc({ situacao: 'pendente', atualizado_em: '2026-11-30T14:00:00+00:00' }));
+    const deAntes = linhaDaRpc(rpc({ situacao: 'nao_deu', motivo: 'Não elegível — Cliente sem interesse', atualizado_em: '2026-11-30T13:30:00+00:00' }));
+    expect(mesclarLinhas([mudou], [deAntes])[0]).toMatchObject({ situacao: 'pendente', motivo: null });
   });
   it('o salvar confere o valor como o banco', () => {
     expect(validarValor('situacao', 'fechado')).toBe('fechado');
@@ -541,6 +566,24 @@ describe('a demonstração', () => {
     /* a atendente nunca recebe o cliente sem dono */
     for (const a of EQUIPE) expect((await f.listar(info.dia, a.uid)).some((l) => l.atendenteId === '')).toBe(false);
   });
+  it('o Kanban decidiu hoje e a planilha pintou sozinha (dono 08/12: "Ficou não elegível, fica vermelho e o motivo. Fechou, fica verde")', () => {
+    const agora = emBrasilia('2026-12-02T16:30:00').getTime();
+    const linhas = listarLinhas(linhasDeExemplo(agora), diaDaPlanilha(agora), MATHEUS);
+    const de = (id: string) => linhas.find((l) => l.contatoId === id);
+    /* de dois dias atrás, marcado Não elegível hoje: continua na planilha, em "Para resolver", vermelho e com o motivo */
+    expect(de('x05')).toMatchObject({ secao: 'resolver', situacao: 'nao_deu', motivo: 'Não elegível — Cliente sem interesse', observacao: null });
+    /* do dia: vermelho, o motivo e a observação da equipe embaixo */
+    expect(de('c03')).toMatchObject({
+      secao: 'dia', situacao: 'nao_deu', motivo: 'Não elegível — Já tem muitos processos', observacao: 'Pediu para ligar de manhã.',
+    });
+    /* fechou hoje: verde, sem motivo */
+    expect(de('x03')).toMatchObject({ secao: 'resolver', situacao: 'fechado', motivo: null });
+    /* o resto da planilha não tem motivo */
+    expect(linhas.filter((l) => l.motivo).map((l) => l.contatoId).sort()).toEqual(['c03', 'x05']);
+    /* na planilha do dia seguinte, os resolvidos hoje saem de "Para resolver" (como os que a equipe pinta à mão) */
+    const seguinte = listarLinhas(linhasDeExemplo(agora), passoDiaUtil(diaDaPlanilha(agora), 1), MATHEUS);
+    expect(seguinte.some((l) => ['x05', 'x03', 'c03'].includes(l.contatoId))).toBe(false);
+  });
   it('a lista única da demonstração: quem de "Para resolver" mandou mensagem há pouco fica no alto (dono 02/12)', () => {
     /* quarta 02/12 16:30: a Lurdes (Para resolver desde ontem) escreveu às 16:21 e a Terezinha (do dia) às 16:04 */
     const agora = emBrasilia('2026-12-02T16:30:00').getTime();
@@ -575,15 +618,19 @@ describe('a demonstração', () => {
     await expect(f.salvar(semCor.id, 'situacao', 'roxo')).rejects.toThrow('Valor inválido.');
     await expect(f.salvar('nao-existe', 'observacao', 'oi')).rejects.toThrow('Linha não encontrada.');
   });
-  it('cada linha tem o card do Kanban: as de card fechado (uma da Iris, uma da Fila) não aparecem em "Para resolver"', () => {
+  it('cada linha tem o card do Kanban: as de card fechado sem cor (uma da Iris, uma da Fila) não aparecem em "Para resolver"', () => {
     const agora = Date.now();
     const ex = linhasDeExemplo(agora);
-    const fechados = ex.filter((l) => !l.cardAberto);
+    const fechados = ex.filter((l) => !l.cardAberto && !l.situacao);
     expect(fechados.map((l) => [l.contatoId, l.origem])).toEqual([['c30', 'iris'], ['f31', 'fila']]);
-    expect(fechados.every((l) => !l.situacao && !l.senha)).toBe(true);
+    expect(fechados.every((l) => !l.senha)).toBe(true);
     const hoje = diaDaPlanilha(agora);
     const vistas = listarLinhas(ex, hoje, null);
     for (const l of fechados) expect(vistas.some((x) => x.id === l.id)).toBe(false);
+    /* dono 08/12: o card que fechou ou ficou Não elegível hoje pintou a linha — ela continua à vista, com a cor */
+    const pintadas = ex.filter((l) => !l.cardAberto && l.situacao);
+    expect(pintadas.map((l) => [l.contatoId, l.situacao]).sort()).toEqual([['c03', 'nao_deu'], ['x03', 'fechado'], ['x05', 'nao_deu']]);
+    for (const l of pintadas) expect(vistas.find((x) => x.id === l.id)?.situacao).toBe(l.situacao);
     /* a da Iris continua no dia dela, em "Do dia" */
     const daIris = fechados[0];
     expect(listarLinhas(ex, daIris.dia, null).find((x) => x.id === daIris.id)?.secao).toBe('dia');

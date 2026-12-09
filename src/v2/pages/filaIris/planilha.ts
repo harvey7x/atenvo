@@ -115,6 +115,10 @@ export interface LinhaPlanilha {
   contatoTipo: ContatoTipo | null;
   situacao: Situacao | null;
   observacao: string | null;
+  /** o motivo do card perdido no Kanban, quando a planilha pintou a linha de vermelho sozinha (dono 08/12: "Ficou não
+      elegível, fica vermelho e o motivo"): "Não elegível — Cliente sem interesse". Sai quando a equipe muda a Situação;
+      o banco de antes não manda: null */
+  motivo: string | null;
   resolvidoEm: string | null;
   atualizadoEm: string;
   atualizadoPor: string | null;
@@ -149,6 +153,8 @@ export interface LinhaPlanilhaRpc {
   cliente_esperando?: boolean | null;
   /** 'terminou' | 'assumiu' (o banco de antes não manda) */
   fonte?: string | null;
+  /** o motivo do card perdido no Kanban na linha que a planilha pintou de vermelho sozinha (o banco de antes não manda) */
+  motivo?: string | null;
 }
 
 const ehSituacao = (v: unknown): v is Situacao => SITUACOES.some((s) => s.slug === v);
@@ -194,6 +200,8 @@ export function linhaDaRpc(r: LinhaPlanilhaRpc): LinhaPlanilha {
     contatoTipo: ehContato(r.contato_tipo) ? r.contato_tipo : null,
     situacao: ehSituacao(r.situacao) ? r.situacao : null,
     observacao: r.observacao ?? null,
+    /* só no vermelho (o banco tira o motivo quando a equipe muda a Situação) */
+    motivo: r.situacao === 'nao_deu' ? texto(r.motivo) : null,
     resolvidoEm: texto(r.resolvido_em),
     atualizadoEm: texto(r.atualizado_em) ?? new Date(0).toISOString(),
     atualizadoPor: texto(r.atualizado_por),
@@ -553,13 +561,16 @@ export function buscaDoPedido(linhas: ReadonlyArray<LinhaPlanilha>, contatoId: s
   return { linha, busca: digitos.length >= 3 ? digitos : linha.cliente };
 }
 
-/** a observação que falta: tem situação e não tem observação (o vermelho pede a explicação) */
-export const faltaObservacao = (l: Pick<LinhaPlanilha, 'situacao' | 'observacao'>) => !!l.situacao && !(l.observacao ?? '').trim();
+/** a observação que falta: tem situação e não tem observação (o vermelho pede a explicação; o motivo do Kanban já
+    explica) */
+export const faltaObservacao = (l: Pick<LinhaPlanilha, 'situacao' | 'observacao'> & Partial<Pick<LinhaPlanilha, 'motivo'>>) =>
+  !!l.situacao && !(l.observacao ?? '').trim() && !l.motivo;
 
 export type ResumoPlanilha = Record<Situacao, number> & { semCor: number; semObservacao: number; esperando: number; total: number };
-/** os números do topo: quantos de cada situação, sem cor, sem observação e com o cliente esperando (dono 04/12) */
+/** os números do topo: quantos de cada situação, sem cor, sem observação (o motivo do Kanban conta como explicação) e com
+    o cliente esperando (dono 04/12) */
 export function resumoPlanilha(
-  linhas: ReadonlyArray<Pick<LinhaPlanilha, 'situacao' | 'observacao'> & Partial<Pick<LinhaPlanilha, 'clienteEsperando'>>>,
+  linhas: ReadonlyArray<Pick<LinhaPlanilha, 'situacao' | 'observacao'> & Partial<Pick<LinhaPlanilha, 'clienteEsperando' | 'motivo'>>>,
 ): ResumoPlanilha {
   const r: ResumoPlanilha = {
     pendente: 0, falta_assinar: 0, fechado: 0, nao_deu: 0, semCor: 0, semObservacao: 0, esperando: 0, total: linhas.length,
@@ -567,7 +578,7 @@ export function resumoPlanilha(
   for (const l of linhas) {
     if (l.situacao) r[l.situacao] += 1;
     else r.semCor += 1;
-    if (!(l.observacao ?? '').trim()) r.semObservacao += 1;
+    if (!(l.observacao ?? '').trim() && !l.motivo) r.semObservacao += 1;
     if (l.clienteEsperando) r.esperando += 1;
   }
   return r;
@@ -577,7 +588,11 @@ export function resumoPlanilha(
 export function comCampo(l: LinhaPlanilha, campo: CampoPlanilha, valor: string | null): LinhaPlanilha {
   if (campo === 'ligar_em') return { ...l, ligarEm: valor };
   if (campo === 'contato_tipo') return { ...l, contatoTipo: ehContato(valor) ? valor : null };
-  if (campo === 'situacao') return { ...l, situacao: ehSituacao(valor) ? valor : null };
+  if (campo === 'situacao') {
+    const situacao = ehSituacao(valor) ? valor : null;
+    /* a equipe mudou a Situação: o motivo do Kanban sai (o banco faz o mesmo) */
+    return { ...l, situacao, motivo: situacao === l.situacao ? l.motivo : null };
+  }
   return { ...l, observacao: valor };
 }
 
@@ -598,7 +613,7 @@ export function mesclarLinhas(antes: ReadonlyArray<LinhaPlanilha> | null | undef
     if (!v) return n;
     const m = Date.parse(v.atualizadoEm) > Date.parse(n.atualizadoEm)
       ? {
-        ...n, ligarEm: v.ligarEm, contatoTipo: v.contatoTipo, situacao: v.situacao, observacao: v.observacao,
+        ...n, ligarEm: v.ligarEm, contatoTipo: v.contatoTipo, situacao: v.situacao, observacao: v.observacao, motivo: v.motivo,
         resolvidoEm: v.resolvidoEm, atualizadoEm: v.atualizadoEm, atualizadoPor: v.atualizadoPor,
       }
       : n;
@@ -724,6 +739,15 @@ const mensagemDemo = (id: string, agora: number) => (id in MENSAGEM_RECENTE_DEMO
 /** na demonstração, quem mandou a última mensagem e espera a resposta (dono 04/12): do Matheus, o c09 e o x04 (no alto
     de "Para resolver") e o c05 (do dia); da Juliana, o c13. O f10 e o resto já tiveram resposta */
 const ESPERANDO_DEMO = new Set(['c09', 'x04', 'c05', 'c13']);
+/** na demonstração, o que o Kanban decidiu hoje e a planilha pintou sozinha (dono 08/12: "Ficou não elegível, fica vermelho
+    e o motivo. Fechou, fica verde"): [situação, motivo, minutos atrás]. Do Matheus: o x05 (de dois dias atrás) foi marcado
+    Não elegível e fica em "Para resolver", vermelho, só com o motivo; o c03 (do dia) também, com a observação da equipe
+    embaixo; o x03 (Só falta assinar, de dois dias atrás) fechou e fica verde */
+const DO_KANBAN_DEMO: Record<string, [Situacao, string | null, number]> = {
+  x05: ['nao_deu', 'Não elegível — Cliente sem interesse', 38],
+  c03: ['nao_deu', 'Não elegível — Já tem muitos processos', 12],
+  x03: ['fechado', null, 24],
+};
 const EXEMPLOS: Exemplo[] = [
   /* Matheus: 10 na planilha de hoje + 4 para resolver (e uma fechada antes, que só aparece no dia dela) */
   ['c01', 0, 'falta_assinar', 'ligacao', '14:00', 'Mandou tudo. Ligo às 14h para ela assinar com a filha.'],
@@ -828,7 +852,7 @@ function linhasDoRemarketing(hoje: string, agora: number, iso: (t: number) => st
       categoriaAgora: resolvida ? null : fonte === 'terminou' ? 'quente' : 'documentacao', origem: 'iris',
       senha: false, ordemEm: iso(passou), ultimaMsgEm: iso(passou - 5 * 60_000), clienteEsperando: false, passouEm: iso(passou),
       passagens: 1, fonte,
-      ligarEm: null, contatoTipo: preenchida ? 'ligacao' : null, situacao, observacao,
+      ligarEm: null, contatoTipo: preenchida ? 'ligacao' : null, situacao, observacao, motivo: null,
       resolvidoEm: resolvida ? iso(mexeu) : null, atualizadoEm: iso(preenchida ? mexeu : passou), atualizadoPor: preenchida ? a.nome : null,
       cardAberto: true, remarketing: true,
     }];
@@ -858,7 +882,7 @@ function linhasDaFila(hoje: string, agora: number, iso: (t: number) => string): 
       senha: volta === 3, ordemEm: iso(ordem), ultimaMsgEm: iso(mensagemDemo(id, agora) ?? ordem),
       clienteEsperando: ESPERANDO_DEMO.has(id), fonte: null,
       passouEm: null, passagens: 1, ligarEm: null, contatoTipo: null, situacao: pendente ? 'pendente' : null,
-      observacao: pendente ? 'Cliente da Fila. Ligar para retomar.' : null, resolvidoEm: null,
+      observacao: pendente ? 'Cliente da Fila. Ligar para retomar.' : null, motivo: null, resolvidoEm: null,
       atualizadoEm: iso(ini + (k + 1) * 60_000), atualizadoPor: pendente ? a.nome : null,
       cardAberto: nome !== DA_FILA_CARD_FECHADO,
     };
@@ -871,7 +895,7 @@ function linhasDaIris(hoje: string, agora: number,
   /* a posição de cada um dentro da janela do seu dia (espalhados na ordem da lista) */
   const porDia = new Map<number, number>();
   const ordem = EXEMPLOS.map(([, atras]) => { const i = porDia.get(atras) ?? 0; porDia.set(atras, i + 1); return i; });
-  return EXEMPLOS.flatMap(([id, atras, situacao, contatoTipo, ligar, observacao, card], k): LinhaDemo[] => {
+  return EXEMPLOS.flatMap(([id, atras, daEquipe, contatoTipo, ligar, observacao, card], k): LinhaDemo[] => {
     const p = pessoas.find((x) => x.id === id);
     const a = p && EQUIPE.find((x) => x.id === p.atendente);
     if (!p || !a) return [];
@@ -879,8 +903,12 @@ function linhasDaIris(hoje: string, agora: number,
     const j = janela(dia);
     const teto = Math.min(j.fim, agora) - 60_000;
     const passou = j.ini + Math.max(0, teto - j.ini) * ((ordem[k] + 1) / ((porDia.get(atras) ?? 1) + 1));
-    const preenchida = !!(situacao || contatoTipo || ligar || observacao);
+    const preenchida = !!(daEquipe || contatoTipo || ligar || observacao);
     const mexeu = Math.min(passou + 35 * 60_000, agora);
+    /* o Kanban decidiu hoje (fechou ou Não elegível): a planilha pintou sozinha na hora — à vista hoje, com a cor */
+    const kanban = DO_KANBAN_DEMO[id];
+    const noKanban = kanban ? Math.min(agora, Math.max(janela(hoje).ini + 60_000, agora - kanban[2] * 60_000)) : null;
+    const situacao = kanban ? kanban[0] : daEquipe;
     const resolvida = situacao === 'fechado' || situacao === 'nao_deu';
     /* o telefone como o cadastro guarda (com 55); de vez em quando sem o nono dígito, como chega às vezes (a tela põe) */
     const dig = `55${p.fone.replace(/\D/g, '')}`;
@@ -896,8 +924,10 @@ function linhasDaIris(hoje: string, agora: number,
       /* dono 28/11: a Iris terminou, ou a equipe assumiu (desligou a Iris) — dois exemplos */
       fonte: ASSUMIDOS_DEMO.has(id) ? 'assumiu' : 'terminou',
       ligarEm: ligar ? iso(Date.parse(`${hoje}T${ligar}:00-03:00`)) : null, contatoTipo, situacao, observacao,
-      resolvidoEm: resolvida ? iso(mexeu) : null, atualizadoEm: iso(preenchida ? mexeu : passou), atualizadoPor: preenchida ? a.nome : null,
-      cardAberto: card !== false,
+      motivo: kanban?.[1] ?? null,
+      resolvidoEm: noKanban != null ? iso(noKanban) : resolvida ? iso(mexeu) : null,
+      atualizadoEm: iso(noKanban ?? (preenchida ? mexeu : passou)), atualizadoPor: preenchida ? a.nome : null,
+      cardAberto: kanban ? false : card !== false,
     }];
   });
 }
