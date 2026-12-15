@@ -462,6 +462,19 @@ html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#
 /* 14/12 (dono): o anel pulsante ANTIGO do WhatsApp ficava em volta do carregamento da Allana — os dois um em cima do outro */
 html:root .v2 :is(.ct-carr, .d5-carr, .wa-carr, .kb-carr) :is(.ct-carr-ic, .d5-carr-ic, .wa-carr-ic, .kb-carr-ic):has(.alc)::after,
 html:root .v2 :is(.ct-carr, .d5-carr, .wa-carr, .kb-carr) :is(.ct-carr-ic, .d5-carr-ic, .wa-carr-ic, .kb-carr-ic):has(.alc)::before { content: none !important; animation: none !important; display: none !important; }
+/* 14/12 (2ª): o carregando vira UMA coisa só — os três pontinhos + a mensagem. Sem barra junto (eram duas animações
+   rodando ao mesmo tempo); o número de conversas/oportunidades segue embaixo, em texto. */
+html:root .v2 :is(.ct-carr-barra, .d5-carr-barra, .wa-carr-barra, .kb-carr-barra) { display: none !important; }
+html:root .v2 :is(.ct-carr-ic, .d5-carr-ic, .wa-carr-ic, .kb-carr-ic):has(.alc) { margin-bottom: 18px !important; }
+html:root .v2 :is(.wa-carr-num, .kb-carr-num) { margin-top: 12px !important; }
+.alc.alc-pontos { display: inline-flex !important; align-items: center; gap: 7px; height: 14px; }
+.alc-pontos i { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--cap-acento, var(--azul, #4F6BFF)); opacity: .35; transform: translateY(0); }
+@media (prefers-reduced-motion: no-preference) {
+  html:root .alc-pontos i { animation: alc-onda 1.15s cubic-bezier(.45, 0, .55, 1) infinite !important; }
+  html:root .alc-pontos i:nth-child(2) { animation-delay: .15s !important; }
+  html:root .alc-pontos i:nth-child(3) { animation-delay: .3s !important; }
+}
+@keyframes alc-onda { 0%, 70%, 100% { transform: translateY(0); opacity: .35; } 35% { transform: translateY(-6px); opacity: 1; } }
 /* a tela abrindo pela primeira vez (o pedaço do código ainda chegando) */
 .alc-tela { display: grid; place-items: center; min-height: 60vh; animation: alc-tela-entra .3s ease .18s both; }
 .alc-tela > div { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 13px; color: var(--txt-2); }

@@ -68,17 +68,9 @@ export function BalaoAllana({ tam = 46 }: { tam?: number }) {
   );
 }
 
-/** O símbolo da Allana carregando (dono 14/12: "quando uma tela estiver carregando, coloca o símbolo da Alana…
-    com uma animação de carregamento"). O mesmo botão do canto, com um anel na cor de destaque girando em volta,
-    o mascote respirando e os olhos piscando. Usado em todos os cartões de "Carregando…". */
-export function AllanaCarregando({ tam = 76 }: { tam?: number }) {
-  return (
-    <span className="alc" style={{ width: tam, height: tam }} aria-hidden>
-      <svg className="alc-anel" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="46" className="alc-trilho" />
-        <circle cx="50" cy="50" r="46" className="alc-arco" pathLength={100} />
-      </svg>
-      <span className="alc-bola"><BalaoAllana tam={Math.round(tam * 0.56)} /></span>
-    </span>
-  );
+/** Carregando (dono 14/12, 2ª versão: "deixa só uma mensagem bonita, com uma animação bonitinha" — sem a carinha
+    da Allana, que já fica no canto). Três pontinhos na cor de destaque subindo em onda. Só transform/opacity:
+    leve em PC simples. O nome ficou o mesmo para não mexer nas telas que o usam. */
+export function AllanaCarregando(_p: { tam?: number }) {
+  return <span className="alc alc-pontos" aria-hidden><i /><i /><i /></span>;
 }

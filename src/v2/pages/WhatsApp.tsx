@@ -143,13 +143,13 @@ function IniciandoWhatsApp() {
     <div className="wa-carr" role="status" aria-live="polite" aria-busy data-carregando-proprio>
       <div className="wa-carr-caixa">
         <span className="wa-carr-ic" aria-hidden><AllanaCarregando /></span>
-        <strong>Iniciando o WhatsApp</strong>
-        <span className="wa-carr-txt">Carregando as conversas e as últimas mensagens. Só um instante.</span>
+        <strong>Carregando as conversas</strong>
+        <span className="wa-carr-txt">Buscando as conversas e as últimas mensagens. Só um instante.</span>
         <span className={'wa-carr-barra' + (pct === 0 ? ' indet' : '')}>
           <i style={pct > 0 ? { width: `${Math.max(pct, 6)}%` } : undefined} />
         </span>
         <span className="wa-carr-num num">
-          {p && p.itens > 0 ? `${p.itens.toLocaleString('pt-BR')} conversas · ${pct}%` : 'Conectando…'}
+          {p && p.itens > 0 ? `${p.itens.toLocaleString('pt-BR')} conversas · ${pct}%` : 'Conectando ao WhatsApp…'}
         </span>
       </div>
     </div>
