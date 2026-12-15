@@ -1,5 +1,5 @@
 .onb-screen{
-  min-height:100dvh; display:grid; place-items:center; padding:24px;
+  min-height:calc(100dvh / var(--zs, 1)); display:grid; place-items:center; padding:24px;
   background:var(--bg, #050607); color:var(--text, #e7ecf2);
 }
 .onb-card{

@@ -575,7 +575,7 @@
 .wa-app .edit-err svg{width:15px;height:15px;flex:none}
 
 @media (max-width:1199px){
-  .wa-app .data-col{position:fixed;top:0;right:0;height:100dvh;width:340px;max-width:88vw;transform:translateX(100%);transition:transform .26s ease;z-index:50;box-shadow:var(--shadow-pop)}
+  .wa-app .data-col{position:fixed;top:0;right:0;height:calc(100dvh / var(--zs, 1));width:340px;max-width:88vw;transform:translateX(100%);transition:transform .26s ease;z-index:50;box-shadow:var(--shadow-pop)}
   .wa-app.drawer-open .data-col{transform:none;display:flex}
   .wa-app.data-collapsed .data-col{display:flex}
   .wa-app .reopen,.wa-app.data-collapsed .reopen{display:none!important}

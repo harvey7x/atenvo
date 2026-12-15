@@ -32,6 +32,7 @@ import { aplicarInboxPro } from './v2/lib/inboxPro';
 import { sinalizarAtualizacao } from './v2/lib/atualizacao';
 import { tentarRecarga } from '@/lib/recargaChunk';
 import { registerSW } from 'virtual:pwa-register';
+import { ligarZoom } from './v2/lib/zoomSistema';
 
 // Deploy novo invalida os chunks antigos; se o preload de uma dependência falhar,
 // recarrega a página (1x/min — guarda em recargaChunk.ts) para buscar o index novo.
@@ -175,6 +176,7 @@ const queryClient = new QueryClient({
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Elemento #root não encontrado');
+ligarZoom(); // 15/12 (dono): o sistema em 90% por padrão
 
 ReactDOM.createRoot(root).render(
   <React.StrictMode>

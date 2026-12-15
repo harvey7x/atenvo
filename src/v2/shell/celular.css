@@ -31,7 +31,7 @@
     --cel-sombra: 0 -8px 30px rgba(0, 0, 0, .35);
     /* a tela do app na altura REAL visível: o teclado do iPhone não encolhe o viewport — a casca espelha o
        visualViewport em --m-alt (AppShellV2) */
-    height: 100vh; height: 100dvh; height: var(--m-alt, 100dvh);
+    height: calc(100vh / var(--zs, 1)); height: calc(100dvh / var(--zs, 1)); height: var(--m-alt, calc(100dvh / var(--zs, 1)));
     /* os balões flutuantes (assistente, lembrete, recado) sobem para cima da barra de abas */
     --ast-base: calc(var(--cel-abas) + 14px + env(safe-area-inset-bottom));
     --lmb-base: calc(var(--cel-abas) + 78px + env(safe-area-inset-bottom));

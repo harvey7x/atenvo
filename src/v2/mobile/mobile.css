@@ -2,18 +2,18 @@
    Chat mobile (/m) — Fase 1. Tudo escopado em .m-* dentro de .v2
    (zero interferência no desktop). Só tokens do tokens.css: o
    tema dual dark/light funciona sozinho (nada de cor cravada).
-   Layout: 100dvh + flex column, composer no FLUXO (não fixed) —
+   Layout: calc(100dvh / var(--zs, 1)) + flex column, composer no FLUXO (não fixed) —
    com interactive-widget=resizes-content o teclado do Android
    encolhe o viewport e o campo continua visível, sem JS.
    ============================================================ */
 
 .v2.m-app {
-  /* cascata de altura: 100vh = fallback p/ iOS < 15.4 (sem dvh o app cresceria e o
-     composer cairia FORA da tela); 100dvh = navegadores atuais; --m-alt = altura
+  /* cascata de altura: calc(100vh / var(--zs, 1)) = fallback p/ iOS < 15.4 (sem dvh o app cresceria e o
+     composer cairia FORA da tela); calc(100dvh / var(--zs, 1)) = navegadores atuais; --m-alt = altura
      REAL visível espelhada do visualViewport (teclado do iOS, ver MobileShell). */
-  height: 100vh;
-  height: 100dvh;
-  height: var(--m-alt, 100dvh);
+  height: calc(100vh / var(--zs, 1));
+  height: calc(100dvh / var(--zs, 1));
+  height: var(--m-alt, calc(100dvh / var(--zs, 1)));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -268,9 +268,9 @@
 /* sheet de scripts (busca + favoritos primeiro; toque abre o ScriptSequenceModal).
    bottom compensa o teclado do iOS: o viewport de LAYOUT não encolhe lá (e o
    MobileShell desfaz o pan do WebKit) — ancorar em 0 deixaria o sheet ATRÁS do
-   teclado; 100vh − --m-alt (altura REAL visível) = altura do teclado. */
+   teclado; calc(100vh / var(--zs, 1)) − --m-alt (altura REAL visível) = altura do teclado. */
 .v2 .m-sheet {
-  position: fixed; left: 0; right: 0; bottom: calc(100vh - var(--m-alt, 100vh)); z-index: 96;
+  position: fixed; left: 0; right: 0; bottom: calc(100vh - var(--m-alt, calc(100vh / var(--zs, 1)))); z-index: 96;
   background: var(--base); border-top: 1px solid var(--linha);
   border-radius: 16px 16px 0 0;
   padding: 12px 14px calc(10px + env(safe-area-inset-bottom));

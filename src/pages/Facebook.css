@@ -189,7 +189,7 @@
 .fb-app .pop-scripts{min-width:288px;max-height:340px;overflow-y:auto}
 
 @media (max-width:1199px){
-  .fb-app .data-col{position:fixed;top:0;right:0;height:100dvh;width:340px;max-width:88vw;transform:translateX(100%);transition:transform .26s ease;z-index:50;box-shadow:var(--shadow-pop)}
+  .fb-app .data-col{position:fixed;top:0;right:0;height:calc(100dvh / var(--zs, 1));width:340px;max-width:88vw;transform:translateX(100%);transition:transform .26s ease;z-index:50;box-shadow:var(--shadow-pop)}
   .fb-app.drawer-open .data-col{transform:none;display:flex}
   .fb-app.data-collapsed .data-col{display:flex}
   .fb-app .reopen,.fb-app.data-collapsed .reopen{display:none!important}

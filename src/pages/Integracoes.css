@@ -39,7 +39,7 @@
 .integracoes-page ::-webkit-scrollbar-thumb:hover {background:rgba(120,130,145,.5)}
 .integracoes-page {display:flex;height:100%;overflow:hidden}
 .integracoes-page {min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden;flex:1}
-.integracoes-page .sidebar {width:234px;flex:none;background:var(--surface);border-right:1px solid var(--line);padding:20px 14px 14px;display:flex;flex-direction:column;height:100dvh}
+.integracoes-page .sidebar {width:234px;flex:none;background:var(--surface);border-right:1px solid var(--line);padding:20px 14px 14px;display:flex;flex-direction:column;height:calc(100dvh / var(--zs, 1))}
 .integracoes-page .brand {display:flex;flex-direction:column;gap:5px;padding:4px 6px 0}
 .integracoes-page .logo {display:inline-flex;align-items:center;gap:8px}
 .integracoes-page .logo .mark {width:32px;height:32px;flex:none}
@@ -291,7 +291,7 @@
 .integracoes-page .wiz-success p {font-size:13.5px;color:var(--muted);margin:0 0 20px;line-height:1.5}
 .integracoes-page .drawer-back {position:fixed;inset:0;background:var(--backdrop);display:none;z-index:250}
 .integracoes-page .drawer-back.show {display:block}
-.integracoes-page .drawer {position:fixed;top:0;right:0;height:100dvh;width:440px;max-width:94vw;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow-pop);z-index:251;transform:translateX(100%);transition:transform .26s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+.integracoes-page .drawer {position:fixed;top:0;right:0;height:calc(100dvh / var(--zs, 1));width:440px;max-width:94vw;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow-pop);z-index:251;transform:translateX(100%);transition:transform .26s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
 .integracoes-page .drawer.show {transform:none}
 .integracoes-page .dr-head {display:flex;align-items:flex-start;gap:12px;padding:20px 22px;border-bottom:1px solid var(--line)}
 .integracoes-page .dr-head h3 {font-size:17px;font-weight:600;color:var(--ink);margin:0}

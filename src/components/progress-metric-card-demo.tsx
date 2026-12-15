@@ -54,7 +54,7 @@ const DEMO_CSS = `
   justify-content: center;
   box-sizing: border-box;
   width: 100%;
-  min-height: 100svh;
+  min-height: calc(100svh / var(--zs, 1));
   background: oklch(14.5% 0 0);
 }
 .pmc-demo__frame { box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 760px; padding: 48px; }

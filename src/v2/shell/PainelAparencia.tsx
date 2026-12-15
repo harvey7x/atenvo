@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { COR_PADRAO, CORES_PRONTAS, lerCor, reduzirFoto, salvarCor, salvarLogo } from '../lib/capsulaAlfa';
 import { IcCamera, useLogoEmpresa } from './BarraCapsula';
 import { criarRaizPortalV2 } from '../components/portal';
+import { ZOOMS, lerZoom, salvarZoom } from '../lib/zoomSistema';
 
 export function PainelAparencia({ aberto, aoFechar, tema, aoTema }: {
   aberto: boolean; aoFechar: () => void; tema: 'dark' | 'light'; aoTema: (t: 'dark' | 'light') => void;
@@ -18,6 +19,7 @@ export function PainelAparencia({ aberto, aoFechar, tema, aoTema }: {
   const logo = useLogoEmpresa();
   const [cor, setCor] = useState(lerCor);
   const [erro, setErro] = useState('');
+  const [zoom, setZoom] = useState(lerZoom);
   const arquivo = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
 
@@ -105,6 +107,15 @@ export function PainelAparencia({ aberto, aoFechar, tema, aoTema }: {
           <div className="apr-tema" role="radiogroup" aria-label="Tema">
             <button type="button" role="radio" aria-checked={tema === 'light'} onClick={() => aoTema('light')}>Claro</button>
             <button type="button" role="radio" aria-checked={tema === 'dark'} onClick={() => aoTema('dark')}>Escuro</button>
+          </div>
+        </section>
+
+        <section className="apr-sec">
+          <h3>Tamanho da tela</h3>
+          <div className="apr-tema" role="radiogroup" aria-label="Tamanho da tela">
+            {ZOOMS.map((z) => (
+              <button key={z.valor} type="button" role="radio" aria-checked={zoom === z.valor} onClick={() => { setZoom(z.valor); salvarZoom(z.valor); }}>{z.rotulo}</button>
+            ))}
           </div>
         </section>
 

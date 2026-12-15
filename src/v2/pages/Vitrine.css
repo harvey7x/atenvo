@@ -1,6 +1,6 @@
 /* Vitrine da fundação Platina — layout próprio da página de aprovação. */
 .v2.vitrine {
-  position: relative; min-height: 100vh; overflow-x: hidden;
+  position: relative; min-height: calc(100vh / var(--zs, 1)); overflow-x: hidden;
   padding: 44px 28px 80px;
 }
 .v2.vitrine .miolo { position: relative; z-index: 1; max-width: 1060px; margin: 0 auto; }

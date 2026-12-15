@@ -9,7 +9,7 @@
    totalmente centrados.
    ============================================================ */
 .v2.tela-login {
-  position: relative; min-height: 100dvh; overflow: hidden;
+  position: relative; min-height: calc(100dvh / var(--zs, 1)); overflow: hidden;
   display: flex; align-items: center; justify-content: center; padding: 24px;
 }
 .v2 .luz2 {

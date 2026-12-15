@@ -921,7 +921,7 @@ function FaixaChips({ children }: { children: ReactNode }) {
    moldura; tela de 390 × 844 pontos) e reduzido com `zoom` — texto nítido e proporções de verdade.
    Altura = o que sobra da janela abaixo do TOPO do aparelho (medido, com a página no alto), menos
    20px de respiro, até 860px: o aparelho cabe INTEIRO ao abrir a tela em qualquer janela — antes era
-   clamp(620px, 100dvh − 150px, 860px), conta de quando o cabeçalho da página era mais baixo, e em
+   clamp(620px, calc(100dvh / var(--zs, 1)) − 150px, 860px), conta de quando o cabeçalho da página era mais baixo, e em
    1280×720 o campo de mensagem e as abas ficavam fora. Piso de 480px: janela menor que isso rola e o
    aparelho gruda no topo (sticky). Em tela de celular (≤ 640px) não se desenha outro celular: zoom 1
    e o CSS tira a moldura. */

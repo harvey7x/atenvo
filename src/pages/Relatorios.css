@@ -38,7 +38,7 @@
 .relatorios-page ::-webkit-scrollbar-thumb:hover {background:rgba(120,130,145,.5)}
 .relatorios-page {display:flex;height:100%;overflow:hidden}
 .relatorios-page {min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden;flex:1}
-.relatorios-page .sidebar {width:234px;flex:none;background:var(--surface);border-right:1px solid var(--line);padding:20px 14px 14px;display:flex;flex-direction:column;height:100dvh}
+.relatorios-page .sidebar {width:234px;flex:none;background:var(--surface);border-right:1px solid var(--line);padding:20px 14px 14px;display:flex;flex-direction:column;height:calc(100dvh / var(--zs, 1))}
 .relatorios-page .brand {display:flex;flex-direction:column;gap:5px;padding:4px 6px 0}
 .relatorios-page .logo {display:inline-flex;align-items:center;gap:8px}
 .relatorios-page .logo .mark {width:32px;height:32px;flex:none}

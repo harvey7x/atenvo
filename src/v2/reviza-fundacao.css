@@ -337,7 +337,7 @@ html[data-barra-alfa][data-moldura][data-moldura][data-moldura]:not(#rv-fund) .v
    ===================================================================== */
 html[data-barra-alfa][data-moldura][data-moldura][data-moldura]:not(#rv-fund) .v2.tela-login {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: stretch; justify-content: stretch;
-  gap: 0; padding: 12px; min-height: 100dvh; overflow: visible; background: #09090B !important;
+  gap: 0; padding: 12px; min-height: calc(100dvh / var(--zs, 1)); overflow: visible; background: #09090B !important;
 }
 html[data-barra-alfa][data-moldura][data-moldura][data-moldura]:not(#rv-fund) .v2.tela-login > :is(.luz2, .grao) { display: none; }
 /* a marca no canto, igual ao topo da barra lateral */

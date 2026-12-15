@@ -18,7 +18,7 @@ export default function RequireAuthV2() {
     return (
       <div
         className="v2"
-        style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', fontSize: 12.5, color: 'var(--txt-3)' }}
+        style={{ minHeight: 'calc(100dvh / var(--zs, 1))', display: 'grid', placeItems: 'center', fontSize: 12.5, color: 'var(--txt-3)' }}
       >
         Carregando…
       </div>

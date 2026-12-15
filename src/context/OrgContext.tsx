@@ -78,7 +78,7 @@ function TrocarSenhaReviza({ aoConcluir }: { aoConcluir: () => void }) {
     }
   }
   return (
-    <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh', padding: 24 }}>
+    <div style={{ display: 'grid', placeItems: 'center', minHeight: 'calc(100dvh / var(--zs, 1))', padding: 24 }}>
       <div style={{ width: 'min(360px, 100%)', display: 'grid', gap: 10, textAlign: 'center' }}>
         <p style={{ margin: 0, fontWeight: 600 }}>Defina sua nova senha</p>
         <p style={{ margin: '0 0 6px', fontSize: 13, color: 'var(--text-muted, #889)' }}>Este é o seu primeiro acesso — escolha uma senha só sua (mínimo 8 caracteres).</p>
@@ -114,12 +114,12 @@ function OrgProviderReviza({ children }: { children: ReactNode }) {
   const value = useMemo<OrgState>(() => ({ orgs: [org], currentOrg: org, setCurrentOrg: () => {}, loading: !!user && isLoading }), [role, user?.id, isLoading]);
 
   if (user && isLoading) {
-    return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh', color: 'var(--text-muted, #889)' }}>Carregando seu acesso…</div>;
+    return <div style={{ display: 'grid', placeItems: 'center', minHeight: 'calc(100dvh / var(--zs, 1))', color: 'var(--text-muted, #889)' }}>Carregando seu acesso…</div>;
   }
   // falha de REDE não é "acesso negado": tela própria com tentar de novo
   if (user && isError) {
     return (
-      <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh', textAlign: 'center', padding: 24, color: 'var(--text-muted, #889)' }}>
+      <div style={{ display: 'grid', placeItems: 'center', minHeight: 'calc(100dvh / var(--zs, 1))', textAlign: 'center', padding: 24, color: 'var(--text-muted, #889)' }}>
         <div>
           <p style={{ margin: '0 0 6px', fontWeight: 600 }}>Não foi possível carregar seu acesso.</p>
           <p style={{ margin: '0 0 14px', fontSize: 13 }}>Você continua autenticado. Verifique a conexão e tente novamente.</p>
@@ -133,7 +133,7 @@ function OrgProviderReviza({ children }: { children: ReactNode }) {
   }
   if (user && (!perfil || !perfil.ativo)) {
     return (
-      <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh', textAlign: 'center', padding: 24, color: 'var(--text-muted, #889)' }}>
+      <div style={{ display: 'grid', placeItems: 'center', minHeight: 'calc(100dvh / var(--zs, 1))', textAlign: 'center', padding: 24, color: 'var(--text-muted, #889)' }}>
         <div>
           <p style={{ margin: '0 0 6px', fontWeight: 600 }}>Seu acesso ainda não foi liberado.</p>
           <p style={{ margin: '0 0 14px', fontSize: 13 }}>Peça ao administrador para ativar o seu usuário.</p>
@@ -264,7 +264,7 @@ function OrgProviderAtenvo({ children }: { children: ReactNode }) {
 
   if (contexto === 'carregando') {
     return (
-      <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh', color: 'var(--text-muted, #889)' }}>
+      <div style={{ display: 'grid', placeItems: 'center', minHeight: 'calc(100dvh / var(--zs, 1))', color: 'var(--text-muted, #889)' }}>
         Carregando organização…
       </div>
     );
@@ -272,7 +272,7 @@ function OrgProviderAtenvo({ children }: { children: ReactNode }) {
   // Auth OK mas a carga do contexto falhou (RLS/rede) — NÃO é senha e NÃO é "sem organização".
   if (contexto === 'erro') {
     return (
-      <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh', textAlign: 'center', padding: 24, color: 'var(--text-muted, #889)' }}>
+      <div style={{ display: 'grid', placeItems: 'center', minHeight: 'calc(100dvh / var(--zs, 1))', textAlign: 'center', padding: 24, color: 'var(--text-muted, #889)' }}>
         <div>
           <p style={{ margin: '0 0 6px', fontWeight: 600 }}>Não foi possível carregar sua organização.</p>
           <p style={{ margin: '0 0 14px', fontSize: 13 }}>Você continua autenticado. Verifique a conexão e tente novamente.</p>
@@ -285,7 +285,7 @@ function OrgProviderAtenvo({ children }: { children: ReactNode }) {
   if (contexto === 'convite_pendente' || contexto === 'acesso_inativo') {
     const msg = contexto === 'convite_pendente' ? 'Seu convite ainda não foi ativado.' : 'Seu acesso a esta organização está inativo.';
     return (
-      <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh', textAlign: 'center', padding: 24, color: 'var(--text-muted, #889)' }}>
+      <div style={{ display: 'grid', placeItems: 'center', minHeight: 'calc(100dvh / var(--zs, 1))', textAlign: 'center', padding: 24, color: 'var(--text-muted, #889)' }}>
         <div>
           <p style={{ margin: '0 0 6px', fontWeight: 600 }}>{msg}</p>
           <p style={{ margin: '0 0 14px', fontSize: 13 }}>Fale com o administrador da organização.</p>

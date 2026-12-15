@@ -707,7 +707,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   /* Trava o scroll da JANELA sob o shell (bug do dono: deep-links conversa↔kanban
      disparavam scrollIntoView que rolava o body — topbar sumia, o toast de
      notificação aparecia cortado e sobrava faixa branca embaixo). O app é um
-     layout fixo de 100vh; a janela nunca deve rolar. */
+     layout fixo de calc(100vh / var(--zs, 1)); a janela nunca deve rolar. */
   useEffect(() => {
     const html = document.documentElement, body = document.body;
     const prev = [html.style.overflow, body.style.overflow] as const;

@@ -7,7 +7,7 @@
    ============================================================ */
 
 /* --- moldura do app ----------------------------------------- */
-.v2.app-v2 { position: relative; height: 100dvh; overflow: hidden; }
+.v2.app-v2 { position: relative; height: calc(100dvh / var(--zs, 1)); overflow: hidden; }
 /* CONTRASTE (dono 21/10): a barra flutuante destaca do resto — escuro = cápsula
    PRETO FORTE sobre conteúdo CINZA; claro = cápsula BRANCA sobre um branco
    ACINZENTADO. --sb-cor é a cor sólida da cápsula (aros de pontos e avatar

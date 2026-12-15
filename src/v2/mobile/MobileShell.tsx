@@ -33,7 +33,7 @@ export default function MobileShell() {
   // iOS/Safari: o teclado NÃO encolhe o layout viewport (interactive-widget é
   // Chromium-only) — espelha a altura REAL visível (visualViewport) em --m-alt e
   // desfaz o "pan" automático do WebKit, para o composer ficar acima do teclado.
-  // No Chrome/Android o viewport já encolhe sozinho e --m-alt ≈ 100dvh (inócuo).
+  // No Chrome/Android o viewport já encolhe sozinho e --m-alt ≈ calc(100dvh / var(--zs, 1)) (inócuo).
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
