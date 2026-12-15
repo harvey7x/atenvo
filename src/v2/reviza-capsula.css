@@ -459,6 +459,9 @@ html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#
 .v2 :is(.ct-carr-ic, .d5-carr-ic, .wa-carr-ic, .kb-carr-ic):has(.alc) { display: grid !important; place-items: center; width: auto !important; height: auto !important;
   margin-bottom: 16px !important; background: none !important; border: 0 !important; box-shadow: none !important; }
 .v2 :is(.ct-carr-barra, .d5-carr-barra, .wa-carr-barra, .kb-carr-barra) > i { background: var(--cap-acento, var(--azul)) !important; }
+/* 14/12 (dono): o anel pulsante ANTIGO do WhatsApp ficava em volta do carregamento da Allana — os dois um em cima do outro */
+html:root .v2 :is(.ct-carr, .d5-carr, .wa-carr, .kb-carr) :is(.ct-carr-ic, .d5-carr-ic, .wa-carr-ic, .kb-carr-ic):has(.alc)::after,
+html:root .v2 :is(.ct-carr, .d5-carr, .wa-carr, .kb-carr) :is(.ct-carr-ic, .d5-carr-ic, .wa-carr-ic, .kb-carr-ic):has(.alc)::before { content: none !important; animation: none !important; display: none !important; }
 /* a tela abrindo pela primeira vez (o pedaço do código ainda chegando) */
 .alc-tela { display: grid; place-items: center; min-height: 60vh; animation: alc-tela-entra .3s ease .18s both; }
 .alc-tela > div { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 13px; color: var(--txt-2); }
