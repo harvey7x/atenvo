@@ -75,6 +75,9 @@ import { BalaoAllanaCanto } from './BalaoAllanaCanto';
    Sidebar" (dono 12/11) — BarraAlfa.tsx. O Atenvo (fora daqui) segue com a cápsula flutuante. */
 // 28/11 (dono): o Atenvo tem o visual do Reviza (barra, moldura, fonte) sempre — só o logo e o nome são do Atenvo
 const ALFA = true;
+/* 15/12 (dono: "tira aquela fala da Iris no começo do dia, a gente não vai mais usar ela"): o bom dia falado
+   não abre mais sozinho, não gera voz (sem gasto) e sai do menu. Para religar: false. */
+const BOM_DIA_DESLIGADO = true;
 function IcBomDia() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m10 8 6 4-6 4z" /></svg>; }
 // FORMATO CÁPSULA (dono 14/12, igual à Reviza): trilho escuro em cápsula + topo em pílulas + Início (lib/capsulaAlfa.ts)
 const CAPSULA = ALFA && lerCapsula();
@@ -769,7 +772,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const modoBomDia = useModoBomDia();
   const gestorBomDia = modoBomDia === 'gestor';
   const [bomDia, setBomDia] = useState<TelaBomDia | null>(() => {
-    if (!user?.id || new Date().getHours() >= HORA_FIM_DIA) return null;
+    if (BOM_DIA_DESLIGADO || !user?.id || new Date().getHours() >= HORA_FIM_DIA) return null;
     const m = momentoDevido(user.id);
     return m ? { momento: m, dia: hojeLocal() } : null;
   });
@@ -781,7 +784,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const preparoBomDiaRef = useRef({ org: '', nome: '' });
   useEffect(() => {
     const uid = user?.id;
-    if (!uid) return;
+    if (!uid || BOM_DIA_DESLIGADO) return;
     const gestor = modoBomDia === 'gestor';
     const modoConhecido = modoBomDia !== null;
     let vivo = true;
@@ -1562,7 +1565,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
                           <IcConta /><span>Minha conta</span>
                         </button>
                       )}
-                      {!isRevizaMode && (
+                      {!isRevizaMode && !BOM_DIA_DESLIGADO && (
                         <button type="button" role="menuitem" className="um-item" onClick={() => {
                           setMenuUsuario(false);
                           bomDiaNoInicioRef.current = false;
@@ -1571,7 +1574,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
                         }}><IcBomDia /><span>Ouvir o bom dia</span></button>
                       )}
                       {/* a apresentação de lançamento (dono 30/10): SÓ o perfil gestor e SÓ por aqui — não abre sozinha */}
-                      {!isRevizaMode && gestorBomDia && (
+                      {!isRevizaMode && !BOM_DIA_DESLIGADO && gestorBomDia && (
                         <button type="button" role="menuitem" className="um-item" onClick={() => {
                           setMenuUsuario(false);
                           bomDiaNoInicioRef.current = false;
@@ -1658,7 +1661,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
         <AvisoAtualizacao />
         {/* Atenvo: intro do dia (bom dia) e os avisos que aparecem em qualquer página */}
         <BomDia
-          aberta={bomDia !== null && !!user?.id && !!currentOrg?.id}
+          aberta={!BOM_DIA_DESLIGADO && bomDia !== null && !!user?.id && !!currentOrg?.id}
           momento={bomDia?.momento ?? 'manha'}
           apresentacao={!!bomDia?.apresentacao}
           dia={bomDia?.dia ?? ''}
