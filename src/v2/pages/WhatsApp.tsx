@@ -811,7 +811,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   };
 
   /* ---------- dados satélites ---------- */
-  const slaQ = useSlaAlertas();
+  const slaQ = useSlaAlertas({ esperar: WA_REAL && contacts.length === 0 });   // 14/12: depois que a lista pintou
   const slaPorConversa = useMemo(() => indexPorChave(slaQ.data?.itens ?? [], 'conversa_id'), [slaQ.data]);
   /* Radar de Atendimento: selos por conversa — aviso (negociação OU cliente fechado), pedido do
      gestor e ligar — + o "Era de X" do repasse. Aviso é PESSOAL: só o dono do cliente vê, nem o

@@ -425,10 +425,11 @@ const LOTE_ALVO = 100;   // ≤ 200 pedidos; 100 UUIDs mantêm a URL longe do te
 /** CELULAR: quantas conversas ativas (as mais recentes) a lista carrega. */
 const TETO_CEL = 400;
 async function etapasDosContatos(orgId: string, contatoIds: string[], signal?: AbortSignal | null): Promise<Map<string, EtapaContato>> {
-  const linhas: OppLinha[] = [];
-  for (let i = 0; i < contatoIds.length; i += LOTE_ALVO) {
-    const lote = contatoIds.slice(i, i + LOTE_ALVO);
-    const parte = await buscarKeyset<OppLinha>(
+  // 14/12 (dono: "faz ficar mais rápido"): os lotes vão JUNTOS (antes um atrás do outro: 4 idas e voltas
+  // em fila na abertura). Mesma consulta, mesmo resultado; só a espera encolhe.
+  const lotes: string[][] = [];
+  for (let i = 0; i < contatoIds.length; i += LOTE_ALVO) lotes.push(contatoIds.slice(i, i + LOTE_ALVO));
+  const partes = await Promise.all(lotes.map((lote) => buscarKeyset<OppLinha>(
       (cursor, tam, sig) => {
         let q = supabase!
           .from('oportunidades')
@@ -443,17 +444,15 @@ async function etapasDosContatos(orgId: string, contatoIds: string[], signal?: A
       },
       (r) => r.id,
       { rotulo: 'oportunidades (alvo)', signal },
-    );
-    for (const l of parte) linhas.push(l);
-  }
-  return etapasDeOportunidades(linhas);
+    )));
+  return etapasDeOportunidades(partes.flat());
 }
 async function iaDasConversas(orgId: string, conversaIds: string[], signal?: AbortSignal | null): Promise<Map<string, IaEstadoLista>> {
   const map = new Map<string, IaEstadoLista>();
   const canais = await canaisComIa(orgId);
-  for (let i = 0; i < conversaIds.length; i += LOTE_ALVO) {
-    const lote = conversaIds.slice(i, i + LOTE_ALVO);
-    const parte = await buscarKeyset<RowIa>(
+  const lotes: string[][] = [];
+  for (let i = 0; i < conversaIds.length; i += LOTE_ALVO) lotes.push(conversaIds.slice(i, i + LOTE_ALVO));
+  const partes = await Promise.all(lotes.map((lote) => buscarKeyset<RowIa>(
       (cursor, tam, sig) => {
         let q = supabase!
           .from('ia_sessoes')
@@ -468,9 +467,8 @@ async function iaDasConversas(orgId: string, conversaIds: string[], signal?: Abo
       },
       (r) => r.conversa_id,
       { rotulo: 'ia_sessoes (alvo)', signal },
-    );
-    for (const r of parte) if (r.conversa_id) map.set(r.conversa_id, iaDaLinha(r, canais));
-  }
+    )));
+  for (const r of partes.flat()) if (r.conversa_id) map.set(r.conversa_id, iaDaLinha(r, canais));
   return map;
 }
 
@@ -719,12 +717,21 @@ export function useWaConversations() {
         // etapa e a IA só delas — uma consulta, segundos. Conversas mais antigas chegam pelo realtime quando
         // o cliente escreve (busca-alvo) ou pelo deep-link; a aba Arquivadas fica vazia no celular.
         const cel = ehCelular();
-        const etapasPromise = cel ? Promise.resolve(new Map<string, EtapaContato>()) : etapasPorContato(orgId, signal);   // dispara junto; espera depois do fetch principal
-        const iaPromise = cel ? Promise.resolve(new Map<string, IaEstadoLista>()) : iaSessoesPorConversa(orgId, signal);   // idem: estado da IA/bot por conversa (fetch paralelo)
-        // abortados, os satélites rejeitam: marca como tratado p/ não virar "unhandled rejection"
-        // se a cadeia principal lançar antes de chegar ao await deles
-        etapasPromise.catch(() => undefined);
-        iaPromise.catch(() => undefined);
+        // 14/12: na partida a frio do computador os satélites COMPLETOS (todas as oportunidades e sessões de IA da
+        // org, várias páginas) só partem DEPOIS que a etapa 0 pintou a lista — antes disputavam a internet com ela
+        // e a tela ficava no "Carregando" bem mais tempo (com internet fraca, dezenas de segundos).
+        const primeiraCarga = qc.getQueryData(['wa-conversas', orgId]) === undefined;
+        let etapasPromise: Promise<Map<string, EtapaContato>> = Promise.resolve(new Map());
+        let iaPromise: Promise<Map<string, IaEstadoLista>> = Promise.resolve(new Map());
+        const dispararSatelites = () => {
+          etapasPromise = etapasPorContato(orgId, signal);   // dispara junto; espera depois do fetch principal
+          iaPromise = iaSessoesPorConversa(orgId, signal);   // idem: estado da IA/bot por conversa (fetch paralelo)
+          // abortados, os satélites rejeitam: marca como tratado p/ não virar "unhandled rejection"
+          // se a cadeia principal lançar antes de chegar ao await deles
+          etapasPromise.catch(() => undefined);
+          iaPromise.catch(() => undefined);
+        };
+        if (!cel && !primeiraCarga) dispararSatelites();
         // Select e embeds (só a última mensagem real + a última de qualquer tipo, não mais as 10
         // últimas): ver SELECT_CONVERSAS / consultaListaConversas — fonte única, também da busca-alvo.
         // PAGINAÇÃO (18/09): sem paginar, o PostgREST corta em 1000 linhas (db-max-rows) — com 2,6k+
@@ -809,6 +816,7 @@ export function useWaConversations() {
           } catch (e) {
             if (ehAbortado(e)) throw e;
           }
+          dispararSatelites();   // 14/12: a lista já está na tela; agora sim o resto
           // ABERTURA EM DUAS ETAPAS (dono 27/11: "faz a abertura mais rápida"): na CAF, 31% das conversas
           // estão ARQUIVADAS (2.431 de 6.770) e ninguém precisa delas para começar a atender. Partida a
           // frio: 1) só as ATIVAS, 6 faixas por vez, e a lista vai para a tela NA HORA (setQueryData: o

@@ -12,13 +12,15 @@ const VAZIO: SlaAlertasResumo = { total: 0, imediatos: 0, criticos: 0, vermelhos
     de JSON por chamada na aba de admin/supervisor) para no máximo ~30s de antecedência num alerta novo.
     Sem canal realtime: este hook é montado em vários componentes ao mesmo tempo (barra/sino/Inbox/
     Kanban) e um canal de topic único (sla-<org>) colidiria (.on após subscribe). O refetch cobre. */
-export function useSlaAlertas() {
+export function useSlaAlertas(opts?: { esperar?: boolean }) {
   const { currentOrg } = useOrg();
   const orgId = currentOrg.id;
 
   const query = useQuery({
     queryKey: ['sla-alertas', orgId],
-    enabled: SLA_REAL && !!orgId,
+    // 14/12: a resposta é grande (milhares de alertas ativos, alguns MB); quem pede `esperar` (o WhatsApp na
+    // abertura) só baixa depois que a própria tela pintou — não disputa a internet com a lista de conversas
+    enabled: SLA_REAL && !!orgId && !opts?.esperar,
     staleTime: 110_000,
     refetchInterval: 120_000,          // backstop; o cron avalia a cada 2 min desde 04/12 (mesmo ritmo do dado)
     refetchOnWindowFocus: true,
