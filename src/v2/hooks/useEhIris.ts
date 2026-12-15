@@ -24,7 +24,10 @@ export type IrisLinha = {
 export function useIrisCarteira() {
   const { user } = useAuth();
   const { currentOrg } = useOrg();
-  const permitido = !!user?.id && IRIS_USUARIOS.has(user.id);
+  // 14/12 (dono: "pare a íris de vez" + "limpa tudo que atrasa"): a aba Iris não consulta mais o banco
+  // (era 2,7 s a cada minuto, na abertura do WhatsApp inclusive). Para voltar: tirar o `IRIS_DESLIGADA &&`.
+  const IRIS_DESLIGADA = true;
+  const permitido = !IRIS_DESLIGADA && !!user?.id && IRIS_USUARIOS.has(user.id);
   const q = useQuery({
     queryKey: ['iris-carteira', currentOrg.id],
     enabled: permitido,
