@@ -691,7 +691,7 @@ html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-conv { container-type: inline-s
     html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-hetapa { max-width: 150px; }
   }
   @container wa-conv (max-width: 640px) {
-    html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir :is(.wa-transferir, .wa-arquivar, .wa-fila, .ib2[title^="Modo de foco"]) { display: none; }
+    html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir :is(.wa-transferir, .wa-arquivar, .wa-ver-planilha, .ib2[title^="Modo de foco"]) { display: none; }
     html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg .wa-ctopo .dir .wa-hetapa { max-width: 120px; }
   }
 }

@@ -1770,7 +1770,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                 {/* dono 12/11: "pode remover o IA ligada, eu preciso de um botão de abrir na fila, que vai abrir na ficha
                     do cliente" — o ligar/desligar a IA foi para o menu ⋮ */}
                 {acessoFila === true && current.contatoId && (
-                  <BotaoMini className="wa-acao wa-fila" title="Ver o cliente na Planilha de clientes" aria-label="Ver na planilha"
+                  <BotaoMini className="wa-acao wa-ver-planilha" title="Ver o cliente na Planilha de clientes" aria-label="Ver na planilha"
                     onClick={() => nav('/fila-iris?cliente=' + encodeURIComponent(current.contatoId!))}><IcFila /><span className="rot">Ver na planilha</span></BotaoMini>
                 )}
                 {!ctxAberto && <BotaoMini className="wa-dados-desk wa-acao wa-dados" title="Abrir painel de dados do contato" aria-label="Abrir painel de dados do contato" onClick={() => setCtxAberto(true)}><IcPainelDados /><span className="rot">Dados</span></BotaoMini>}
