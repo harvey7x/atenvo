@@ -86,13 +86,16 @@ const icPasta = {
 type Pasta = { pasta: string; rotulo: string; icone: ReactNode; filhos: string[] };
 type Secao = { rotulo: string; itens: (string | Pasta)[] };
 const ARVORE: Secao[] = [
-  // Atendimento
+  // Atendimento (dono 14/12, 2ª: "a parte de inteligência pode remover toda… automação tu vai tirar; pendências e
+  // remarketing removem; a planilha de clientes tem que ficar nas vendas, e a agenda também")
   { rotulo: 'Atendimento', itens: ['whatsapp', 'pos-venda',
-    { pasta: 'vendas', rotulo: 'Vendas', icone: icPasta.vendas, filhos: ['kanban', 'contatos', 'planilha-clientes', 'presenciais'] },
-    { pasta: 'equipe', rotulo: 'Equipe', icone: icPasta.equipe, filhos: ['agenda', 'tarefas', 'chat-equipe', 'scripts'] }] },
+    { pasta: 'vendas', rotulo: 'Vendas', icone: icPasta.vendas, filhos: ['kanban', 'contatos', 'planilha-clientes', 'fila-iris', 'presenciais', 'agenda'] },
+    { pasta: 'time', rotulo: 'Equipe', icone: icPasta.equipe, filhos: ['tarefas', 'chat-equipe', 'scripts'] }] },
+  // Automações só na Reviza (no Atenvo saíram do menu); some sozinho onde não há os itens
   { rotulo: 'Inteligência', itens: [
     { pasta: 'automacoes', rotulo: 'Automações', icone: icPasta.auto, filhos: ['agendamentos', 'automacoes/sequencias', 'automacoes/palavras', 'automacoes/formularios', 'automacoes/disparos'] }] },
-  { rotulo: 'Gestão', itens: ['dashboard',
+  // Gestão: Dashboard e Painel da Equipe (antes o Painel caía solto no fim do menu — era o "bugado")
+  { rotulo: 'Gestão', itens: ['dashboard', 'equipe',
     { pasta: 'ferramentas', rotulo: 'Ferramentas', icone: icPasta.ferramentas, filhos: ['ferramentas/unificador', 'ferramentas/conversor', 'ferramentas/coletor-inss'] }, 'novidades'] },
   // Cobranças
   { rotulo: 'Visão geral', itens: ['cobrancas/painel', 'cobrancas/atendentes'] },

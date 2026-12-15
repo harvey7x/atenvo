@@ -131,8 +131,7 @@ const GRUPOS: GrupoNav[] = [
       { slug: 'whatsapp', rotulo: 'WhatsApp' }, // o nome que o dono usou ao pedir o Atendimento (11/11)
       // Pós-venda (dono 21/11): os clientes FECHADOS num atendimento próprio, fora da lista do WhatsApp
       { slug: 'pos-venda', rotulo: 'Pós-venda' },
-      // Remarketing (dono 28/11): o painel e as conversas do Henrique — só no Atenvo (o Henrique não existe na Reviza)
-      ...(!isRevizaMode ? [{ slug: 'remarketing', rotulo: 'Remarketing' }] : []),
+      // Remarketing saiu do menu (dono 14/12: "remarket remove")
       // Fila da Iris (dono 11/11): só para quem está liberado em fila_iris_config (os 5 atendentes + Murilo)
       // dono 28/11: a Fila saiu de cena; a mesma rota mostra a Planilha de clientes
       { slug: 'fila-iris', rotulo: 'Planilha de clientes', fila: true },
@@ -151,7 +150,8 @@ const GRUPOS: GrupoNav[] = [
   // por enquanto a tela e o plano da ligação (nada ligado de verdade); só com o recurso 'allana', só o administrador
   ...(isRevizaMode && temRecurso('allana') ? [{ rotulo: 'Atendente virtual', itens: [{ slug: 'allana', rotulo: 'Allana', admin: true }] }] : []),
   // Automações (26/11, como no sistema que a Reviza usava antes): Mensagens agendadas, Sequências e Automação por palavras
-  ...(temRecurso('automacoes') ? [{
+  // dono 14/12: no Atenvo as automações saem do menu ("automação tu vai tirar"); a Reviza segue com elas
+  ...(isRevizaMode && temRecurso('automacoes') ? [{
     rotulo: 'Automações',
     itens: [
       { slug: 'agendamentos', rotulo: 'Mensagens agendadas' },
@@ -161,11 +161,7 @@ const GRUPOS: GrupoNav[] = [
       ...(temRecurso('disparos') ? [{ slug: 'automacoes/disparos', rotulo: 'Disparos', admin: true }] : []),
     ],
   }] : []),
-  {
-    // o que acontece com o cliente DEPOIS do primeiro atendimento (Atenvo)
-    rotulo: 'Acompanhamento',
-    itens: [{ slug: 'pendencias', rotulo: 'Pendências' }],
-  },
+  // Pendências saiu do menu (dono 14/12: "as pendências remove")
   {
     rotulo: 'Gestão',
     itens: [
