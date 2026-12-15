@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useBuscaContatos } from '@/data/contatos';
 import {
   PRES_REAL, diaSP, diaTxt, horaTxt, instanteSP, textoPresencial, usePresenciais, useMarcarPresencial,
-  useRemarcarPresencial, useDesmarcarPresencial, useComparecimentoPresencial, type Comparecimento, type Presencial, type StatusAviso,
+  useRemarcarPresencial, useDesmarcarPresencial, useComparecimentoPresencial, avisoFaltou, type ResultadoComparecimento, type Comparecimento, type Presencial, type StatusAviso,
 } from '@/data/presenciais';
 import {
   BadgeStatus, BotaoMini, BotaoPrimario, BotaoSec, CardVidro, ConfirmDialogV2, EstadoErro, EstadoVazio,
@@ -228,9 +228,10 @@ export default function Presenciais() {
   async function marcarComparecimento(p: Presencial, valor: Comparecimento) {
     const novo: Comparecimento = p.comparecimento === valor ? null : valor; // clicar de novo desfaz
     try {
+      let r: ResultadoComparecimento | null = demo && novo === 'faltou' ? { lana: 'vai_chamar', motivo: null } : null;
       if (demo) setSeed((s) => s.map((x) => x.id === p.id ? { ...x, comparecimento: novo, comparecimentoPor: novo ? eu : null } : x));
-      else await comparecer.mutateAsync({ id: p.id, valor: novo });
-      if (novo) setAviso({ tom: 'ok', texto: novo === 'veio' ? `${p.clienteNome} compareceu.` : `${p.clienteNome} não compareceu — entrou na lista para o remarketing.` });
+      else r = await comparecer.mutateAsync({ id: p.id, valor: novo });
+      if (novo) setAviso({ tom: 'ok', texto: novo === 'veio' ? `${p.clienteNome} compareceu.` : avisoFaltou(p.clienteNome, r) });
     } catch (e) { setAviso({ tom: 'erro', texto: (e as Error).message }); }
   }
 
@@ -392,6 +393,7 @@ export default function Presenciais() {
                               Compareceu
                             </button>
                             <button type="button" className={p.comparecimento === 'faltou' ? 'on erro' : 'erro'} aria-pressed={p.comparecimento === 'faltou'}
+                              title="A Lana chama o cliente no WhatsApp para saber o motivo e remarcar"
                               onClick={() => marcarComparecimento(p, 'faltou')} disabled={comparecer.isPending}>
                               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
                               Não compareceu

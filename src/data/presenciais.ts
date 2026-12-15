@@ -180,18 +180,39 @@ export function useDesmarcarPresencial() {
   });
 }
 
+/** O que acontece depois do "não compareceu": a Lana vai chamar, já chamou, ou não chama (e o motivo). */
+export interface ResultadoComparecimento { lana: 'vai_chamar' | 'ja_chamou' | 'nao' | null; motivo: string | null }
+
+/** Texto do aviso depois de marcar "não compareceu". */
+export function avisoFaltou(nome: string, r: ResultadoComparecimento | null): string {
+  if (r?.lana === 'vai_chamar') return `${nome} não compareceu. A Lana vai chamar no WhatsApp em alguns minutos para saber o motivo e remarcar.`;
+  if (r?.lana === 'ja_chamou') return `${nome} não compareceu. A Lana já chamou o cliente.`;
+  const porque: Record<string, string> = {
+    sem_conversa: 'o cliente não tem conversa no WhatsApp',
+    cliente_reservado: 'o cliente é do Matheus',
+    opt_out: 'o cliente pediu para não receber mensagens',
+    ponte_desligada: 'a Lana está desligada',
+    desligado: 'a chamada automática está desligada',
+  };
+  const m = r?.motivo ? porque[r.motivo] : null;
+  return m ? `${nome} não compareceu. A Lana não vai chamar: ${m}.` : `${nome} não compareceu — entrou na lista para o remarketing.`;
+}
+
 /** Marca se o cliente veio ao presencial (ou desfaz, com null). Precisa da migração 157 no banco da Reviza. */
 export function useComparecimentoPresencial() {
   const invalidar = useInvalidar();
   return useMutation({
-    mutationFn: async (a: { id: string; valor: Comparecimento }) => {
-      const { error } = await supabase!.rpc('presencial_comparecimento', { p_id: a.id, p_valor: a.valor });
+    mutationFn: async (a: { id: string; valor: Comparecimento }): Promise<ResultadoComparecimento> => {
+      const { data, error } = await supabase!.rpc('presencial_comparecimento', { p_id: a.id, p_valor: a.valor });
       if (error) {
         if (/presencial_comparecimento|function .* does not exist|schema cache/i.test(error.message)) {
           throw new Error('O banco ainda não foi atualizado para guardar quem compareceu. Peça para atualizar o sistema.');
         }
         throw new Error(erroPresencial(error.message));
       }
+      // Atenvo (dono 15/12): "não compareceu" → a Lana chama o cliente. Banco antigo/Reviza devolvem vazio.
+      const r = (data ?? null) as { lana?: string; motivo?: string } | null;
+      return { lana: (r?.lana as ResultadoComparecimento['lana']) ?? null, motivo: r?.motivo ?? null };
     },
     onSuccess: invalidar,
   });
