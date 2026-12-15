@@ -27,7 +27,9 @@ import { Vigia } from './dashboardV5/Vigia';
 import { AnunciosAba, AnunciosAbaSkeleton } from './dashboardV5/AnunciosAba';
 import { AoVivoAba, AoVivoAbaSkeleton } from './dashboardV5/AoVivoAba';
 import { TempoResposta } from './dashboardV5/TempoResposta';
+import { Destaque } from './dashboardV5/Destaque';
 import './dashboardV5/dashboardV5.css';
+import { AllanaCarregando } from '../components/MascoteAllana';
 
 /* ------------------------------------------------------------------
    Dashboard v5 em ABAS (12/11) — pedido do dono: "dividir em telas":
@@ -80,7 +82,7 @@ function CarregandoDash() {
   return (
     <div className="d5-carr" role="status" aria-live="polite" data-carregando-proprio>
       <div className="d5-carr-caixa">
-        <span className="d5-carr-ic" aria-hidden><i /><i /><i /><i /></span>
+        <span className="d5-carr-ic" aria-hidden><AllanaCarregando /></span>
         <strong>Carregando o Dashboard</strong>
         <span className="d5-carr-txt">Calculando as entradas, os fechados e o desempenho da equipe. Só um instante.</span>
         <span className="d5-carr-barra"><i /></span>
@@ -204,6 +206,8 @@ export default function DashboardV2() {
 
             {/* os 4 números do topo como cards de métrica com gráfico (dono 14/11), no período do topo;
                 os de antes (Kpis) ficam só para o esqueleto da primeira carga */}
+            {/* 14/12: o topo no desenho da Allana (frase, número grande, barras e o que chama atenção) */}
+            {!carregando && <Destaque d={d} hoje={hoje} rotuloPeriodo={rotuloPeriodoV5(preset, periodo, hoje)} umDia={preset === 'hoje'} />}
             {carregando ? <KpisSkeleton /> : <KpisCartoes k={d.kpis} ant={d.kpisAnterior} comparacao={comparacao} periodo={periodo} hoje={hoje} rotuloPeriodo={rotuloPeriodoV5(preset, periodo, hoje)} />}
 
             <div className="d5-linha2">

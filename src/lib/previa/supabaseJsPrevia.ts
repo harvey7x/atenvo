@@ -8,6 +8,8 @@ import { montarSeloPrevia } from './selo';
 
 // antes de qualquer tela: nenhuma chamada sai da prévia, e o selo "dados fictícios" fica à vista
 bloquearRede();
-montarSeloPrevia();
+// dono 14/12: "tirar aquele negócio laranja que tá ali embaixo" → o selo da prévia não aparece mais.
+// (o "Ver como" continua em window.__previa.verComo, só para testes)
+void montarSeloPrevia;
 
 export const createClient = (..._ignorados: unknown[]) => criarSupabasePrevia();

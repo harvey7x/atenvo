@@ -19,6 +19,9 @@ const TZ = 'America/Sao_Paulo';
 export type StatusPresencial = 'marcado' | 'desmarcado';
 /** Situação do último aviso no grupo: pendente (na fila), enviado, incerto, falhou, bloqueado. */
 export type StatusAviso = 'pendente' | 'enviando' | 'enviado' | 'incerto' | 'falhou' | 'bloqueado' | null;
+/** Se o cliente veio ou não (dono 14/12: "marcar quem compareceu e quem não compareceu… para fazer remarketing
+    depois com quem não compareceu"). null = ainda não marcado. Coluna nova: migração 157 (supabase-reviza). */
+export type Comparecimento = 'veio' | 'faltou' | null;
 
 export interface Presencial {
   id: string;
@@ -31,6 +34,9 @@ export interface Presencial {
   marcadoPor: string | null;   // nome
   conversaId: string | null;
   aviso: StatusAviso;
+  comparecimento: Comparecimento;
+  /** quem marcou se veio ou não (nome) */
+  comparecimentoPor?: string | null;
 }
 
 /* ---------- textos (prévia; a fonte é o banco) ---------- */
@@ -100,6 +106,7 @@ export function erroPresencial(msg: string): string {
   if (m.includes('presencial_desmarcado')) return 'Este presencial já foi desmarcado.';
   if (m.includes('contato_nao_encontrado')) return 'Cliente não encontrado.';
   if (m.includes('sem_permissao')) return 'Você não tem permissão para isso.';
+  if (m.includes('ainda_nao_chegou')) return 'Só dá para marcar se o cliente veio perto da hora do presencial.';
   return msg || 'Não deu certo. Tente de novo.';
 }
 
@@ -108,6 +115,7 @@ export function erroPresencial(msg: string): string {
 interface DbPresencial {
   id: string; contato_id: string; cliente_nome: string; telefone: string | null; quando: string;
   observacao: string | null; status: StatusPresencial; marcado_por: string | null; conversa_id: string | null; aviso: StatusAviso;
+  comparecimento?: Comparecimento; comparecimento_por?: string | null;
 }
 
 export function usePresenciais(iniISO: string, fimISO: string) {
@@ -122,6 +130,7 @@ export function usePresenciais(iniISO: string, fimISO: string) {
       return ((data ?? []) as DbPresencial[]).map((r) => ({
         id: r.id, contatoId: r.contato_id, clienteNome: r.cliente_nome, telefone: r.telefone, quando: r.quando,
         observacao: r.observacao, status: r.status, marcadoPor: r.marcado_por, conversaId: r.conversa_id, aviso: r.aviso,
+        comparecimento: r.comparecimento ?? null, comparecimentoPor: r.comparecimento_por ?? null,
       }));
     },
   });
@@ -166,6 +175,23 @@ export function useDesmarcarPresencial() {
     mutationFn: async (id: string) => {
       const { error } = await supabase!.rpc('presencial_desmarcar', { p_id: id });
       if (error) throw new Error(erroPresencial(error.message));
+    },
+    onSuccess: invalidar,
+  });
+}
+
+/** Marca se o cliente veio ao presencial (ou desfaz, com null). Precisa da migração 157 no banco da Reviza. */
+export function useComparecimentoPresencial() {
+  const invalidar = useInvalidar();
+  return useMutation({
+    mutationFn: async (a: { id: string; valor: Comparecimento }) => {
+      const { error } = await supabase!.rpc('presencial_comparecimento', { p_id: a.id, p_valor: a.valor });
+      if (error) {
+        if (/presencial_comparecimento|function .* does not exist|schema cache/i.test(error.message)) {
+          throw new Error('O banco ainda não foi atualizado para guardar quem compareceu. Peça para atualizar o sistema.');
+        }
+        throw new Error(erroPresencial(error.message));
+      }
     },
     onSuccess: invalidar,
   });

@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import './carregandoTela.css';
+import { AllanaCarregando } from './MascoteAllana';
 
 const TITULO: [RegExp, string, string][] = [
   [/^\/whatsapp/, 'Carregando as conversas', 'Buscando as conversas e as últimas mensagens.'],
@@ -55,7 +56,7 @@ export function CarregandoTela() {
   return (
     <div className="ct-carr" role="status" aria-live="polite">
       <div className="ct-carr-caixa">
-        <span className="ct-carr-ic" aria-hidden><i /><i /><i /><i /></span>
+        <span className="ct-carr-ic" aria-hidden><AllanaCarregando /></span>
         <strong>{t}</strong>
         <span className="ct-carr-txt">{d ? d + ' ' : ''}Só um instante.</span>
         <span className="ct-carr-barra"><i /></span>

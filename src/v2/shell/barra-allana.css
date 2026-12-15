@@ -1,0 +1,151 @@
+/* =====================================================================
+   BARRA IGUAL À DA ALLANA (dono 14/12: "copie realmente como a barra da Allana é").
+   Medidas tiradas de allana-ia/src/styles/noir.css + branco.css (tema claro):
+   pílula preta 64 → 268, marca no alto (símbolo + nome), itens de 40px em pílula,
+   item aberto numa pílula na cor de destaque, rótulo 13.5px, pé com Buscar e a conta.
+   E quando a barra abre (mouse ou alfinete) o conteúdo anda para o lado e volta ao fechar (data-cap-fixa).
+   ===================================================================== */
+html[data-capsula] .v2 .cap-barra { width: 64px; }
+html[data-capsula] .v2 .cap-barra[data-x="1"] { width: 268px; }
+html[data-capsula] .v2 .cap-clip { padding: 10px; gap: 2px; }
+
+/* a marca: símbolo do Atenvo e, aberta, o nome — sem caixa tracejada */
+html[data-capsula] .v2 .cap-logo { height: 48px; width: 248px; padding-left: 8px; gap: 10px; text-decoration: none; }
+html[data-capsula] .v2 .cap-logo-q { width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: #FFFFFF; }
+html[data-capsula] .v2 .cap-logo:hover .cap-logo-q { transform: none; filter: drop-shadow(0 0 10px rgba(var(--cap-acento-rgb), .55)); }
+html[data-capsula] .v2 .cap-logo.tem .cap-logo-q { background: #FFFFFF; border-radius: 8px; }
+html[data-capsula] .v2 .cap-logo-q img { padding: 2px; }
+html[data-capsula] .v2 .cap-marca-tx { font-size: 19px; font-weight: 600; letter-spacing: -.03em; color: #FFFFFF; }
+
+/* a troca de área: como o seletor de empresa da Allana */
+html[data-capsula] .v2 .cap-amb { margin: 2px 0 8px; }
+
+/* os itens: pílulas de 40px, rótulo 13.5 */
+html[data-capsula] .v2 .cap-trilho { gap: 1px; }
+html[data-capsula] .v2 .cap-i { height: 40px; width: 44px; padding: 0 13px; border-radius: 999px; font-size: 13.5px; font-weight: 450; color: rgba(255, 255, 255, .62); }
+html[data-capsula] .v2 .cap-barra[data-x="1"] .cap-i { width: 248px; }
+html[data-capsula] .v2 .cap-i.on { font-weight: 550; }
+html[data-capsula] .v2 .cap-i:hover .cap-ico { transform: scale(1.12) rotate(-4deg); }
+html[data-capsula] .v2 :is(.cap-luz, .cap-realce) { height: 40px; border-radius: 999px; }
+html[data-capsula] .v2 .cap-luz {
+  background: var(--cap-acento);
+  box-shadow: 0 0 0 4px rgba(var(--cap-acento-rgb), .14), 0 8px 20px -6px rgba(var(--cap-acento-rgb), .55);
+}
+html[data-capsula] .v2 .cap-realce { background: rgba(255, 255, 255, .07); }
+html[data-capsula] .v2 .cap-n { top: 2px; left: 26px; }
+html[data-capsula] .v2 .cap-barra[data-x="1"] .cap-n { top: 11px; }
+html[data-capsula] .v2 .cap-sep { height: 26px; padding: 0 0 5px 12px; }
+html[data-capsula] .v2 .cap-sep span { font-size: 12px; }
+html[data-capsula] .v2 .cap-barra[data-x="0"] .cap-sep { height: 15px; }
+html[data-capsula] .v2 .cap-i.cap-sub { height: 34px; font-size: 13px; }
+
+/* o pé: Buscar e a conta (o tema já fica no topo, como na Allana) */
+html[data-capsula] .v2 .cap-pe .cap-pe-tema { display: none; }
+html[data-capsula] .v2 .cap-eu-bt { height: 46px; }
+html[data-capsula] .v2 .cap-av { width: 30px; height: 30px; font-size: 12px; font-weight: 650; }
+
+/* telas baixas: itens mais compactos, como na Allana */
+@media (max-height: 1000px) {
+  html[data-capsula] .v2 .cap-i, html[data-capsula] .v2 :is(.cap-luz, .cap-realce) { height: 34px; }
+  html[data-capsula] .v2 .cap-n { top: -1px; }
+  html[data-capsula] .v2 .cap-barra[data-x="1"] .cap-n { top: 8px; }
+  html[data-capsula] .v2 .cap-i.cap-agente { height: 40px; }
+}
+@media (max-height: 760px) {
+  html[data-capsula] .v2 .cap-i, html[data-capsula] .v2 :is(.cap-luz, .cap-realce) { height: 30px; }
+}
+
+/* o conteúdo acompanha a barra no mesmo ritmo */
+
+/* ===================== 14/12 (2): LOGO DA ALLANA + O JEITO FLUIDO DA ALLANA =====================
+   A Allana anima com MOLAS (framer-motion): largura da barra (420/38/0.9), a pílula do item aberto (460/36)
+   e o realce do mouse (600/44). Aqui as mesmas molas viram curvas CSS linear() (calculadas da física da mola). */
+html[data-capsula] {
+  --mola-largura: linear(0, 0.0255, 0.0823, 0.1569, 0.2398, 0.3244, 0.4067, 0.4840, 0.5550, 0.6189, 0.6756, 0.7253, 0.7686, 0.8059, 0.8378, 0.8650, 0.8880, 0.9073, 0.9236, 0.9371, 0.9484, 0.9578, 0.9655, 0.9719, 0.9772, 0.9815, 0.9850, 0.9879, 0.9902, 0.9921, 0.9937, 0.9949, 0.9959, 0.9968, 0.9974, 0.9979, 0.9984, 0.9987, 0.9990, 0.9992, 0.9994, 0.9995, 1);
+  --mola-marca: linear(0, 0.0278, 0.0911, 0.1755, 0.2701, 0.3671, 0.4614, 0.5494, 0.6292, 0.6998, 0.7610, 0.8130, 0.8565, 0.8923, 0.9213, 0.9443, 0.9624, 0.9762, 0.9865, 0.9941, 0.9995, 1.0031, 1.0054, 1.0066, 1.0072, 1.0072, 1.0069, 1.0064, 1.0058, 1.0051, 1.0044, 1.0037, 1.0031, 1.0025, 1.0020, 1.0016, 1.0012, 1.0009, 1.0007, 1.0005, 1.0004, 1);
+  --mola-realce: linear(0, 0.0250, 0.0809, 0.1554, 0.2395, 0.3264, 0.4119, 0.4928, 0.5675, 0.6350, 0.6950, 0.7474, 0.7928, 0.8315, 0.8643, 0.8917, 0.9144, 0.9331, 0.9483, 0.9606, 0.9704, 0.9782, 0.9843, 0.9890, 0.9926, 0.9953, 0.9973, 0.9988, 0.9998, 1.0005, 1.0009, 1.0012, 1.0013, 1.0013, 1.0013, 1.0012, 1.0011, 1.0010, 1.0009, 1.0008, 1.0007, 1.0006, 1);
+}
+/* a logo da Allana: 25px de altura; fechada mostra só o símbolo (33px), aberta a logo inteira (124px) */
+html[data-capsula] .v2 .cap-logo { padding-left: 6px; }
+html[data-capsula] .v2 .cap-marca { display: block; height: 25px; width: 33px; overflow: hidden; flex: none; transition: width .44s var(--mola-largura); }
+html[data-capsula] .v2 .cap-barra[data-x="1"] .cap-marca { width: 124px; }
+html[data-capsula] .v2 .cap-marca img { display: block; height: 25px; width: auto; max-width: none; transition: filter .4s; }
+html[data-capsula] .v2 .cap-logo:hover .cap-marca img { filter: drop-shadow(0 0 10px rgba(201, 214, 255, .55)); }
+
+/* a barra abre e fecha na mola, e o conteúdo vai junto, no mesmo ritmo */
+html[data-capsula] .v2 .cap-barra { transition: width .44s var(--mola-largura), transform .32s var(--cap-ease), box-shadow .4s ease; }
+html[data-capsula] .v2 .cap-barra .cap-i { transition: color .18s ease, width .44s var(--mola-largura); }
+/* os nomes entram um atrás do outro (16ms entre eles, como na Allana) */
+html[data-capsula] .v2 .cap-barra[data-x="1"] .cap-fade { transition-delay: calc(40ms + var(--i, 0) * 16ms); }
+/* a pílula do item aberto desliza com a mola (com o "quiquezinho" no fim); o realce segue o mouse */
+html[data-capsula] .v2 .cap-realce { transition: transform .38s var(--mola-realce), height .38s var(--mola-realce), width .44s var(--mola-largura), opacity .15s ease; }
+
+/* a tela entra como na Allana: sobe 14px, cresce de 0.992 e aparece em 0.42s */
+@keyframes allana-pagina { from { opacity: 0; transform: translateY(14px) scale(.992); } to { opacity: 1; transform: none; } }
+html:root[data-capsula][data-capsula] .v2 .pagina.pg-entra,
+html:root[data-perf][data-capsula][data-capsula] .v2 .pagina.pg-entra,
+html:root[data-perf][data-capsula][data-capsula] .v2 .pagina.pg-entra.cheia { animation: allana-pagina .42s cubic-bezier(.16, 1, .3, 1) backwards !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-capsula] .v2 :is(.cap-barra, .cap-i, .cap-luz, .cap-realce, .cap-marca, .p-app) { transition: none !important; }
+  html:root[data-capsula][data-capsula] .v2 .pagina.pg-entra { animation: none !important; }
+}
+
+/* ===================== 14/12 (3): logo que acompanha a cor do sistema + empurrão leve =====================
+   A logo da Allana em duas camadas: o branco ("Allana") e a parte colorida (o símbolo em degradê e o "IA"),
+   que é pintada com a cor de destaque escolhida em "Cores e logo". */
+html[data-capsula] .v2 .cap-marca-l { position: relative; display: block; width: 121px; height: 25px; transition: filter .4s; }
+html[data-capsula] .v2 .cap-marca-l::before, html[data-capsula] .v2 .cap-marca-l::after {
+  content: ''; position: absolute; inset: 0;
+  -webkit-mask: var(--m) no-repeat 0 0 / 100% 100%; mask: var(--m) no-repeat 0 0 / 100% 100%;
+}
+html[data-capsula] .v2 .cap-marca-l::before { --m: url('/brand/allana-logo-branco.png'); background: #FFFFFF; }
+html[data-capsula] .v2 .cap-marca-l::after { --m: url('/brand/allana-logo-cor.png'); background: var(--cap-acento); transition: background-color .4s ease; }
+html[data-capsula] .v2 .cap-logo:hover .cap-marca-l { filter: drop-shadow(0 0 10px rgba(var(--cap-acento-rgb), .55)); }
+
+/* o empurrão: o espaço muda de uma vez (sem animar o padding, que recalcula a tela a cada quadro)
+   e o conteúdo desliza por transform (BarraCapsula.tsx). Nada vaza para o lado durante o deslize. */
+html[data-capsula] .v2 .p-app[data-barra="capsula"] { transition: none; overflow-x: clip; }
+/* a barra só recalcula a si mesma ao abrir */
+html[data-capsula] .v2 .cap-barra { contain: layout style; }
+
+/* ===================== 14/12 (4): tudo mais fluido =====================
+   a marca do item aberto agora anda por uma mola em JavaScript (BarraCapsula.tsx) que persegue o item:
+   aqui ela não tem transição própria (senão as duas brigam) — só o aparecer/sumir. */
+html[data-capsula] .v2 .cap-luz { transition: opacity .2s ease !important; will-change: transform; }
+/* o texto do item escurece quando a marca CHEGA nele (não antes, sobre o preto) */
+html[data-capsula] .v2 .cap-barra .cap-i { transition: color .2s ease, width .44s var(--mola-largura); }
+html[data-capsula] .v2 .cap-barra .cap-i.on { transition: color .22s ease .1s, width .44s var(--mola-largura); }
+/* as pastas abrem e fecham na mesma mola da barra */
+html[data-capsula] .v2 .cap-pasta-filhos { transition: grid-template-rows .44s var(--mola-largura); }
+html[data-capsula] .v2 .cap-pasta-seta { transition: transform .44s var(--mola-marca), opacity .18s ease; }
+
+/* ---- animações que ficam rodando sem parar: nada de repintar sombra a cada quadro (pesa em PC simples).
+   Mesmo efeito, feito com opacidade e escala (a placa de vídeo faz sozinha). ---- */
+/* o número da barra: o "pulso" vira um anel que cresce e some */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3):not(#cap4) .v2 .cap-n { animation: none; }
+html[data-capsula] .v2 .cap-n::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(var(--cap-acento-rgb), .55);
+  animation: atv-anel 2.4s cubic-bezier(.2, .7, .3, 1) infinite;
+}
+@keyframes atv-anel { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(1.55); opacity: 0; } }
+/* a Allana do canto: o brilho verde respira por opacidade (a sombra fica parada) */
+.v2 .cp-orbe { animation: cp-orbe-leve 3.4s ease-in-out infinite; }
+.v2 .cp-orbe::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 30px -2px rgba(var(--allana-verde-rgb), .75); opacity: 0;
+  animation: cp-orbe-brilho 3.4s ease-in-out infinite;
+}
+@keyframes cp-orbe-leve { 50% { transform: translateY(-2px); } }
+@keyframes cp-orbe-brilho { 50% { opacity: 1; } }
+/* o "olho" do Dashboard */
+.v2 .d5-dest-olho i { position: relative; animation: none; }
+.v2 .d5-dest-olho i::after {
+  content: ''; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+  background: rgba(var(--cap-acento-rgb, 181, 226, 78), .25);
+  animation: atv-anel 2.4s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-capsula] .v2 .cap-n::after, .v2 .cp-orbe, .v2 .cp-orbe::after, .v2 .d5-dest-olho i::after { animation: none; }
+}

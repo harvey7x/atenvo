@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { telaDaAllana } from '../lib/naAllana';
 import { useNavigate } from 'react-router-dom';
 import { useOrg } from '@/context/OrgContext';
 import {
@@ -459,9 +460,11 @@ function FichaContato({ contato, demo, extras, bloqueado, cobSituacao, agsOrg, a
           <div className="bb">
             <BotaoSec onClick={aoAbrirConversa}>Abrir conversa</BotaoSec>
             {/* affordance de MENSAGEM: bloqueada com motivo quando em opt-out — regra inviolável */}
-            <BotaoSec disabled={bloqueado} title={bloqueado ? 'Contato marcado como não incomodar — mensagens bloqueadas.' : undefined} onClick={aoAgendar}>
-              Agendar mensagem
-            </BotaoSec>
+            {!telaDaAllana('/agendamentos') && (
+              <BotaoSec disabled={bloqueado} title={bloqueado ? 'Contato marcado como não incomodar — mensagens bloqueadas.' : undefined} onClick={aoAgendar}>
+                Agendar mensagem
+              </BotaoSec>
+            )}
           </div>
           {bloqueado && <div className="fx-hint">Mensagens bloqueadas: este contato pediu para não ser incomodado.</div>}
         </div>

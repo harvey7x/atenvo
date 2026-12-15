@@ -19,7 +19,7 @@ export function MolduraAcesso({ children }: { children: ReactNode }) {
       <div className="grao" />
       <header className="lg-topo">
         <MarcaQuadro />
-        <span className="lg-topo-nome">Reviza CRM</span>
+        <span className="lg-topo-nome">Atenvo</span>
       </header>
       {/* 21/11 — o acesso com a MESMA cara do sistema: à esquerda a marca sobre o preto (como a barra
           lateral), à direita o painel claro com o formulário (como o palco). Sem a moldura, o painel
@@ -30,12 +30,12 @@ export function MolduraAcesso({ children }: { children: ReactNode }) {
           <i className="lg-painel-fio" aria-hidden />
           <p className="lg-painel-tit">Plataforma de Atendimento e Gestão</p>
           {/* a linha dos ambientes só anuncia o que esta instalação tem (config/recursos.ts) */}
-          {temRecurso('atendimento') && <p className="lg-painel-amb"><span>Cobranças</span><span>Atendimento</span></p>}
+          {temRecurso('atendimento') && <p className="lg-painel-amb"><span>Atendimento</span><span>Configurações</span></p>}
         </div>
       </aside>
       <main className="lg-palco">{children}</main>
       <footer className="lg-rodape">
-        © {new Date().getFullYear()} Reviza CRM{versao ? <> · <span className="num">versão {versao}</span></> : null}
+        © {new Date().getFullYear()} Atenvo{versao ? <> · <span className="num">versão {versao}</span></> : null}
       </footer>
     </div>
   );

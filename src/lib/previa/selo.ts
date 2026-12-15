@@ -6,7 +6,7 @@
    e a foto ampliada. Em janela estreita ele não cobre a busca: vai para o vão entre a busca e os botões
    do topo e, se nem assim couber, encolhe (só "Prévia · Ver como"). */
 import { ambientesDoPerfil, ROTULO_AMBIENTE } from '@/v2/data/modulos';
-import { lerMoldura, salvarMoldura } from '@/v2/lib/molduraAlfa';
+import { lerCapsula, salvarCapsula } from '@/v2/lib/capsulaAlfa';
 import { NOVIDADES, NOVIDADES_VERSAO } from './novidades';
 
 const ESCONDE = '.gp-raiz.gp-cheia, .veu, .veu-drawer, .pal-veu, .fz-zoom, .ba-veu';
@@ -17,7 +17,7 @@ const api = () => (window as unknown as { __previa?: ApiPrevia }).__previa;
 const ambientesTxt = (p: PerfilPrevia) => ambientesDoPerfil(p.papel, p.modulos).map((a) => ROTULO_AMBIENTE[a]).join(' e ');
 
 const CSS = `
-#selo-previa{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:8px;
+#selo-previa{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:8px;
   white-space:nowrap;padding:4px 5px 4px 12px;border-radius:999px;font:500 11px/1.2 'Instrument Sans Variable','Instrument Sans',system-ui,sans-serif;
   letter-spacing:.02em;color:rgba(244,131,73,.95);background:rgba(10,11,13,.78);border:1px solid rgba(244,131,73,.35);
   backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.25);transition:opacity .15s ease,visibility .15s}
@@ -28,7 +28,7 @@ body:has(${ESCONDE}) #selo-previa{opacity:0;visibility:hidden}
 #selo-previa .sp-ver:focus-visible{outline:2px solid rgba(244,131,73,.8);outline-offset:2px}
 #selo-previa .sp-ver b{font-weight:650;color:#fff}
 #selo-previa .sp-seta{width:10px;height:10px;opacity:.75}
-#selo-previa .sp-menu{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);min-width:300px;max-height:min(70vh,520px);overflow:auto;
+#selo-previa .sp-menu{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);min-width:300px;max-height:min(70vh,520px);overflow:auto;
   padding:6px;border-radius:14px;background:rgba(16,17,20,.97);border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 40px rgba(0,0,0,.45)}
 #selo-previa .sp-menu[hidden]{display:none}
 #selo-previa .sp-cab{padding:8px 10px 6px;color:rgba(255,255,255,.55);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em}
@@ -47,7 +47,7 @@ body:has(${ESCONDE}) #selo-previa{opacity:0;visibility:hidden}
 #selo-previa .sp-ad button:focus-visible{outline:2px solid rgba(244,131,73,.8);outline-offset:2px}
 #selo-previa.sp-curto .sp-ad{display:none}
 #selo-previa.sp-curto .sp-fict,#selo-previa.sp-curto .sp-ver b{display:none}
-@media (max-width:640px){#selo-previa .sp-fict,#selo-previa .sp-ver b,#selo-previa .sp-ad{display:none}#selo-previa{top:12px}#selo-previa .sp-menu{min-width:260px}}
+@media (max-width:640px){#selo-previa .sp-fict,#selo-previa .sp-ver b,#selo-previa .sp-ad{display:none}#selo-previa{bottom:12px}#selo-previa .sp-menu{min-width:260px}}
 @media (prefers-reduced-motion:reduce){#selo-previa{transition:none}}
 #selo-previa .sp-nov{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;color:#08090a;
   background:rgba(244,131,73,.95);font:inherit;font-weight:650;letter-spacing:.01em}
@@ -55,7 +55,7 @@ body:has(${ESCONDE}) #selo-previa{opacity:0;visibility:hidden}
 #selo-previa .sp-nov:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #selo-previa .sp-nov i{font-style:normal;display:inline-flex;min-width:16px;height:16px;align-items:center;justify-content:center;border-radius:999px;
   background:#08090a;color:#4C8DFF;font-size:10px}
-#novidades-previa{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:2147483001;width:min(440px,calc(100vw - 32px));
+#novidades-previa{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:2147483001;width:min(440px,calc(100vw - 32px));
   max-height:min(78vh,640px);overflow:auto;padding:14px;border-radius:16px;background:rgba(16,17,20,.98);border:1px solid rgba(255,255,255,.1);
   box-shadow:0 24px 50px rgba(0,0,0,.5);color:#f3f4f6;font:400 12.5px/1.45 'Instrument Sans Variable','Instrument Sans',system-ui,sans-serif}
 #novidades-previa[hidden]{display:none}
@@ -104,13 +104,14 @@ export function montarSeloPrevia(): void {
     ad.className = 'sp-ad';
     ad.setAttribute('role', 'group');
     ad.setAttribute('aria-label', 'Comparar o visual');
-    const marcarAD = () => ad.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === '1') === lerMoldura())));
+    // 14/12: compara o FORMATO NOVO (cápsula) com o de antes (grafite)
+    const marcarAD = () => ad.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === '1') === lerCapsula())));
     for (const [v, rot] of [['0', 'Antes'], ['1', 'Depois']] as const) {
       const b = document.createElement('button');
       b.type = 'button'; b.dataset.v = v; b.textContent = rot;
-      b.title = v === '1' ? 'Com a moldura preta' : 'Como estava antes da moldura preta';
+      b.title = v === '1' ? 'O formato novo (cápsula)' : 'Como estava antes do formato novo';
       // recarrega: quem não escolheu tema abre no claro com a moldura e no escuro sem ela
-      b.addEventListener('click', () => { if ((v === '1') === lerMoldura()) return; salvarMoldura(v === '1'); marcarAD(); location.reload(); });
+      b.addEventListener('click', () => { if ((v === '1') === lerCapsula()) return; salvarCapsula(v === '1'); marcarAD(); location.reload(); });
       ad.append(b);
     }
     marcarAD();

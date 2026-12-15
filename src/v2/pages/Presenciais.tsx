@@ -4,13 +4,14 @@ import { useAuth } from '@/context/AuthContext';
 import { useBuscaContatos } from '@/data/contatos';
 import {
   PRES_REAL, diaSP, diaTxt, horaTxt, instanteSP, textoPresencial, usePresenciais, useMarcarPresencial,
-  useRemarcarPresencial, useDesmarcarPresencial, type Presencial, type StatusAviso,
+  useRemarcarPresencial, useDesmarcarPresencial, useComparecimentoPresencial, type Comparecimento, type Presencial, type StatusAviso,
 } from '@/data/presenciais';
 import {
-  BadgeStatus, BotaoMini, BotaoPrimario, BotaoSec, CardCab, CardVidro, ConfirmDialogV2, EstadoErro, EstadoVazio,
+  BadgeStatus, BotaoMini, BotaoPrimario, BotaoSec, CardVidro, ConfirmDialogV2, EstadoErro, EstadoVazio,
   Input, ModalV2, Skeleton, type TomStatus,
 } from '../components';
 import { formatarTelefone } from '../lib/telefone';
+import { Segmentado } from '../components/Segmentado';
 import './presenciais.css';
 
 /* setas de traço do mês (no lugar de ‹ › em texto) */
@@ -70,19 +71,54 @@ const CLIENTES_DEMO = [
   { id: 'demo-c2', nome: 'Maria Souza', telefone: '5551999990002' },
   { id: 'demo-c3', nome: 'Dorvalino Severo', telefone: '5551999990003' },
   { id: 'demo-c4', nome: 'Rosangela Pereira', telefone: '5551999990004' },
+  { id: 'demo-c5', nome: 'Ivone Cardoso', telefone: '5551999990005' },
+  { id: 'demo-c6', nome: 'Sebastião Nunes', telefone: '5551999990006' },
+  { id: 'demo-c7', nome: 'Terezinha Alves', telefone: '5551999990007' },
+  { id: 'demo-c8', nome: 'José Carlos Ferreira', telefone: '5551999990008' },
+  { id: 'demo-c9', nome: 'Neusa Martins', telefone: '5551999990009' },
+  { id: 'demo-c10', nome: 'Antônio Pereira Lima', telefone: '5551999990010' },
+  { id: 'demo-c11', nome: 'Aparecida Rocha', telefone: '5551999990011' },
+  { id: 'demo-c12', nome: 'Lourdes Bittencourt', telefone: '5551999990012' },
 ];
 function seedDemo(): Presencial[] {
   const hoje = hojeSP();
-  const mk = (i: number, dia: string, hora: string, por: string, aviso: StatusAviso, status: Presencial['status'] = 'marcado'): Presencial => ({
-    id: `demo-p${i}`, contatoId: CLIENTES_DEMO[i % 4].id, clienteNome: CLIENTES_DEMO[i % 4].nome, telefone: CLIENTES_DEMO[i % 4].telefone,
-    quando: instanteSP(dia, hora), observacao: i === 0 ? 'Traz os extratos do banco' : null, status, marcadoPor: por, conversaId: null, aviso,
+  const mk = (i: number, dia: string, hora: string, por: string, aviso: StatusAviso, status: Presencial['status'] = 'marcado', comparecimento: Comparecimento = null): Presencial => ({
+    id: `demo-p${i}`, contatoId: CLIENTES_DEMO[i % CLIENTES_DEMO.length].id, clienteNome: CLIENTES_DEMO[i % CLIENTES_DEMO.length].nome, telefone: CLIENTES_DEMO[i % CLIENTES_DEMO.length].telefone,
+    quando: instanteSP(dia, hora), observacao: i === 0 ? 'Traz os extratos do banco' : i === 5 ? 'Vem com a filha' : null, status, marcadoPor: por, conversaId: null, aviso,
+    comparecimento, comparecimentoPor: comparecimento ? por : null,
   });
   return [
+    mk(6, addDia(hoje, -6), '10:00', 'Juliana', 'enviado', 'marcado', 'veio'),
+    mk(7, addDia(hoje, -5), '15:00', 'Isadora', 'enviado', 'marcado', 'faltou'),
+    mk(8, addDia(hoje, -3), '09:30', 'Giovana', 'enviado', 'marcado', 'veio'),
+    mk(9, addDia(hoje, -2), '14:00', 'Juliana', 'enviado', 'marcado', 'faltou'),
+    mk(10, addDia(hoje, -1), '11:00', 'Isadora', 'enviado', 'marcado', 'veio'),
+    mk(11, addDia(hoje, -1), '16:00', 'Giovana', 'enviado', 'marcado', null),
+    mk(5, hoje, '09:00', 'Giovana', 'enviado'),
     mk(0, hoje, '14:00', 'Isadora', 'enviado'),
     mk(1, hoje, '16:30', 'Juliana', 'enviado'),
     mk(2, addDia(hoje, 2), '10:00', 'Matheus', 'enviado'),
+    mk(4, addDia(hoje, 3), '15:30', 'Juliana', 'enviado'),
     mk(3, addDia(hoje, 5), '09:30', 'Isadora', 'enviado', 'desmarcado'),
   ];
+}
+
+const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join('');
+/** "daqui a 2 h", "há 40 min", "agora" */
+function relativo(iso: string): string {
+  const min = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+  const abs = Math.abs(min);
+  const t = abs < 60 ? `${abs} min` : abs < 60 * 24 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} dia${Math.round(abs / 1440) > 1 ? 's' : ''}`;
+  if (abs < 5) return 'agora';
+  return min > 0 ? `daqui a ${t}` : `há ${t}`;
+}
+/** já dá para marcar se veio: passou da hora (ou está a menos de 2 h dela) */
+const daParaMarcar = (p: Presencial) => p.status === 'marcado' && new Date(p.quando).getTime() <= Date.now() + 2 * 3600_000;
+function baixarCsv(nome: string, linhas: string[][]) {
+  const csv = '\ufeff' + linhas.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = nome; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
 type Aviso = { tom: 'ok' | 'erro'; texto: string } | null;
@@ -141,7 +177,7 @@ export default function Presenciais() {
         if (seed.some((p) => p.contatoId === cliente.id && p.status === 'marcado' && p.quando >= new Date().toISOString())) {
           throw new Error('Este cliente já tem um presencial marcado. Use "Remarcar" nele.');
         }
-        setSeed((s) => [...s, { id: `demo-${Date.now()}`, contatoId: cliente.id, clienteNome: cliente.nome, telefone: cliente.telefone, quando, observacao: obs || null, status: 'marcado', marcadoPor: eu, conversaId: null, aviso: 'enviado' }]);
+        setSeed((s) => [...s, { id: `demo-${Date.now()}`, contatoId: cliente.id, clienteNome: cliente.nome, telefone: cliente.telefone, quando, observacao: obs || null, status: 'marcado', marcadoPor: eu, conversaId: null, aviso: 'enviado', comparecimento: null }]);
       } else {
         await marcar.mutateAsync({ contatoId: cliente.id, quando, observacao: obs });
       }
@@ -187,20 +223,57 @@ export default function Presenciais() {
     setDesmarcando(null);
   }
 
+  /* ---- compareceu / não compareceu ---- */
+  const comparecer = useComparecimentoPresencial();
+  async function marcarComparecimento(p: Presencial, valor: Comparecimento) {
+    const novo: Comparecimento = p.comparecimento === valor ? null : valor; // clicar de novo desfaz
+    try {
+      if (demo) setSeed((s) => s.map((x) => x.id === p.id ? { ...x, comparecimento: novo, comparecimentoPor: novo ? eu : null } : x));
+      else await comparecer.mutateAsync({ id: p.id, valor: novo });
+      if (novo) setAviso({ tom: 'ok', texto: novo === 'veio' ? `${p.clienteNome} compareceu.` : `${p.clienteNome} não compareceu — entrou na lista para o remarketing.` });
+    } catch (e) { setAviso({ tom: 'erro', texto: (e as Error).message }); }
+  }
+
+  const [aba, setAba] = useState<'dia' | 'faltaram'>('dia');
+  const doMes = useMemo(() => lista.filter((p) => p.status === 'marcado' && diaSP(p.quando).slice(0, 7) === mes), [lista, mes]);
+  const nums = useMemo(() => {
+    const agora = Date.now(); const em7 = agora + 7 * 86400_000;
+    const veio = doMes.filter((p) => p.comparecimento === 'veio').length;
+    const faltou = doMes.filter((p) => p.comparecimento === 'faltou').length;
+    return {
+      hoje: lista.filter((p) => p.status === 'marcado' && diaSP(p.quando) === hoje).length,
+      proximos: lista.filter((p) => p.status === 'marcado' && new Date(p.quando).getTime() > agora && new Date(p.quando).getTime() <= em7).length,
+      veio, faltou,
+      taxa: veio + faltou ? Math.round((veio / (veio + faltou)) * 100) : null,
+      pendentes: doMes.filter((p) => p.comparecimento == null && new Date(p.quando).getTime() < agora).length,
+    };
+  }, [lista, doMes, hoje]);
+  const faltosos = useMemo(() => doMes.filter((p) => p.comparecimento === 'faltou').sort((x, y) => y.quando.localeCompare(x.quando)), [doMes]);
+  function exportarFaltosos() {
+    baixarCsv(`presenciais-nao-compareceram-${mes}.csv`, [
+      ['Cliente', 'Telefone', 'Dia', 'Horário', 'Marcado por', 'Observação'],
+      ...faltosos.map((p) => [p.clienteNome, p.telefone ? formatarTelefone(p.telefone) : '', diaTxt(p.quando), horaTxt(p.quando), p.marcadoPor ?? '', p.observacao ?? '']),
+    ]);
+  }
+
   const [a, m] = mes.split('-').map(Number);
   const mudarMes = (n: number) => { const d = new Date(Date.UTC(a, m - 1 + n, 1)); setMes(d.toISOString().slice(0, 7)); };
   const futuro = (p: Presencial) => p.status === 'marcado' && new Date(p.quando).getTime() > Date.now();
 
   return (
     <>
-      <div className="ph sobe">
+      <header className="pr-cab sobe">
         <div>
+          <span className="pr-olho"><i aria-hidden />Presenciais · {MESES[m - 1]} de {a}</span>
           <h2 title="Ao marcar, o grupo DOCUMENTOS é avisado; no dia, às 8h, sai o lembrete.">Presenciais</h2>
+          <p>Quem vem ao escritório, a hora certinha e quem realmente compareceu.</p>
         </div>
         <div className="acoes">
+          <Segmentado<'dia' | 'faltaram'> rotulo="Ver" valor={aba} aoMudar={setAba}
+            opcoes={[{ valor: 'dia', rotulo: 'Agenda' }, { valor: 'faltaram', rotulo: `Não compareceram${nums.faltou ? ` · ${nums.faltou}` : ''}` }]} />
           <BotaoPrimario onClick={() => abrirNovo()}>＋ Marcar presencial</BotaoPrimario>
         </div>
-      </div>
+      </header>
 
       {aviso && (
         <div className={aviso.tom === 'erro' ? 'aviso-inline erro' : 'aviso-inline'} role="status">
@@ -209,74 +282,163 @@ export default function Presenciais() {
         </div>
       )}
 
+      <div className="pr-kpis sobe" style={{ animationDelay: '.04s' }}>
+        <button type="button" className="pr-kpi" onClick={() => { setAba('dia'); setDiaSel(hoje); setMes(hoje.slice(0, 7)); }}>
+          <span>Hoje</span><b className="num">{nums.hoje}</b><small>{nums.hoje === 1 ? 'presencial' : 'presenciais'}</small>
+        </button>
+        <div className="pr-kpi"><span>Próximos 7 dias</span><b className="num">{nums.proximos}</b><small>marcados</small></div>
+        <div className="pr-kpi ok"><span>Compareceram</span><b className="num">{nums.veio}</b><small>neste mês</small></div>
+        <button type="button" className="pr-kpi erro" onClick={() => setAba('faltaram')}>
+          <span>Não compareceram</span><b className="num">{nums.faltou}</b><small>ver a lista →</small>
+        </button>
+        <div className="pr-kpi"><span>Comparecimento</span><b className="num">{nums.taxa == null ? '—' : `${nums.taxa}%`}</b>
+          <small>{nums.pendentes ? `${nums.pendentes} sem marcar` : 'tudo marcado'}</small>
+          {nums.taxa != null && <i className="pr-barra" aria-hidden><i style={{ width: `${nums.taxa}%` }} /></i>}
+        </div>
+      </div>
+
       {!demo && q.isError ? (
         <CardVidro sobe><EstadoErro descricao="Houve uma falha ao buscar os presenciais." aoTentarDeNovo={() => q.refetch()} /></CardVidro>
+      ) : aba === 'faltaram' ? (
+        <CardVidro className="pr-faltas sobe" style={{ animationDelay: '.08s' }}>
+          <div className="pr-faltas-cab">
+            <div>
+              <h3>Não compareceram em {MESES[m - 1]}</h3>
+              <p>A lista para o remarketing: chame de novo, remarque ou baixe a planilha.</p>
+            </div>
+            <div className="pr-faltas-ac">
+              <BotaoMini className="pr-seta" onClick={() => mudarMes(-1)} aria-label="Mês anterior"><IcSeta esq /></BotaoMini>
+              <BotaoMini className="pr-seta" onClick={() => mudarMes(1)} aria-label="Próximo mês"><IcSeta /></BotaoMini>
+              <BotaoSec onClick={exportarFaltosos} disabled={!faltosos.length}>Baixar planilha (CSV)</BotaoSec>
+            </div>
+          </div>
+          {faltosos.length === 0 ? (
+            <EstadoVazio titulo="Ninguém faltou neste mês" descricao="Quando um cliente não comparecer, marque “Não compareceu” na agenda e ele aparece aqui." />
+          ) : (
+            <table className="mo-tab pr-tab">
+              <thead><tr><th className="ini">Cliente</th><th>Telefone</th><th>Era para vir</th><th>Marcado por</th><th className="d">Ações</th></tr></thead>
+              <tbody>
+                {faltosos.map((p) => (
+                  <tr key={p.id}>
+                    <td className="ini"><span className="pr-av" aria-hidden>{iniciais(p.clienteNome)}</span><b>{p.clienteNome}</b>{p.observacao && <small>{p.observacao}</small>}</td>
+                    <td className="num">{p.telefone ? formatarTelefone(p.telefone) : '—'}</td>
+                    <td>{tituloDia(diaSP(p.quando))}, <b className="num">{horaTxt(p.quando)}</b> <small>· {relativo(p.quando)}</small></td>
+                    <td>{p.marcadoPor ?? 'equipe'}</td>
+                    <td className="d"><div className="pr-acoes">
+                      {p.conversaId && <BotaoMini onClick={() => navigate(`/whatsapp?conversa=${p.conversaId}`)}>Chamar no WhatsApp</BotaoMini>}
+                      <BotaoMini onClick={() => abrirNovo(hoje)}>Marcar de novo</BotaoMini>
+                      <BotaoMini onClick={() => marcarComparecimento(p, 'veio')}>Na verdade veio</BotaoMini>
+                    </div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardVidro>
       ) : (
-        <div className="pr-grade sobe" style={{ animationDelay: '.06s' }}>
-          <CardVidro spot className="pr-cal">
-            <div className="pr-cal-cab">
-              <BotaoMini className="pr-seta" onClick={() => mudarMes(-1)} aria-label="Mês anterior" title="Mês anterior"><IcSeta esq /></BotaoMini>
-              <h3>{MESES[m - 1].charAt(0).toUpperCase() + MESES[m - 1].slice(1)} <span className="pr-ano num">{a}</span></h3>
-              <BotaoMini className="pr-seta" onClick={() => mudarMes(1)} aria-label="Próximo mês" title="Próximo mês"><IcSeta /></BotaoMini>
-              <BotaoMini className="pr-hoje" onClick={() => { setMes(hoje.slice(0, 7)); setDiaSel(hoje); }}>Hoje</BotaoMini>
+        <div className="pr-grade sobe" style={{ animationDelay: '.08s' }}>
+          <CardVidro className="pr-agenda">
+            <div className="pr-agenda-cab">
+              <div>
+                <h3>{diaSel === hoje ? 'Hoje' : tituloDia(diaSel).split(',')[0]}<span>{diaSel === hoje ? ` · ${tituloDia(diaSel)}` : tituloDia(diaSel).includes(',') ? ` · ${tituloDia(diaSel).split(',').slice(1).join(',').trim()}` : ''}</span></h3>
+                <p>{doDia.filter((p) => p.status === 'marcado').length || 'Nenhum'} {doDia.filter((p) => p.status === 'marcado').length === 1 ? 'presencial marcado' : 'presenciais marcados'}</p>
+              </div>
+              <div className="pr-agenda-nav">
+                <BotaoMini className="pr-seta" onClick={() => { const d = addDia(diaSel, -1); setDiaSel(d); setMes(d.slice(0, 7)); }} aria-label="Dia anterior"><IcSeta esq /></BotaoMini>
+                <BotaoMini onClick={() => { setDiaSel(hoje); setMes(hoje.slice(0, 7)); }}>Hoje</BotaoMini>
+                <BotaoMini className="pr-seta" onClick={() => { const d = addDia(diaSel, 1); setDiaSel(d); setMes(d.slice(0, 7)); }} aria-label="Próximo dia"><IcSeta /></BotaoMini>
+              </div>
             </div>
-            <div className="pr-semana">{SEMANA.map((s) => <span key={s}>{s}</span>)}</div>
-            <div className="pr-dias" role="grid" aria-label="Calendário">
-              {dias.map((d) => {
-                // dia de outro mês: casa vazia (sem número), como no Calendário da Cobrança
-                if (d.slice(0, 7) !== mes) return <span key={d} className="pr-dia fora" aria-hidden />;
-                const doDiaCal = (porDia.get(d) ?? []).filter((p) => p.status === 'marcado').sort((x, y) => x.quando.localeCompare(y.quando));
-                const marcados = doDiaCal.length;
-                const cls = ['pr-dia', d === hoje ? 'hoje' : '', d === diaSel ? 'sel' : '', marcados ? 'tem' : ''].filter(Boolean).join(' ');
-                return (
-                  <button key={d} type="button" className={cls} onClick={() => setDiaSel(d)} onDoubleClick={() => abrirNovo(d)}
-                    aria-label={`${tituloDia(d)}${marcados ? `, ${marcados} presencial${marcados > 1 ? 'is' : ''}` : ''}`} aria-pressed={d === diaSel}>
-                    <span className="pr-dia-n num">{Number(d.slice(8))}</span>
-                    {/* o agendamento dentro do dia ("14h Hernani"); passando de dois, "+N" */}
-                    {doDiaCal.slice(0, marcados > 2 ? 1 : 2).map((p) => (
-                      <span key={p.id} className="pr-dia-it"><b className="num">{horaTxt(p.quando)}</b> {p.clienteNome.split(' ')[0]}</span>
-                    ))}
-                    {marcados > 2 && <span className="pr-dia-mais num">+{marcados - 1}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </CardVidro>
-
-          <CardVidro className="pr-dia-lista">
-            <CardCab titulo={diaSel === hoje ? `Hoje · ${tituloDia(diaSel)}` : tituloDia(diaSel)} contador={doDia.filter((p) => p.status === 'marcado').length} />
             {!demo && q.isLoading ? (
-              <div style={{ padding: '6px 2px' }}><Skeleton largura="70%" /><Skeleton largura="50%" /></div>
+              <div style={{ padding: '18px' }}><Skeleton largura="70%" /><Skeleton largura="50%" /></div>
             ) : doDia.length === 0 ? (
               <EstadoVazio titulo="Nenhum presencial neste dia"
                 descricao="Marque um atendimento presencial e o grupo é avisado na hora."
                 acao={diaSel >= hoje ? { rotulo: '＋ Marcar neste dia', onClick: () => abrirNovo(diaSel) } : undefined} />
             ) : (
-              <ul className="pr-itens">
-                {doDia.map((p) => {
+              <ol className="pr-linha-tempo">
+                {doDia.map((p, k) => {
                   const av = p.aviso ? AVISO[p.aviso] : null;
+                  const est = p.status === 'desmarcado' ? 'desmarcado' : p.comparecimento ?? (daParaMarcar(p) ? 'marcar' : 'espera');
                   return (
-                    <li key={p.id} className={p.status === 'desmarcado' ? 'desmarcado' : ''}>
-                      <div className="pr-hora num">{horaTxt(p.quando)}</div>
-                      <div className="pr-info">
-                        <div className="nm">{p.clienteNome}</div>
-                        <div className="sub">marcado por {p.marcadoPor ?? 'equipe'}{p.telefone ? ` · ${formatarTelefone(p.telefone)}` : ''}</div>
+                    <li key={p.id} className={`pr-cartao est-${est}`} style={{ animationDelay: `${0.1 + k * 0.05}s` }}>
+                      <div className="pr-quando">
+                        <b className="num">{horaTxt(p.quando)}</b>
+                        <small>{p.status === 'desmarcado' ? 'desmarcado' : relativo(p.quando)}</small>
+                      </div>
+                      <div className="pr-corpo">
+                        <div className="pr-quem">
+                          <span className="pr-av" aria-hidden>{iniciais(p.clienteNome)}</span>
+                          <div>
+                            <div className="nm">{p.clienteNome}</div>
+                            <div className="sub">{p.telefone ? <span className="num">{formatarTelefone(p.telefone)}</span> : null}{p.telefone ? ' · ' : ''}marcado por {p.marcadoPor ?? 'equipe'}</div>
+                          </div>
+                        </div>
                         {p.observacao && <div className="obs">{p.observacao}</div>}
                         <div className="pr-selos">
-                          {p.status === 'desmarcado' ? <BadgeStatus tom="neutro">Desmarcado</BadgeStatus> : null}
-                          {av && <BadgeStatus tom={av.tom}>{av.rotulo}</BadgeStatus>}
+                          {p.status === 'desmarcado' && <BadgeStatus tom="neutro">Desmarcado</BadgeStatus>}
+                          {p.comparecimento === 'veio' && <BadgeStatus tom="ok">Compareceu{p.comparecimentoPor ? ` · marcado por ${p.comparecimentoPor}` : ''}</BadgeStatus>}
+                          {p.comparecimento === 'faltou' && <BadgeStatus tom="erro">Não compareceu{p.comparecimentoPor ? ` · marcado por ${p.comparecimentoPor}` : ''}</BadgeStatus>}
+                          {est === 'marcar' && <BadgeStatus tom="atencao">Marque se o cliente veio</BadgeStatus>}
+                          {av && p.status === 'marcado' && !p.comparecimento && <BadgeStatus tom={av.tom}>{av.rotulo}</BadgeStatus>}
                         </div>
                       </div>
-                      <div className="pr-acoes">
-                        {p.conversaId && <BotaoMini onClick={() => navigate(`/whatsapp?conversa=${p.conversaId}`)}>Conversa</BotaoMini>}
-                        {futuro(p) && <BotaoMini onClick={() => abrirRemarcar(p)}>Remarcar</BotaoMini>}
-                        {futuro(p) && <BotaoMini onClick={() => setDesmarcando(p)}>Desmarcar</BotaoMini>}
+                      <div className="pr-lado">
+                        {p.status === 'marcado' && daParaMarcar(p) && (
+                          <div className="pr-veio" role="group" aria-label={`${p.clienteNome} compareceu?`}>
+                            <button type="button" className={p.comparecimento === 'veio' ? 'on ok' : 'ok'} aria-pressed={p.comparecimento === 'veio'}
+                              onClick={() => marcarComparecimento(p, 'veio')} disabled={comparecer.isPending}>
+                              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                              Compareceu
+                            </button>
+                            <button type="button" className={p.comparecimento === 'faltou' ? 'on erro' : 'erro'} aria-pressed={p.comparecimento === 'faltou'}
+                              onClick={() => marcarComparecimento(p, 'faltou')} disabled={comparecer.isPending}>
+                              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+                              Não compareceu
+                            </button>
+                          </div>
+                        )}
+                        <div className="pr-acoes">
+                          {p.conversaId && <BotaoMini onClick={() => navigate(`/whatsapp?conversa=${p.conversaId}`)}>Conversa</BotaoMini>}
+                          {futuro(p) && <BotaoMini onClick={() => abrirRemarcar(p)}>Remarcar</BotaoMini>}
+                          {futuro(p) && <BotaoMini onClick={() => setDesmarcando(p)}>Desmarcar</BotaoMini>}
+                        </div>
                       </div>
                     </li>
                   );
                 })}
-              </ul>
+              </ol>
             )}
+          </CardVidro>
+
+          <CardVidro className="pr-cal">
+            <div className="pr-cal-cab">
+              <BotaoMini className="pr-seta" onClick={() => mudarMes(-1)} aria-label="Mês anterior" title="Mês anterior"><IcSeta esq /></BotaoMini>
+              <h3>{MESES[m - 1].charAt(0).toUpperCase() + MESES[m - 1].slice(1)} <span className="pr-ano num">{a}</span></h3>
+              <BotaoMini className="pr-seta" onClick={() => mudarMes(1)} aria-label="Próximo mês" title="Próximo mês"><IcSeta /></BotaoMini>
+            </div>
+            <div className="pr-semana">{SEMANA.map((x) => <span key={x}>{x.slice(0, 1)}</span>)}</div>
+            <div className="pr-dias" role="grid" aria-label="Calendário">
+              {dias.map((d) => {
+                if (d.slice(0, 7) !== mes) return <span key={d} className="pr-dia fora" aria-hidden />;
+                const doDiaCal = (porDia.get(d) ?? []).filter((p) => p.status === 'marcado');
+                const cls = ['pr-dia', d === hoje ? 'hoje' : '', d === diaSel ? 'sel' : '', doDiaCal.length ? 'tem' : ''].filter(Boolean).join(' ');
+                return (
+                  <button key={d} type="button" className={cls} onClick={() => setDiaSel(d)} onDoubleClick={() => abrirNovo(d)}
+                    aria-label={`${tituloDia(d)}${doDiaCal.length ? `, ${doDiaCal.length} presencial${doDiaCal.length > 1 ? 'is' : ''}` : ''}`} aria-pressed={d === diaSel}>
+                    <span className="pr-dia-n num">{Number(d.slice(8))}</span>
+                    {doDiaCal.length > 0 && (
+                      <span className="pr-pontos" aria-hidden>
+                        {doDiaCal.slice(0, 4).map((p) => <i key={p.id} className={p.comparecimento ?? ''} />)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="pr-legenda" aria-hidden>
+              <span><i /> marcado</span><span><i className="veio" /> compareceu</span><span><i className="faltou" /> não compareceu</span>
+            </div>
           </CardVidro>
         </div>
       )}

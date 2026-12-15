@@ -96,6 +96,7 @@ export function AudioRecorderV2({ disabled, onEnviar, permitirArquivo, rotuloEnv
   const correlationRef = useRef<string>('');            // correlation_id (observabilidade mínima)
   const diagRef = useRef<Record<string, unknown> | null>(null); // { correlation_id, origem, blob_mime, blob_size }
   const barRef = useRef<HTMLDivElement>(null);
+  const ondaRef = useRef<HTMLSpanElement>(null);
   const enviandoRef = useRef(false); // trava clique-duplo no envio
   const fileRef = useRef<HTMLInputElement>(null); // seleção de arquivo de áudio existente
   const montadoRef = useRef(true);    // desmontou enquanto o navegador pedia o microfone → solta o microfone
@@ -177,6 +178,8 @@ export function AudioRecorderV2({ disabled, onEnviar, permitirArquivo, rotuloEnv
         let peak = 0; for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i] - 128) / 128; if (v > peak) peak = v; }
         if (peak > maxNivelRef.current) maxNivelRef.current = peak;
         if (barRef.current) barRef.current.style.width = Math.min(100, Math.round(peak * 140)) + '%';
+        // 14/12: o nível também vai para as ondinhas da faixa "Gravando áudio"
+        if (ondaRef.current) ondaRef.current.style.setProperty('--nivel', Math.min(1, peak * 1.6).toFixed(2));
         rafRef.current = requestAnimationFrame(loop);
       };
       rafRef.current = requestAnimationFrame(loop);
@@ -442,9 +445,17 @@ export function AudioRecorderV2({ disabled, onEnviar, permitirArquivo, rotuloEnv
 
       {(estado === 'recording' || estado === 'paused') && (
         <>
-          <span className={'arec-dot' + (estado === 'recording' ? ' on' : '')} />
-          <span className="arec-timer">{mmss(seg)}{estado === 'paused' ? ' (pausado)' : ''}</span>
-          {!ehIOS() && <span className="arec-meter" title="Nível do microfone"><span ref={barRef} className="arec-meter-bar" /></span>}
+          {/* 14/12 (dono): "deixa aparecendo bonitinho que tá gravando o áudio" — a faixa vermelha com o ponto pulsando,
+              o rótulo, o tempo e as ondinhas que mexem com a voz */}
+          <span className={'arec-gravando' + (estado === 'paused' ? ' pausado' : '')} role="status" aria-live="polite">
+            <span className={'arec-dot' + (estado === 'recording' ? ' on' : '')} aria-hidden />
+            <span className="arec-rot">{estado === 'paused' ? 'Gravação pausada' : 'Gravando áudio'}</span>
+            <span className="arec-timer num">{mmss(seg)}</span>
+            <span className="arec-onda" ref={ondaRef} aria-hidden>
+              {Array.from({ length: 22 }, (_, i) => <i key={i} style={{ ['--k' as string]: String((i * 7) % 11 / 10) }} />)}
+            </span>
+          </span>
+          {!ehIOS() && <span className="arec-meter" title="Nível do microfone" hidden><span ref={barRef} className="arec-meter-bar" /></span>}
           {semSinalVivo && <span className="arec-erro">Sem sinal — fale ou troque o microfone</span>}
           {seletorMic || (nomeMic && <span className="arec-meta" title={nomeMic}>{nomeMic}</span>)}
           {estado === 'recording'

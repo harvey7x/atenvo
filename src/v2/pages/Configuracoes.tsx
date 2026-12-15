@@ -25,10 +25,12 @@ import { tempoCelula } from '../lib/tempo';
 import { formatarTelefone } from '../lib/telefone';
 import { assinarModoPerf, lerModoPerf, salvarModoPerf, type ModoPerf } from '../lib/perf';
 import {
-  BadgeStatus, BotaoMini, BotaoPrimario, BotaoSec, CardVidro, Chip, Chips, ConfirmDialogV2,
-  EstadoErro, Input, LinhaToggle, ModalV2, Segmentado, Skeleton, TabelaPadrao, type Coluna, type TomStatus,
+  BadgeStatus, BotaoMini, BotaoPrimario, BotaoSec, CardVidro, ConfirmDialogV2, DrawerV2,
+  EstadoErro, Input, LinhaToggle, ModalV2, Segmentado, Skeleton, type TomStatus,
 } from '../components';
 import './configuracoes.css';
+import './usuarios-allana.css';
+import { AcoesNoTopo, MenuMais, type ItemMenu } from './comunicacao/MenuMais';
 
 /* ------------------------------------------------------------------
    Configurações v2 — anatomia cfg do mockup (pg-config: nav interna
@@ -51,7 +53,6 @@ const TABS_REVIZA = TABS.flatMap((t) => (t.id === 'equipe' ? [{ id: 'usuarios', 
 const TAB_IDS = [...TABS.map((t) => t.id), 'usuarios'];
 const PAPEL_LABEL: Record<string, string> = { admin: 'Administrador', supervisor: 'Supervisor', atendente: 'Atendente' };
 const STATUS_LABEL: Record<string, string> = { ativo: 'Ativo', inativo: 'Inativo', convidado: 'Convite pendente', pendente: 'Convite pendente', expirado: 'Convite expirado' };
-const STATUS_TOM: Record<string, TomStatus> = { ativo: 'ok', inativo: 'neutro', convidado: 'atencao', pendente: 'atencao', expirado: 'erro' };
 const WA_ST: Record<string, { t: string; tom: TomStatus }> = {
   conectado: { t: 'Conectado', tom: 'ok' }, sincronizando: { t: 'Sincronizando', tom: 'atencao' },
   desconectado: { t: 'Desconectado', tom: 'neutro' }, atencao: { t: 'Atenção', tom: 'atencao' }, erro: { t: 'Erro', tom: 'erro' },
@@ -89,7 +90,6 @@ const Av = ({ n, src }: { n: string; src?: string | null }) => (
 const Ic = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{children}</svg>
 );
-const IcDots = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="12" cy="5" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="12" cy="19" r="1.7" /></svg>;
 const IcUp = () => <Ic><path d="m6 15 6-6 6 6" /></Ic>;
 const IcDown = () => <Ic><path d="m6 9 6 6 6-6" /></Ic>;
 const IcLixo = () => <Ic><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></Ic>;
@@ -162,7 +162,15 @@ function seedCfg(): SeedCfg {
    (/config/conta, /config/atendimento, /config/notificacoes, /config/preferencias). `abaFixa` mostra
    UMA seção, com o título dela e sem a lista de abas; o endereço antigo (/configuracoes) leva para lá. */
 const ABA_PARA_CONFIG: Record<string, string> = { conta: 'conta', usuarios: 'usuarios', canais: 'whatsapp', atendimento: 'atendimento', notif: 'notificacoes', prefs: 'preferencias' };
-const TITULO_ABA_FIXA: Record<string, string> = { conta: 'Conta', atendimento: 'Regras do atendimento', notif: 'Notificações', prefs: 'Preferências' };
+const TITULO_ABA_FIXA: Record<string, string> = { equipe: 'Usuários e acessos', conta: 'Conta', atendimento: 'Regras do atendimento', notif: 'Notificações', prefs: 'Preferências' };
+
+const SUB_ABA_FIXA: Record<string, string> = {
+  equipe: 'Quem entra no sistema, com qual perfil, e os convites em aberto.',
+  conta: 'Seus dados, a foto e o e-mail de acesso.',
+  atendimento: 'Horários, distribuição e as regras de cada conversa.',
+  notif: 'O que avisa você, por e-mail e no sistema.',
+  prefs: 'Tema, desempenho e o jeito do sistema neste aparelho.',
+};
 
 export default function ConfiguracoesV2({ abaFixa }: { abaFixa?: string } = {}) {
   const { currentOrg } = useOrg();
@@ -214,12 +222,20 @@ export default function ConfiguracoesV2({ abaFixa }: { abaFixa?: string } = {}) 
 
   return (
     <>
-      <div className="ph sobe">
-        <div>
-          {abaFixa && <div className="cob-migalha">Configurações</div>}
-          <h2>{abaFixa ? (TITULO_ABA_FIXA[abaFixa] ?? 'Configurações') : 'Configurações'}</h2>
+      {abaFixa ? (
+        /* 14/12: o cabeçalho no desenho da Allana, igual ao das telas da Reviza */
+        <div className="ph sobe cob-cab">
+          <div>
+            <span className="cob-olho"><i aria-hidden />Configurações</span>
+            <h2>{TITULO_ABA_FIXA[abaFixa] ?? 'Configurações'}</h2>
+            {SUB_ABA_FIXA[abaFixa] && <p className="cob-sub">{SUB_ABA_FIXA[abaFixa]}</p>}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="ph sobe">
+          <div><h2>Configurações</h2></div>
+        </div>
+      )}
 
       {aviso && (
         <div key={aviso.tom + aviso.texto} className={aviso.tom === 'erro' ? 'aviso-inline cfg-aviso erro' : 'aviso-inline cfg-aviso'} role="status">
@@ -228,7 +244,7 @@ export default function ConfiguracoesV2({ abaFixa }: { abaFixa?: string } = {}) 
         </div>
       )}
 
-      {DEMO_MODE && podeAdmin && <DemoResetCard demo={demo} aoAvisar={setAviso} />}
+      {DEMO_MODE && podeAdmin && abaFixa !== 'equipe' && <DemoResetCard demo={demo} aoAvisar={setAviso} />}
 
       <div className={abaFixa ? 'cfg cfg-so' : 'cfg'} ref={raizRef}>
         {!abaFixa && <CardVidro sobe className="cfg-nav" atraso={0.08} role="tablist" aria-label="Seções de configurações">
@@ -644,106 +660,142 @@ function PainelEquipe({ anima, demo, seed, setSeed, aoAvisar, podeAdmin, podeGer
     } catch (e) { aoAvisar({ tom: 'erro', texto: traduzCfg((e as Error).message) }); }
   }
 
-  const COLUNAS: Coluna<LinhaEquipe>[] = [
-    {
-      chave: 'membro', titulo: 'Membro', render: (l) => (
-        <div className="cfa-membro">
-          <Av n={l.nome} />
-          <div className="mt">
-            <span className="nm">{l.nome}{l.id === meuId ? ' (você)' : ''}</span>
-            <span className="em">{l.email}</span>
-          </div>
-        </div>
-      ),
-    },
-    { chave: 'papel', titulo: 'Função', render: (l) => <em className="ag-pill" style={{ fontStyle: 'normal' }}>{PAPEL_LABEL[l.papel] || l.papel}</em> },
-    { chave: 'status', titulo: 'Status', render: (l) => <BadgeStatus tom={STATUS_TOM[l.status] || 'neutro'}>{STATUS_LABEL[l.status] || l.status}</BadgeStatus> },
-    { chave: 'ultimo', titulo: 'Último acesso', render: (l) => l.kind === 'membro' ? (l.ultimo ? <CelulaTempo iso={l.ultimo} /> : <span style={{ color: 'var(--txt-3)' }}>Nunca</span>) : <span style={{ color: 'var(--txt-3)' }}>—</span> },
-    { chave: 'desde', titulo: 'Desde', render: (l) => <CelulaTempo iso={l.data} /> },
-    ...(podeGerenciar ? [{
-      chave: 'acoes', titulo: '', render: (l: LinhaEquipe) => {
-        const gerConv = l.kind === 'convite' && podeGerenciar && (podeAdmin || l.papel === 'atendente');
-        const gerMemb = l.kind === 'membro' && podeAdmin && l.id !== meuId;
-        if (!gerMemb && !gerConv) return <span style={{ color: 'var(--txt-3)' }}>—</span>;
-        const key = l.kind + l.id;
-        return (
-          <div style={{ position: 'relative', display: 'inline-block' }} onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="cfa-kebab" aria-label="Ações" aria-expanded={menu === key} onClick={() => setMenu(menu === key ? null : key)}><IcDots /></button>
-            {menu === key && (
-              <div className="cfa-menu" onMouseLeave={() => setMenu(null)} role="menu">
-                {gerMemb && <>
-                  <div className="m-lbl">Perfil</div>
-                  {(['admin', 'supervisor', 'atendente'] as const).map((p) => (
-                    <button key={p} type="button" className={l.papel === p ? 'mi sel' : 'mi'} onClick={() => { setMenu(null); run(acoes.alterarPapel(l.id, p), 'Perfil atualizado'); }}>{PAPEL_LABEL[p]}</button>
-                  ))}
-                  <div className="m-sep" />
-                  {l.status === 'ativo'
-                    ? <button type="button" className="mi" onClick={() => { setMenu(null); run(acoes.definirStatus(l.id, 'inativo'), 'Usuário desativado'); }}>Desativar</button>
-                    : <button type="button" className="mi" onClick={() => { setMenu(null); run(acoes.definirStatus(l.id, 'ativo'), 'Usuário reativado'); }}>Reativar</button>}
-                </>}
-                {gerConv && <>
-                  <button type="button" className="mi" onClick={() => { setMenu(null); acaoConvite(acoes.reenviar(l.id), 'Novo link gerado. Links anteriores podem abrir sessão, mas só um convite pendente e válido ativa o acesso.'); }}>Reenviar convite</button>
-                  <button type="button" className="mi" onClick={() => { setMenu(null); acaoConvite(acoes.reenviar(l.id), '', true); }}>Copiar link</button>
-                  <button type="button" className="mi perigo" onClick={() => { setMenu(null); acaoConvite(acoes.cancelar(l.id), 'Convite cancelado.'); }}>Cancelar convite</button>
-                </>}
-              </div>
-            )}
-          </div>
-        );
-      },
-    } as Coluna<LinhaEquipe>] : []),
-  ];
-
+  /* 14/12 (dono: "faz a mesma coisa com o sistema do Atenvo… exatamente como tá no da Reviza"): a Equipe no desenho
+     dos Acessos da Reviza — números no topo, filtro por perfil, busca, a ficha da pessoa na lateral e o convite em
+     passos. As MESMAS ações de antes (alterar perfil, desativar/reativar, convidar, reenviar, copiar link, cancelar). */
+  const [busca, setBusca] = useState('');
+  const [ficha, setFicha] = useState<LinhaEquipe | null>(null);
+  void menu; void setMenu;
+  const bq = busca.trim().toLowerCase();
+  const lista = filtradas
+    .filter((l) => !bq || l.nome.toLowerCase().includes(bq) || l.email.toLowerCase().includes(bq))
+    .sort((a, b) => ORDEM_STATUS(a.status) - ORDEM_STATUS(b.status) || PAPEIS_EQ.indexOf(a.papel as PapelEq) - PAPEIS_EQ.indexOf(b.papel as PapelEq) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const nAtivos = linhas.filter((l) => l.kind === 'membro' && l.status === 'ativo').length;
+  const nConv = linhas.filter((l) => l.kind === 'convite').length;
+  const nAdmin = linhas.filter((l) => l.kind === 'membro' && l.status === 'ativo' && l.papel === 'admin').length;
+  const nInativos = linhas.filter((l) => l.status === 'inativo').length;
+  const nMembros = linhas.filter((l) => l.kind === 'membro').length;
   const carregando = demo ? !seed : equipeQ.isLoading;
+  const gerencia = (l: LinhaEquipe) => (l.kind === 'convite' ? podeGerenciar && (podeAdmin || l.papel === 'atendente') : podeAdmin && l.id !== meuId);
+  const itensMenu = (l: LinhaEquipe): ItemMenu[] => l.kind === 'membro' ? [
+    { rotulo: 'Abrir ficha', onClick: () => setFicha(l) },
+    'sep',
+    l.status === 'ativo'
+      ? { rotulo: 'Desativar acesso', onClick: () => run(acoes.definirStatus(l.id, 'inativo'), 'Usuário desativado'), desabilitado: !gerencia(l), dica: gerencia(l) ? 'Tira o acesso; dá para reativar depois' : 'Só o administrador (e nunca a si mesmo)' }
+      : { rotulo: 'Reativar acesso', onClick: () => run(acoes.definirStatus(l.id, 'ativo'), 'Usuário reativado'), desabilitado: !gerencia(l) },
+  ] : [
+    { rotulo: 'Reenviar convite', onClick: () => acaoConvite(acoes.reenviar(l.id), 'Novo link gerado. Links anteriores podem abrir sessão, mas só um convite pendente e válido ativa o acesso.'), desabilitado: !gerencia(l) },
+    { rotulo: 'Copiar link', onClick: () => acaoConvite(acoes.reenviar(l.id), '', true), desabilitado: !gerencia(l) },
+    'sep',
+    { rotulo: 'Cancelar convite', perigo: true, onClick: () => acaoConvite(acoes.cancelar(l.id), 'Convite cancelado.'), desabilitado: !gerencia(l) },
+  ];
+  const situacao = (l: LinhaEquipe) => (l.status === 'ativo' ? 'ok' : l.status === 'inativo' ? 'off' : l.status === 'expirado' ? 'erro' : 'pend');
 
   return (
-    <CardVidro spot sobe={anima} className="cfg-painel" atraso={0.15}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 4 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="cfg-sec" style={{ marginBottom: 4 }}>Equipe</div>
-          <p style={{ fontSize: 11.5, color: 'var(--txt-2)', lineHeight: 1.55, marginBottom: 13 }}>
-            Pessoas com acesso à organização e convites em aberto.
-            {vagas?.limite != null ? ` Uso do plano: ${vagas.ativos + vagas.pendentes} de ${vagas.limite} usuário${vagas.limite === 1 ? '' : 's'} (ativos + convites pendentes).` : ''}
-            {!podeGerenciar ? ' Somente administradores/supervisores gerenciam.' : ''}
-          </p>
-        </div>
-        {podeGerenciar && <BotaoPrimario onClick={() => setConvite(true)}>Convidar usuário</BotaoPrimario>}
+    <div className="pn us-pg">
+      {podeGerenciar && <AcoesNoTopo><BotaoPrimario onClick={() => setConvite(true)}>＋ Convidar pessoa</BotaoPrimario></AcoesNoTopo>}
+
+      <div className="us-kpis sobe">
+        {([
+          ['todos', 'Pessoas', nMembros, vagas?.limite != null ? `${vagas.ativos + vagas.pendentes} de ${vagas.limite} vagas do plano` : 'na equipe'],
+          ['ativos', 'Com acesso', nAtivos, 'entram no sistema'],
+          ['pendentes', 'Convites', nConv, 'esperando aceitar'],
+          [null, 'Administradores', nAdmin, 'veem e fazem tudo'],
+          ['inativos', 'Desativadas', nInativos, 'sem acesso agora'],
+        ] as const).map(([f, rot, n, sub]) => f ? (
+          <button key={rot} type="button" className={filtro === f ? 'us-kpi on' : 'us-kpi'} onClick={() => setFiltro(f)} aria-pressed={filtro === f}>
+            <span>{rot}</span><b className="num">{n}</b><small>{sub}</small>
+          </button>
+        ) : (
+          <div key={rot} className="us-kpi"><span>{rot}</span><b className="num">{n}</b><small>{sub}</small></div>
+        ))}
       </div>
 
-      <div className="cfa-filtros">
-        <Chips>
-          {(['todos', 'ativos', 'pendentes', 'inativos'] as const).map((f) => (
-            <Chip key={f} ativo={filtro === f} onClick={() => setFiltro(f)}>
-              {f === 'todos' ? 'Todos' : f === 'ativos' ? 'Ativos' : f === 'pendentes' ? 'Pendentes' : 'Inativos'}
-            </Chip>
-          ))}
-        </Chips>
-        <select className="inp cfa-fpapel" value={fPapel} onChange={(e) => setFPapel(e.target.value)} aria-label="Filtrar por perfil">
-          <option value="">Todos os perfis</option>
-          <option value="admin">Administrador</option>
-          <option value="supervisor">Supervisor</option>
-          <option value="atendente">Atendente</option>
-        </select>
-      </div>
+      <CardVidro spot sobe={anima} className="pn-card us-lista" atraso={0.05}>
+        <div className="us-barra">
+          <div className="us-chips" role="group" aria-label="Filtrar por perfil">
+            <button type="button" className={!fPapel ? 'on' : undefined} onClick={() => setFPapel('')}>Todos os perfis</button>
+            {PAPEIS_EQ.filter((p) => linhas.some((l) => l.papel === p)).map((p) => (
+              <button key={p} type="button" className={fPapel === p ? 'on' : undefined} style={{ ['--c' as string]: COR_PAPEL_EQ[p] }} onClick={() => setFPapel(fPapel === p ? '' : p)}>
+                <i aria-hidden />{PAPEL_LABEL[p]}<span className="num">{linhas.filter((l) => l.papel === p).length}</span>
+              </button>
+            ))}
+          </div>
+          <label className="us-busca">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input type="search" placeholder="Buscar nome ou e-mail…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar na equipe" />
+          </label>
+        </div>
+        {carregando ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16 }} aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <Skeleton largura={36} altura={36} raio={99} /><Skeleton largura="30%" /><Skeleton largura="14%" raio={99} /><Skeleton largura="12%" raio={99} />
+              </div>
+            ))}
+          </div>
+        ) : lista.length === 0 ? <p className="pn-vazio" style={{ padding: 18, color: 'var(--txt-3)', fontSize: 13 }}>Ninguém com esse filtro.</p> : (
+          <div className="pn-mapa-rolo">
+            <table className="us-tab">
+              <thead>
+                <tr>
+                  <th scope="col">Pessoa</th>
+                  <th scope="col">Perfil</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col">Último acesso</th>
+                  <th scope="col">Desde</th>
+                  <th scope="col"><span className="pn-vh" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Ações</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {lista.map((l, k) => (
+                  <tr key={l.kind + l.id} className={l.status === 'inativo' ? 'inativo' : undefined} style={{ animationDelay: `${Math.min(k, 10) * 0.025}s` }}
+                    onClick={(e) => { if (!(e.target as HTMLElement).closest('button, a')) setFicha(l); }}>
+                    <td>
+                      <span className="us-pessoa">
+                        <AvEq nome={l.nome} papel={l.papel} />
+                        <span><b>{l.nome}{l.id === meuId && <em className="us-voce">você</em>}</b><small>{l.email}</small></span>
+                      </span>
+                    </td>
+                    <td><SeloPapelEq papel={l.papel} /></td>
+                    <td><span className={`us-sit ${situacao(l)}`}><i aria-hidden />{STATUS_LABEL[l.status] || l.status}</span></td>
+                    <td>{l.kind === 'membro' ? (l.ultimo ? <CelulaTempo iso={l.ultimo} /> : <span style={{ color: 'var(--txt-3)' }}>Nunca entrou</span>) : <span style={{ color: 'var(--txt-3)' }}>—</span>}</td>
+                    <td><CelulaTempo iso={l.data} /></td>
+                    <td className="us-acoes-td">
+                      <span className="us-acoes">
+                        <BotaoSec mini onClick={() => setFicha(l)}>Abrir ficha</BotaoSec>
+                        {podeGerenciar && <MenuMais rotulo={`Mais ações para ${l.nome}`} itens={itensMenu(l)} />}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="us-rodape">{nMembros} {nMembros === 1 ? 'pessoa' : 'pessoas'}{nConv > 0 ? ` · ${nConv} ${nConv === 1 ? 'convite' : 'convites'} em aberto` : ''}{!podeGerenciar ? ' · Somente administradores/supervisores gerenciam.' : ''}</div>
+      </CardVidro>
 
-      {carregando ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-hidden>
-          {[0, 1, 2].map((i) => (
-            <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <Skeleton largura={34} altura={34} raio={99} /><Skeleton largura="30%" /><Skeleton largura="14%" raio={99} /><Skeleton largura="12%" raio={99} />
-            </div>
+      <div className="us-papeis-ref sobe" style={{ animationDelay: '.1s' }}>
+        <div className="us-papeis-ref-cab"><h3>O que cada perfil pode fazer</h3><p>Clique num perfil para ver só as pessoas dele.</p></div>
+        <div className="us-papeis-ref-grade">
+          {PAPEIS_EQ.map((p) => (
+            <button key={p} type="button" className="us-papel-card" style={{ ['--c' as string]: COR_PAPEL_EQ[p] }} onClick={() => setFPapel(fPapel === p ? '' : p)} aria-pressed={fPapel === p}>
+              <span className="us-papel-card-t"><SeloPapelEq papel={p} /><b className="num">{linhas.filter((l) => l.kind === 'membro' && l.papel === p && l.status === 'ativo').length}</b></span>
+              <span className="us-papel-card-d">{DESC_PAPEL_EQ[p]}</span>
+            </button>
           ))}
         </div>
-      ) : (
-        <>
-          {filtradas.length === 0 && <p style={{ fontSize: 11.5, color: 'var(--txt-3)', padding: '12px 0 4px' }}>Nenhum registro para este filtro.</p>}
-          <TabelaPadrao
-            colunas={COLUNAS}
-            linhas={filtradas}
-            chave={(l) => l.kind + l.id}
-            rodape={{ texto: `${eq?.membros.length ?? 0} membro${(eq?.membros.length ?? 0) === 1 ? '' : 's'}${(eq?.convites.length ?? 0) > 0 ? ` · ${eq?.convites.length} convite${eq?.convites.length === 1 ? '' : 's'}` : ''}` }}
-          />
-        </>
+      </div>
+
+      {ficha && (
+        <FichaEquipe l={ficha} souEu={ficha.id === meuId} gerencia={gerencia(ficha)} podeAdmin={podeAdmin}
+          aoFechar={() => setFicha(null)}
+          aoPapel={async (p) => { await run(acoes.alterarPapel(ficha.id, p), 'Perfil atualizado'); setFicha(null); }}
+          aoStatus={async (s) => { await run(acoes.definirStatus(ficha.id, s), s === 'ativo' ? 'Usuário reativado' : 'Usuário desativado'); setFicha(null); }}
+          aoReenviar={() => { void acaoConvite(acoes.reenviar(ficha.id), 'Novo link gerado. Links anteriores podem abrir sessão, mas só um convite pendente e válido ativa o acesso.'); setFicha(null); }}
+          aoCopiar={() => void acaoConvite(acoes.reenviar(ficha.id), '', true)}
+          aoCancelar={() => { void acaoConvite(acoes.cancelar(ficha.id), 'Convite cancelado.'); setFicha(null); }} />
       )}
 
       {convite && (
@@ -757,10 +809,111 @@ function PainelEquipe({ anima, demo, seed, setSeed, aoAvisar, podeAdmin, podeGer
           aoAvisar={aoAvisar}
         />
       )}
-    </CardVidro>
+    </div>
   );
 }
 
+/* ---- perfis da equipe (cores iguais às dos Acessos da Reviza) ---- */
+type PapelEq = 'admin' | 'supervisor' | 'atendente';
+const PAPEIS_EQ: PapelEq[] = ['admin', 'supervisor', 'atendente'];
+const COR_PAPEL_EQ: Record<string, string> = { admin: '#7C5CFF', supervisor: '#2F80ED', atendente: '#E0568A' };
+const DESC_PAPEL_EQ: Record<string, string> = {
+  admin: 'Vê e faz tudo: conversas, Kanban, Dashboard, a equipe e todas as Configurações.',
+  supervisor: 'Acompanha a equipe: vê todas as conversas, distribui clientes e convida atendentes.',
+  atendente: 'Atende os clientes nas conversas e no Kanban. Vê o que é dele e da fila.',
+};
+const ORDEM_STATUS = (s: string) => (s === 'ativo' ? 0 : s === 'pendente' || s === 'convidado' ? 1 : s === 'expirado' ? 2 : 3);
+function SeloPapelEq({ papel }: { papel: string }) {
+  return <span className="us-papel" style={{ ['--c' as string]: COR_PAPEL_EQ[papel] ?? '#888' }}><i aria-hidden />{PAPEL_LABEL[papel] || papel}</span>;
+}
+function AvEq({ nome, papel, grande }: { nome: string; papel: string; grande?: boolean }) {
+  return <span className={grande ? 'us-av grande' : 'us-av'} style={{ ['--c' as string]: COR_PAPEL_EQ[papel] ?? '#888' }} aria-hidden>{iniciais(nome)}</span>;
+}
+function EscolhaPapelEq({ valor, aoMudar, papeis = PAPEIS_EQ }: { valor: string; aoMudar: (p: PapelEq) => void; papeis?: PapelEq[] }) {
+  return (
+    <div className="us-papeis-esc" role="radiogroup" aria-label="Perfil">
+      {papeis.map((p) => (
+        <button key={p} type="button" role="radio" aria-checked={valor === p} className={valor === p ? 'on' : undefined} style={{ ['--c' as string]: COR_PAPEL_EQ[p] }} onClick={() => aoMudar(p)}>
+          <span className="us-papeis-esc-t"><i aria-hidden />{PAPEL_LABEL[p]}</span>
+          <span className="us-papeis-esc-d">{DESC_PAPEL_EQ[p]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---- a FICHA da pessoa (gaveta à direita) ---- */
+function FichaEquipe({ l, souEu, gerencia, podeAdmin, aoFechar, aoPapel, aoStatus, aoReenviar, aoCopiar, aoCancelar }: {
+  l: LinhaEquipe; souEu: boolean; gerencia: boolean; podeAdmin: boolean; aoFechar: () => void;
+  aoPapel: (p: PapelEq) => Promise<void>; aoStatus: (s: 'ativo' | 'inativo') => Promise<void>;
+  aoReenviar: () => void; aoCopiar: () => void; aoCancelar: () => void;
+}) {
+  const [aba, setAba] = useState<'acesso' | 'seguranca'>('acesso');
+  const [papel, setPapel] = useState(l.papel);
+  const [busy, setBusy] = useState(false);
+  const mudou = papel !== l.papel;
+  const convite = l.kind === 'convite';
+  const sit = l.status === 'ativo' ? 'ok' : l.status === 'inativo' ? 'off' : l.status === 'expirado' ? 'erro' : 'pend';
+  return (
+    <DrawerV2 aberto aoFechar={aoFechar} largura={640} className="us-gaveta">
+      <header className="us-g-cab">
+        <AvEq nome={l.nome} papel={papel} grande />
+        <div className="us-g-quem">
+          <b>{l.nome}{souEu && <em className="us-voce">você</em>}</b>
+          <small>{l.email} · {convite ? 'convidado' : 'desde'} {new Date(l.data).toLocaleDateString('pt-BR')}</small>
+          <span className="us-g-selos"><SeloPapelEq papel={l.papel} /><span className={`us-sit ${sit}`}><i aria-hidden />{STATUS_LABEL[l.status] || l.status}</span></span>
+        </div>
+        <button type="button" className="us-g-x" onClick={aoFechar} aria-label="Fechar">×</button>
+      </header>
+      <nav className="us-g-abas" role="tablist">
+        <button type="button" role="tab" aria-selected={aba === 'acesso'} className={aba === 'acesso' ? 'on' : undefined} onClick={() => setAba('acesso')}>Acesso</button>
+        <button type="button" role="tab" aria-selected={aba === 'seguranca'} className={aba === 'seguranca' ? 'on' : undefined} onClick={() => setAba('seguranca')}>{convite ? 'Convite' : 'Segurança'}</button>
+      </nav>
+      <div className="us-g-corpo">
+        {aba === 'acesso' && (
+          <section className="us-g-sec">
+            <h4>Perfil</h4>
+            <p className="us-nota">O perfil define o que a pessoa vê e pode fazer no sistema.</p>
+            {convite ? <><p className="us-nota">O convite foi feito como <b>{PAPEL_LABEL[l.papel] || l.papel}</b>. Para outro perfil, cancele e convide de novo.</p><EscolhaPapelEq valor={l.papel} aoMudar={() => undefined} papeis={[l.papel as PapelEq]} /></>
+              : souEu ? <><p className="us-nota">Você não pode mudar o seu próprio perfil.</p><EscolhaPapelEq valor={l.papel} aoMudar={() => undefined} papeis={[l.papel as PapelEq]} /></>
+              : !gerencia ? <><p className="us-nota">Só o administrador muda o perfil das pessoas.</p><EscolhaPapelEq valor={l.papel} aoMudar={() => undefined} papeis={[l.papel as PapelEq]} /></>
+              : <EscolhaPapelEq valor={papel} aoMudar={setPapel} />}
+            {mudou && <p className="us-alerta">Ao salvar, o acesso muda na hora: {l.nome} passa de {PAPEL_LABEL[l.papel]} para {PAPEL_LABEL[papel]}.</p>}
+            {!podeAdmin && <p className="us-nota">Supervisores convidam atendentes; o resto é com o administrador.</p>}
+          </section>
+        )}
+        {aba === 'seguranca' && (
+          <section className="us-g-sec">
+            <h4>{convite ? 'Convite' : 'Segurança e acesso'}</h4>
+            <div className="us-seg">
+              {convite ? (<>
+                <div className="us-seg-it"><div><b>Reenviar convite</b><small>Gera um link novo; só o último convite válido ativa o acesso.</small></div><BotaoSec mini disabled={!gerencia} onClick={aoReenviar}>Reenviar</BotaoSec></div>
+                <div className="us-seg-it"><div><b>Copiar link</b><small>Para mandar você mesmo. Compartilhe só com a pessoa convidada.</small></div><BotaoSec mini disabled={!gerencia} onClick={aoCopiar}>Copiar</BotaoSec></div>
+                <div className="us-seg-it perigo"><div><b>Cancelar convite</b><small>O link deixa de funcionar e a vaga do plano volta.</small></div><button type="button" className="p-btn btn-perigo btn-mini" disabled={!gerencia} onClick={aoCancelar}>Cancelar</button></div>
+              </>) : (<>
+                <div className="us-seg-it"><div><b>Senha</b><small>A pessoa troca a própria senha em "Esqueci minha senha", na tela de entrada.</small></div></div>
+                <div className="us-seg-it"><div><b>Último acesso</b><small>{l.ultimo ? new Date(l.ultimo).toLocaleString('pt-BR') : 'Ainda não entrou no sistema.'}</small></div></div>
+                <div className={l.status === 'ativo' ? 'us-seg-it perigo' : 'us-seg-it'}>
+                  <div><b>{l.status === 'ativo' ? 'Desativar acesso' : 'Reativar acesso'}</b><small>{souEu ? 'Você não pode desativar a si mesmo.' : !gerencia ? 'Só o administrador.' : l.status === 'ativo' ? 'Tira o acesso agora. Dá para reativar depois, sem perder nada.' : 'Devolve o acesso com o mesmo perfil.'}</small></div>
+                  <BotaoSec mini disabled={!gerencia || busy} onClick={async () => { setBusy(true); await aoStatus(l.status === 'ativo' ? 'inativo' : 'ativo'); setBusy(false); }}>{l.status === 'ativo' ? 'Desativar' : 'Reativar'}</BotaoSec>
+                </div>
+              </>)}
+            </div>
+          </section>
+        )}
+      </div>
+      {aba === 'acesso' && !convite && gerencia && (
+        <footer className={mudou ? 'us-g-pe sujo' : 'us-g-pe'}>
+          <span>{mudou ? 'Mudanças ainda não salvas' : 'Nada mudou'}</span>
+          {mudou && <BotaoSec onClick={() => setPapel(l.papel)} disabled={busy}>Desfazer</BotaoSec>}
+          <BotaoPrimario disabled={!mudou || busy} onClick={async () => { setBusy(true); await aoPapel(papel as PapelEq); setBusy(false); }}>{busy ? 'Salvando…' : 'Salvar e trocar o perfil'}</BotaoPrimario>
+        </footer>
+      )}
+    </DrawerV2>
+  );
+}
+
+/* ---- CONVITE em passos (gaveta à direita), com a mesma lógica do convite de antes ---- */
 function ConviteModalV2({ demo, seed, podeAdmin, aoFechar, aoConvidar, aoReenviar, aoAvisar }: {
   demo: boolean; seed: SeedCfg | null; podeAdmin: boolean; aoFechar: () => void;
   aoConvidar: (p: ConvidarInput) => Promise<ConviteResultado>; aoReenviar: (id: string) => Promise<ConviteResultado>;
@@ -775,6 +928,7 @@ function ConviteModalV2({ demo, seed, podeAdmin, aoFechar, aoConvidar, aoReenvia
   const [telefone, setTelefone] = useState(''); const [canalId, setCanalId] = useState(''); const [enviarWa, setEnviarWa] = useState(true);
   const [busca, setBusca] = useState(''); const [contatoSel, setContatoSel] = useState(false);
   const [busy, setBusy] = useState(false); const [resultado, setResultado] = useState<ConviteResultado | null>(null);
+  const [passo, setPasso] = useState(0);
   const contatosQ = useContatosBuscaCfg(demo ? '' : busca);
   const contatos = demo
     ? (busca.trim().length >= 2 ? (seed?.contatos ?? []).filter((c) => (c.nome + ' ' + (c.telefone ?? '')).toLowerCase().includes(busca.trim().toLowerCase())).slice(0, 6) : [])
@@ -784,6 +938,8 @@ function ConviteModalV2({ demo, seed, podeAdmin, aoFechar, aoConvidar, aoReenvia
   const wa = enviarWa && temCanal;
   const telOk = telefone.replace(/\D/g, '').length >= 10;
   const podeEnviar = emailOk && (!wa || (telOk && !!canalId));
+  const PASSOS = ['Quem é', 'Perfil', 'Envio', 'Revisar'];
+  const okPasso = [emailOk, true, !wa || (telOk && !!canalId), true];
 
   async function enviar() {
     if (!emailOk) { aoAvisar({ tom: 'erro', texto: 'Informe um e-mail válido.' }); return; }
@@ -804,93 +960,133 @@ function ConviteModalV2({ demo, seed, podeAdmin, aoFechar, aoConvidar, aoReenvia
     const l = link ?? resultado?.inviteLink;
     if (l) { try { await navigator.clipboard.writeText(l); aoAvisar({ tom: 'ok', texto: 'Link copiado. Compartilhe só com o convidado.' }); } catch { aoAvisar({ tom: 'ok', texto: l }); } }
   }
+  const canal = canais.find((c) => c.id === canalId);
 
   return (
-    <ModalV2
-      aberto
-      aoFechar={() => { if (!busy) aoFechar(); }}
-      fecharNoVeu={!busy}
-      largura={480}
-      titulo="Convidar usuário"
-      rodape={resultado
-        ? <BotaoPrimario onClick={aoFechar}>Concluir</BotaoPrimario>
-        : <>
-            <BotaoSec disabled={busy} onClick={aoFechar}>Cancelar</BotaoSec>
-            <BotaoPrimario disabled={busy || !podeEnviar} onClick={enviar}>{busy ? 'Enviando…' : (wa ? 'Convidar e enviar' : 'Enviar convite')}</BotaoPrimario>
-          </>}
-    >
-      {resultado ? (
-        <div className="form-grid">
-          {resultado.estado === 'enviado_whatsapp' ? (
-            <div className="cfa-nota ok">✓ Convite enviado pelo WhatsApp para <b>{telefone.trim()}</b>. A pessoa abre o link, define a senha e entra.</div>
-          ) : resultado.estado === 'falha_envio' ? (
-            <>
-              <div className="cfa-nota atencao">Convite criado, mas não foi possível enviar pelo WhatsApp.{resultado.erroEnvio ? ' ' + resultado.erroEnvio : ''} A vaga foi preservada.</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <BotaoSec disabled={busy} onClick={tentarNovamente}>{busy ? 'Enviando…' : 'Tentar novamente'}</BotaoSec>
-                {podeAdmin && resultado.inviteLink && <BotaoSec onClick={() => copiar(resultado.inviteLink)}>Copiar link</BotaoSec>}
-              </div>
-            </>
-          ) : resultado.estado === 'link_gerado' && resultado.inviteLink ? (
-            <>
-              <div className="cfa-nota ok">Convite criado para <b>{email.trim().toLowerCase()}</b>. Link seguro gerado.</div>
-              <div className="cfa-nota atencao">Este link permite acesso à conta. Compartilhe somente com o usuário convidado.</div>
-              <BotaoSec onClick={() => copiar(resultado.inviteLink)} style={{ alignSelf: 'flex-start' }}>Copiar link do convite</BotaoSec>
-            </>
-          ) : (
-            <div className="cfa-nota ok">Convite criado para <b>{email.trim().toLowerCase()}</b>. A entrega ainda não foi confirmada.</div>
-          )}
+    <DrawerV2 aberto aoFechar={() => { if (!busy) aoFechar(); }} largura={640} className="us-gaveta">
+      <header className="us-g-cab">
+        <AvEq nome={nome || email || '+'} papel={papel} grande />
+        <div className="us-g-quem">
+          <b>{nome.trim() || 'Convidar pessoa'}</b>
+          <small>{email.trim() || 'O convite chega por WhatsApp ou por um link seguro'}</small>
+          <span className="us-g-selos"><SeloPapelEq papel={papel} /></span>
         </div>
-      ) : (
-        <div className="form-grid">
-          <div className="campo" style={{ marginBottom: 0, position: 'relative' }}>
-            <label htmlFor="cfa-cv-nome">Nome</label>
-            <Input id="cfa-cv-nome" value={nome} onChange={(e) => { setNome(e.target.value); setBusca(e.target.value); setContatoSel(false); }} placeholder="Nome da pessoa" />
-            {!contatoSel && busca.trim().length >= 2 && contatos.length > 0 && (
-              <div className="cfa-cts">
-                {contatos.map((c) => (
-                  <button key={c.id} type="button" className="cfa-ct" onClick={() => { setNome(c.nome); if (c.telefone) setTelefone(c.telefone); setBusca(''); setContatoSel(true); }}>
-                    {c.nome}{c.telefone ? ' · ' + c.telefone : ''}
-                  </button>
-                ))}
-              </div>
+        <button type="button" className="us-g-x" onClick={() => { if (!busy) aoFechar(); }} aria-label="Fechar">×</button>
+      </header>
+      {!resultado && (
+        <ol className="us-passos" aria-label="Passos">
+          {PASSOS.map((p, i) => (
+            <li key={p} className={i === passo ? 'on' : i < passo ? 'feito' : undefined}>
+              <button type="button" disabled={i > passo && !okPasso.slice(0, i).every(Boolean)} onClick={() => setPasso(i)}>
+                <span className="num">{i < passo ? '✓' : i + 1}</span>{p}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="us-g-corpo">
+        {resultado ? (
+          <section className="us-g-sec">
+            <h4>Pronto</h4>
+            {resultado.estado === 'enviado_whatsapp' ? (
+              <div className="cfa-nota ok">✓ Convite enviado pelo WhatsApp para <b>{telefone.trim()}</b>. A pessoa abre o link, define a senha e entra.</div>
+            ) : resultado.estado === 'falha_envio' ? (
+              <>
+                <div className="cfa-nota atencao">Convite criado, mas não foi possível enviar pelo WhatsApp.{resultado.erroEnvio ? ' ' + resultado.erroEnvio : ''} A vaga foi preservada.</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <BotaoSec disabled={busy} onClick={tentarNovamente}>{busy ? 'Enviando…' : 'Tentar novamente'}</BotaoSec>
+                  {podeAdmin && resultado.inviteLink && <BotaoSec onClick={() => copiar(resultado.inviteLink)}>Copiar link</BotaoSec>}
+                </div>
+              </>
+            ) : resultado.estado === 'link_gerado' && resultado.inviteLink ? (
+              <>
+                <div className="cfa-nota ok">Convite criado para <b>{email.trim().toLowerCase()}</b>. Link seguro gerado.</div>
+                <div className="cfa-nota atencao">Este link permite acesso à conta. Compartilhe somente com o usuário convidado.</div>
+                <BotaoSec onClick={() => copiar(resultado.inviteLink)} style={{ alignSelf: 'flex-start' }}>Copiar link do convite</BotaoSec>
+              </>
+            ) : (
+              <div className="cfa-nota ok">Convite criado para <b>{email.trim().toLowerCase()}</b>. A entrega ainda não foi confirmada.</div>
             )}
-          </div>
-          <div className="campo" style={{ marginBottom: 0 }}>
-            <label htmlFor="cfa-cv-email">E-mail <span style={{ color: 'var(--rubro)' }}>*</span></label>
-            <Input id="cfa-cv-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="pessoa@empresa.com" />
-          </div>
-          <div className="campo" style={{ marginBottom: 0 }}>
-            <label htmlFor="cfa-cv-tel">Telefone (WhatsApp){wa ? <span style={{ color: 'var(--rubro)' }}> *</span> : ''}</label>
-            <Input id="cfa-cv-tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="+55 11 99999-8888" />
-          </div>
-          <div className="campo" style={{ marginBottom: 0 }}>
-            <label htmlFor="cfa-cv-papel">Perfil</label>
-            <select id="cfa-cv-papel" className="inp" value={papel} onChange={(e) => setPapel(e.target.value)}>
-              <option value="atendente">Atendente</option>
-              <option value="supervisor">Supervisor</option>
-              {podeAdmin && <option value="admin">Administrador</option>}
-            </select>
-          </div>
-          {temCanal ? (
-            <>
-              <label className="cfa-check">
-                <input type="checkbox" checked={enviarWa} onChange={(e) => setEnviarWa(e.target.checked)} /> Enviar convite pelo WhatsApp
-              </label>
-              {enviarWa && (
-                <div className="campo" style={{ marginBottom: 0 }}>
-                  <label htmlFor="cfa-cv-canal">Canal de WhatsApp</label>
-                  <select id="cfa-cv-canal" className="inp" value={canalId} onChange={(e) => setCanalId(e.target.value)}>
-                    {canais.map((c) => <option key={c.id} value={c.id}>{c.alias}{c.numero ? ' · ' + c.numero : ''}</option>)}
-                  </select>
+          </section>
+        ) : passo === 0 ? (
+          <section className="us-g-sec">
+            <h4>Quem é a pessoa</h4>
+            <div className="campo" style={{ marginBottom: 0, position: 'relative' }}>
+              <label htmlFor="cfa-cv-nome">Nome</label>
+              <Input id="cfa-cv-nome" value={nome} autoFocus onChange={(e) => { setNome(e.target.value); setBusca(e.target.value); setContatoSel(false); }} placeholder="Nome da pessoa" />
+              {!contatoSel && busca.trim().length >= 2 && contatos.length > 0 && (
+                <div className="cfa-cts">
+                  {contatos.map((c) => (
+                    <button key={c.id} type="button" className="cfa-ct" onClick={() => { setNome(c.nome); if (c.telefone) setTelefone(c.telefone); setBusca(''); setContatoSel(true); }}>
+                      {c.nome}{c.telefone ? ' · ' + c.telefone : ''}
+                    </button>
+                  ))}
                 </div>
               )}
-            </>
-          ) : <div className="cfa-nota">Nenhum canal de WhatsApp conectado. O convite será criado com link seguro para copiar.</div>}
-          <div className="cfa-nota">Sem senha manual: a pessoa recebe um link seguro e define a própria senha. O convite consome uma vaga do plano até ser aceito ou cancelado.</div>
-        </div>
-      )}
-    </ModalV2>
+            </div>
+            <div className="campo" style={{ marginBottom: 0 }}>
+              <label htmlFor="cfa-cv-email">E-mail <span style={{ color: 'var(--rubro)' }}>*</span></label>
+              <Input id="cfa-cv-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="pessoa@empresa.com" />
+              {email.trim() && !emailOk && <span className="us-erro" style={{ marginTop: 4, display: 'block' }}>Confira o e-mail.</span>}
+            </div>
+            <p className="us-nota">É com esse e-mail que a pessoa entra no sistema. Digitar o nome busca nos contatos e já traz o telefone.</p>
+          </section>
+        ) : passo === 1 ? (
+          <section className="us-g-sec">
+            <h4>Perfil</h4>
+            <EscolhaPapelEq valor={papel} aoMudar={setPapel} papeis={podeAdmin ? PAPEIS_EQ : ['supervisor', 'atendente']} />
+          </section>
+        ) : passo === 2 ? (
+          <section className="us-g-sec">
+            <h4>Como o convite chega</h4>
+            {temCanal ? (
+              <>
+                <div className="us-senha-opc" role="radiogroup" aria-label="Envio do convite">
+                  <button type="button" role="radio" aria-checked={enviarWa} className={enviarWa ? 'on' : undefined} onClick={() => setEnviarWa(true)}>
+                    <b>Pelo WhatsApp</b><span>O sistema manda o link para o número da pessoa, por um dos números conectados.</span>
+                  </button>
+                  <button type="button" role="radio" aria-checked={!enviarWa} className={!enviarWa ? 'on' : undefined} onClick={() => setEnviarWa(false)}>
+                    <b>Link para copiar</b><span>Você copia o link seguro e manda do jeito que preferir.</span>
+                  </button>
+                </div>
+                {enviarWa && (<>
+                  <div className="campo" style={{ marginBottom: 0 }}>
+                    <label htmlFor="cfa-cv-tel">Telefone (WhatsApp) <span style={{ color: 'var(--rubro)' }}>*</span></label>
+                    <Input id="cfa-cv-tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="+55 11 99999-8888" />
+                  </div>
+                  <div className="campo" style={{ marginBottom: 0 }}>
+                    <label htmlFor="cfa-cv-canal">Número que envia</label>
+                    <select id="cfa-cv-canal" className="inp" value={canalId} onChange={(e) => setCanalId(e.target.value)}>
+                      {canais.map((c) => <option key={c.id} value={c.id}>{c.alias}{c.numero ? ' · ' + c.numero : ''}</option>)}
+                    </select>
+                  </div>
+                </>)}
+              </>
+            ) : <div className="cfa-nota">Nenhum canal de WhatsApp conectado. O convite será criado com link seguro para copiar.</div>}
+            <p className="us-nota">Sem senha manual: a pessoa recebe um link seguro e define a própria senha. O convite consome uma vaga do plano até ser aceito ou cancelado.</p>
+          </section>
+        ) : (
+          <section className="us-g-sec">
+            <h4>Confira antes de convidar</h4>
+            <dl className="us-revisa">
+              <div><dt>Nome</dt><dd>{nome.trim() || '—'}</dd></div>
+              <div><dt>E-mail</dt><dd>{email.trim().toLowerCase()}</dd></div>
+              <div><dt>Perfil</dt><dd><SeloPapelEq papel={papel} /></dd></div>
+              <div><dt>Envio</dt><dd>{wa ? `WhatsApp para ${telefone.trim()}${canal ? ` · pelo ${canal.alias}` : ''}` : 'Link seguro para copiar'}</dd></div>
+            </dl>
+          </section>
+        )}
+      </div>
+      <footer className="us-g-pe">
+        {resultado ? (<><span>Convite criado</span><BotaoPrimario onClick={aoFechar}>Concluir</BotaoPrimario></>) : (<>
+          <span>Passo {passo + 1} de {PASSOS.length}</span>
+          {passo > 0 && <BotaoSec onClick={() => setPasso(passo - 1)} disabled={busy}>Voltar</BotaoSec>}
+          {passo < PASSOS.length - 1
+            ? <BotaoPrimario disabled={!okPasso[passo]} onClick={() => setPasso(passo + 1)}>Continuar</BotaoPrimario>
+            : <BotaoPrimario disabled={busy || !podeEnviar} onClick={enviar}>{busy ? 'Enviando…' : (wa ? 'Convidar e enviar' : 'Criar convite')}</BotaoPrimario>}
+        </>)}
+      </footer>
+    </DrawerV2>
   );
 }
 

@@ -162,9 +162,11 @@
 :root[data-perf="lite"] .v2 .grao,
 :root[data-perf="lite"] .v2 .luz { display: none; }
 :root[data-perf="lite"] .v2 .spot::after { display: none; }
-:root[data-perf="lite"] .v2 *,
-:root[data-perf="lite"] .v2 *::before,
-:root[data-perf="lite"] .v2 *::after {
+/* 14/12 (dono: "o jeito fluido da Allana"): no formato cápsula o movimento fica ligado mesmo no Leve —
+   o Leve continua tirando só o peso (grão, luz, brilho do spotlight). */
+:root[data-perf="lite"]:not([data-capsula]) .v2 *,
+:root[data-perf="lite"]:not([data-capsula]) .v2 *::before,
+:root[data-perf="lite"]:not([data-capsula]) .v2 *::after {
   animation: none !important;
   transition: none !important;
 }

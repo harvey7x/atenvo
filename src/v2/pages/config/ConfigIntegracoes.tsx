@@ -19,6 +19,7 @@ import { useEntradas } from '../../data/config/entradas';
 import { useContaAnuncios } from '@/data/anuncios';
 import { nomeProvedor, useChaveIa } from '@/data/iaPropria';
 import { IcIa } from './ConfigChaveIa';
+import { automacaoNaAllana } from '../../lib/naAllana';
 import '../painel/painel.css';
 
 const Ic = ({ children }: { children: ReactNode }) => (
@@ -113,7 +114,7 @@ export function ConfigIntegracoes() {
           acao={!temAnuncios ? undefined : anuncios.data?.conectada
             ? <BotaoSec mini onClick={() => ir('/config/integracoes/anuncios')}>Gerenciar</BotaoSec>
             : <BotaoPrimario mini onClick={() => ir('/config/integracoes/anuncios')}>Conectar</BotaoPrimario>} />}
-        {temAtd && <Quadro atraso={0.11} icone={<IcIa />} nome="Inteligência artificial (chave própria)" categoria="IA"
+        {temAtd && !automacaoNaAllana() && <Quadro atraso={0.11} icone={<IcIa />} nome="Inteligência artificial (chave própria)" categoria="IA"
           descricao="Use a sua própria chave do Google Gemini ou da OpenAI para o resumo do atendimento e a transcrição dos áudios no WhatsApp. O custo passa a ser da sua conta."
           estado={!temIa ? 'breve' : ia.data?.configurada ? 'conectado' : 'desconectado'}
           detalhe={!temIa ? undefined : ia.isLoading ? 'Consultando…' : ia.data?.configurada ? `${nomeProvedor(ia.data.provedor)}${ia.data.final ? ` · termina em …${ia.data.final}` : ''}` : undefined}

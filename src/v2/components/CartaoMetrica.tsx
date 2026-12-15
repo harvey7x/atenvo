@@ -37,6 +37,7 @@ const CORES = {
   dark: { bom: '#3FAA79', ruim: '#E0504F', neutro: '#8A8F98' },
   light: { bom: '#2A7352', ruim: '#A23F33', neutro: '#666C76' },
 } as const;
+import { useCorAcento } from '../lib/useCorAcento';
 // a cor da casa: no Reviza, o laranja da logo (22/11); no ATENVO, o azul do atenvo-azul.css (dono 27/11: "deixa tudo
 // que é laranja azul, o azul é um padrão")
 const DOURADO = isRevizaMode ? { dark: '#F48349', light: '#ED642E' } : { dark: '#4C8DFF', light: '#2A62C9' };
@@ -175,7 +176,8 @@ export function CartaoMetrica({
   const pct = primeiro ? ((ultimo - primeiro) / primeiro) * 100 : 0;
   const rumo: 'up' | 'down' | 'flat' = Math.abs(pct) < FAIXA_NEUTRA ? 'flat' : ultimo >= primeiro ? 'up' : 'down';
   const tomFinal: Tom = tom ?? (sentido === 'neutro' || rumo === 'flat' ? 'neutro' : (rumo === 'up') === (sentido === 'maior') ? 'bom' : 'ruim');
-  const corGraf = moldura ? DOURADO[tema] : CORES[tema][tomFinal];
+  const acento = useCorAcento();
+  const corGraf = moldura ? (acento ?? DOURADO[tema]) : CORES[tema][tomFinal];
   const passo = ultimo - penultimo;
   const delta = (passo >= 0 ? '+' : '−') + formatar(Math.abs(passo));
   const series = useMemo(() => [{ name: titulo, data: janela, color: corGraf }], [titulo, janela, corGraf]);
@@ -460,6 +462,7 @@ export function CartaoSeries({ titulo, ajuda, sub, acao, pontos, series, unidade
 }) {
   const tema = useTemaAtual();
   const moldura = useMoldura();
+  const acento = useCorAcento();
   const view = SO_BARRAS;
   const [ocultas, setOcultas] = useState<ReadonlySet<string>>(() => new Set());
   const [emDestaque, setEmDestaque] = useState<string | null>(null);
@@ -472,9 +475,9 @@ export function CartaoSeries({ titulo, ajuda, sub, acao, pontos, series, unidade
 
   const comCor = useMemo(() => series.map((s, i) => ({
     ...s,
-    hex: corDaSerie(s.cor, tema, i, moldura),
+    hex: (() => { const h = corDaSerie(s.cor, tema, i, moldura); return acento && moldura && h === CORES_SERIE_CASA[tema][0] ? acento : h; })(),
     total: pontos.reduce((t, p) => t + (s.valores.get(p.chave) ?? 0), 0),
-  })), [series, pontos, tema, moldura]);
+  })), [series, pontos, tema, moldura, acento]);
   const visiveis = comCor.filter((s) => !ocultas.has(s.id));
   const grafico = useMemo(() => visiveis.map((s) => ({
     nome: s.rotulo, cor: s.hex, valores: pontos.map((p) => s.valores.get(p.chave) ?? 0),

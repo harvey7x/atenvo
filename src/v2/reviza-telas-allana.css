@@ -1,0 +1,203 @@
+/* AS TELAS NO DESENHO DA ALLANA (dono 14/12: "muda o WhatsApp, muda todas as telas e deixa no mesmo formato de
+   designer da Allana"). Medidas copiadas das telas da Allana (allana-ia, tema branco): painéis brancos de raio 24 com
+   fio fino e sombra leve, separados por 12px sobre o chão claro; conversa em cinza com balões arredondados; a cor da
+   empresa (--cap-acento) no lugar do lilás dela. Só vale com o formato novo ([data-capsula]). */
+
+/* ======================= WHATSAPP ======================= */
+/* três painéis soltos: lista · conversa · dados do cliente */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-pg {
+  gap: 12px; padding: 0 12px 12px 0; background: transparent; border: 0; box-shadow: none;
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-pg > :is(.wa-fila, .wa-conv, .wa-ctx:not(.recolhido)) {
+  background: var(--cap-cartao); border: 1px solid var(--cap-fio); border-radius: 24px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(12, 12, 15, .03), 0 10px 30px -22px rgba(12, 12, 15, .18);
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-ctx:not(.recolhido) { width: 300px; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-ctx.recolhido { width: 0; border: 0; margin-left: -12px; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-pg > .wa-fila { width: 310px; flex: none; } /* só a LISTA (o botão "Ver na planilha" também se chama wa-fila) */
+
+/* a lista: busca arredondada e cada conversa como um cartãozinho */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-ftopo { padding: 12px; border-bottom: 0; background: transparent; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-ftopo input { height: 36px; border-radius: 12px; background: var(--cap-cartao); border: 1px solid var(--cap-fio-forte, rgba(12,12,15,.12)); }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-lista { padding: 4px 8px 8px; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-lista .conv2 {
+  margin-bottom: 4px; border-radius: 14px; border: 0; background: transparent; padding: 12px 10px;
+  transition: background .16s ease, box-shadow .16s ease;
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-lista .conv2::before { display: none; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-lista .conv2:hover { background: var(--cap-cartao-2); }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-lista .conv2.ativa {
+  background: var(--cap-cartao); box-shadow: inset 0 0 0 1px var(--cap-fio-forte, rgba(12,12,15,.14)), 0 6px 16px -12px rgba(12, 12, 15, .3);
+}
+
+/* o topo da conversa e o campo de mensagem */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-ctopo { padding: 14px 18px; background: transparent; border-bottom: 1px solid var(--cap-fio); }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-msgs { background: #E9E9EB; padding: 24px 56px 16px; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula][data-tema="dark"]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-msgs { background: #0B0C10; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-composer { background: #F2F2F3; border-top: 0; padding: 8px 14px 12px; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula][data-tema="dark"]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-composer { background: var(--cap-cartao-2); }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-composer .cmsg { border-radius: 18px; background: var(--cap-cartao); border: 1px solid var(--cap-fio); box-shadow: 0 1px 2px rgba(12, 12, 15, .04); }
+
+/* os balões: o do cliente branco, o nosso na cor da empresa clarinha (como o lilás da Allana) */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-msgs .bolha {
+  border: 0; box-shadow: 0 1px 1px rgba(17, 17, 20, .1); font-size: 13.5px; padding: 7px 11px 6px;
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-msgs .bolha.rec { background: #FFFFFF; color: #111113; border-radius: 14px 14px 14px 3px; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-msgs .bolha:is(.env, .env2) {
+  background: color-mix(in srgb, var(--cap-acento) 24%, #FFFFFF); color: #111113; border-radius: 14px 14px 3px 14px; border: 0;
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula][data-tema="dark"]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-msgs .bolha.rec { background: #1B1C22; color: #EEF0F6; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula][data-tema="dark"]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-msgs .bolha:is(.env, .env2) { background: color-mix(in srgb, var(--cap-acento) 22%, #121317); color: #EEF0F6; }
+
+/* o painel do cliente: blocos separados por respiro, sem riscos */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-ctx-inner { width: 300px; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .wa-ctx .ctx-b { padding: 16px 18px; border-bottom: 1px solid var(--cap-fio); }
+
+/* ======================= KANBAN (como o CRM da Allana) ======================= */
+/* colunas brancas de raio 18 com o fio da etapa em cima; cartões cinza-claro de raio 14 */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .kb-col {
+  background: var(--cap-cartao); border: 1px solid var(--cap-fio); border-radius: 18px; overflow: hidden;
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .kb-cab {
+  padding: 12px 10px 10px 14px; background: var(--cap-cartao); border-radius: 18px 18px 0 0;
+  box-shadow: inset 0 2px 0 0 color-mix(in srgb, var(--c, #7C8190) 55%, transparent);
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .kb-corpo { padding: 8px; gap: 8px; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .kb-corpo .kc {
+  background: var(--cap-cartao-2); border: 1px solid var(--cap-fio); border-radius: 14px; box-shadow: none;
+  transition: transform .18s cubic-bezier(.16, 1, .3, 1), box-shadow .18s ease, background .18s ease;
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .kb-corpo .kc:hover {
+  background: var(--cap-cartao); transform: translateY(-1px); box-shadow: 0 10px 22px -16px rgba(12, 12, 15, .35);
+}
+
+/* ======================= TABELAS (como Contatos da Allana) ======================= */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .vidro:has(> div > table.mo-tab, > table.mo-tab) { border-radius: 20px; overflow: hidden; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 table.mo-tab th {
+  background: var(--cap-cartao-2); color: var(--cap-mudo); font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0;
+  border-bottom: 1px solid var(--cap-fio);
+}
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 table.mo-tab tbody tr { transition: background .14s ease; }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 table.mo-tab tbody tr:hover { background: var(--cap-cartao-2); }
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 table.mo-tab td { border-bottom-color: var(--cap-fio); }
+
+/* ======================= CARTÕES (vidro) ======================= */
+html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#cap1):not(#cap2):not(#cap3) .v2 .vidro { border-radius: 20px; border-color: var(--cap-fio); }
+
+/* ======================= MAIS VIVO (dono 14/12: "mais atraentes, mais animadas") ======================= */
+/* as coisas entram em sequência, de leve, quando a tela abre; quem pede menos movimento não vê nada disso */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cap-entra-lado { from { opacity: 0; transform: translateX(-8px); } }
+  @keyframes cap-entra-baixo { from { opacity: 0; transform: translateY(8px); } }
+  html[data-capsula] .v2 .wa-lista .conv2 { animation: cap-entra-lado .42s cubic-bezier(.16, 1, .3, 1) both; }
+  html[data-capsula] .v2 .wa-lista .conv2:nth-child(2) { animation-delay: .03s; }
+  html[data-capsula] .v2 .wa-lista .conv2:nth-child(3) { animation-delay: .06s; }
+  html[data-capsula] .v2 .wa-lista .conv2:nth-child(4) { animation-delay: .09s; }
+  html[data-capsula] .v2 .wa-lista .conv2:nth-child(5) { animation-delay: .12s; }
+  html[data-capsula] .v2 .wa-lista .conv2:nth-child(n+6) { animation-delay: .15s; }
+  html[data-capsula] .v2 .kb-corpo .kc { animation: cap-entra-baixo .45s cubic-bezier(.16, 1, .3, 1) both; }
+  html[data-capsula] .v2 .kb-corpo .kc:nth-child(2) { animation-delay: .05s; }
+  html[data-capsula] .v2 .kb-corpo .kc:nth-child(3) { animation-delay: .1s; }
+  html[data-capsula] .v2 .kb-corpo .kc:nth-child(n+4) { animation-delay: .14s; }
+  html[data-capsula] .v2 table.mo-tab tbody tr { animation: cap-entra-baixo .4s cubic-bezier(.16, 1, .3, 1) both; }
+  html[data-capsula] .v2 table.mo-tab tbody tr:nth-child(2) { animation-delay: .025s; }
+  html[data-capsula] .v2 table.mo-tab tbody tr:nth-child(3) { animation-delay: .05s; }
+  html[data-capsula] .v2 table.mo-tab tbody tr:nth-child(4) { animation-delay: .075s; }
+  html[data-capsula] .v2 table.mo-tab tbody tr:nth-child(5) { animation-delay: .1s; }
+  html[data-capsula] .v2 table.mo-tab tbody tr:nth-child(6) { animation-delay: .125s; }
+  html[data-capsula] .v2 table.mo-tab tbody tr:nth-child(n+7) { animation-delay: .15s; }
+  /* botões respondem ao toque */
+  html[data-capsula] .v2 :is(button, a):not(.cap-i):not(.conv2):active { transform: scale(.97); }
+}
+
+/* ======================= DASHBOARD no desenho da Allana (dono 14/12: "completamente profissional") ======================= */
+/* o destaque do topo: cartão grande (olho, frase, número que conta, barras) + "o que chama atenção" */
+.v2 .d5-dest { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 12px; margin-bottom: 12px; }
+@media (max-width: 1100px) { .v2 .d5-dest { grid-template-columns: 1fr; } }
+@keyframes d5-dest-sobe { from { opacity: 0; transform: translateY(10px); } }
+@keyframes d5-dest-barra { from { transform: scaleY(0); } }
+.v2 .d5-dest > div { position: relative; border-radius: 24px; border: 1px solid var(--cap-fio, var(--linha)); background: var(--cap-cartao, var(--bg-2));
+  box-shadow: 0 1px 2px rgba(12, 12, 15, .04), 0 18px 40px -30px rgba(12, 12, 15, .25); animation: d5-dest-sobe .55s cubic-bezier(.16, 1, .3, 1) both; overflow: hidden; }
+.v2 .d5-dest-hero { padding: 22px 26px 22px; }
+.v2 .d5-dest-hero::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(70% 90% at 100% 0%, rgba(var(--cap-acento-rgb, 181, 226, 78), .16), transparent 60%); }
+.v2 .d5-dest-olho { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--cap-fio, var(--linha)); font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--txt-2); }
+.v2 .d5-dest-olho i { width: 6px; height: 6px; border-radius: 50%; background: var(--cap-acento, var(--acento)); box-shadow: 0 0 0 3px rgba(var(--cap-acento-rgb, 181, 226, 78), .25); animation: d5-olho-pulsa 2.4s ease-in-out infinite; }
+@keyframes d5-olho-pulsa { 50% { box-shadow: 0 0 0 6px rgba(var(--cap-acento-rgb, 181, 226, 78), .08); } }
+.v2 .d5-dest-h { position: relative; margin: 14px 0 18px; font-size: 30px; line-height: 1.15; font-weight: 650; letter-spacing: -.028em; color: var(--txt); max-width: 560px; }
+.v2 .d5-dest-h span { color: var(--cap-mudo, var(--txt-3)); }
+.v2 .d5-dest-baixo { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: end; }
+.v2 .d5-dest-num > b { display: block; font-size: 64px; line-height: .95; font-weight: 700; letter-spacing: -.045em; }
+.v2 .d5-dest-num > span { display: block; margin-top: 6px; font-size: 13px; color: var(--txt-2); }
+.v2 .d5-dest-mini { display: flex; gap: 22px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--cap-fio, var(--linha)); }
+.v2 .d5-dest-mini small { display: block; font-size: 11.5px; color: var(--cap-mudo, var(--txt-3)); }
+.v2 .d5-dest-mini b { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.v2 .d5-dest-barras { display: flex; align-items: flex-end; gap: 6px; height: 170px; }
+.v2 .d5-dest-barras > div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+.v2 .d5-dest-barras i { display: block; width: 100%; max-width: 34px; border-radius: 8px 8px 4px 4px; transform-origin: bottom;
+  background: rgba(var(--cap-acento-rgb, 181, 226, 78), .35); animation: d5-dest-barra .7s cubic-bezier(.16, 1, .3, 1) both; transition: background .18s; }
+.v2 .d5-dest-barras > div:hover i { background: rgba(var(--cap-acento-rgb, 181, 226, 78), .7); }
+.v2 .d5-dest-barras > div.atual i { background: var(--cap-acento, var(--acento)); box-shadow: 0 8px 18px -10px rgba(var(--cap-acento-rgb, 181, 226, 78), .9); }
+.v2 .d5-dest-barras .v { font-size: 11px; font-weight: 600; color: var(--txt-2); min-height: 14px; }
+.v2 .d5-dest-barras small { font-size: 10.5px; color: var(--cap-mudo, var(--txt-3)); white-space: nowrap; }
+@media (max-width: 760px) { .v2 .d5-dest-baixo { grid-template-columns: 1fr; } .v2 .d5-dest-h { font-size: 24px; } .v2 .d5-dest-num > b { font-size: 48px; } }
+
+.v2 .d5-dest-fila { padding: 20px 18px 14px; animation-delay: .06s !important; }
+.v2 .d5-dest-fila-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 0 6px 12px; }
+.v2 .d5-dest-fila-cab h3 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.v2 .d5-dest-fila-cab p { margin: 2px 0 0; font-size: 12.5px; color: var(--cap-mudo, var(--txt-3)); }
+.v2 .d5-dest-fila-cab > span { font-size: 26px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.v2 .d5-dest-fila ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.v2 .d5-dest-fila li { animation: cap-entra-lado .42s cubic-bezier(.16, 1, .3, 1) both; }
+.v2 .d5-dest-fila li > :is(button, div) { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 8px; border: 0; border-radius: 14px;
+  background: transparent; color: var(--txt); font: inherit; text-align: left; }
+.v2 .d5-dest-fila li > button { cursor: pointer; transition: background .15s; }
+.v2 .d5-dest-fila li > button:hover { background: var(--cap-cartao-2, rgba(var(--tint), .05)); }
+.v2 .d5-dest-fila li > button svg { color: var(--cap-mudo, var(--txt-3)); transition: transform .18s; flex: none; }
+.v2 .d5-dest-fila li > button:hover svg { transform: translateX(3px); color: var(--txt); }
+.v2 .d5-dest-fila .idx { width: 22px; font-size: 11px; font-weight: 600; color: var(--cap-mudo, var(--txt-3)); }
+.v2 .d5-dest-fila .pt { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.v2 .d5-dest-fila .pt.t-acento { background: var(--cap-acento, var(--acento)); }
+.v2 .d5-dest-fila .pt.t-ok { background: #1F9D61; }
+.v2 .d5-dest-fila .pt.t-atencao { background: #E3A008; }
+.v2 .d5-dest-fila .pt.t-erro { background: #D6453D; }
+.v2 .d5-dest-fila .pt.t-neutro { background: var(--txt-2); }
+.v2 .d5-dest-fila .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.v2 .d5-dest-fila .tx b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .d5-dest-fila .tx small { font-size: 12px; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* o resto do dashboard: as seções viram os painéis da Allana (raio 24, fio fino, sombra leve) */
+html[data-capsula] .v2 .d5-pg .d5-sec { border-radius: 24px; padding: 20px 22px 22px; }
+html[data-capsula] .v2 .d5-pg .d5-abas { margin-bottom: 14px; }
+.v2 .cb-dest .cb-dest-atraso { color: #D6453D; }
+
+/* ===== COBRANÇAS no desenho da Allana (dono 14/12: "gestão de cobranças… a mesma coisa… tudo mais profissional") ===== */
+.v2 .ph.cob-cab { align-items: flex-end; margin-bottom: 16px; }
+.v2 .cob-olho { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--cap-fio, var(--linha));
+  background: var(--cap-cartao, transparent); font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--txt-2); }
+.v2 .cob-olho i { width: 6px; height: 6px; border-radius: 50%; background: var(--cap-acento, var(--acento)); box-shadow: 0 0 0 3px rgba(var(--cap-acento-rgb, 181, 226, 78), .25); }
+html[data-capsula] .v2 .ph.cob-cab h2 { margin: 10px 0 4px; font-size: 30px; font-weight: 650; letter-spacing: -.025em; }
+.v2 .cob-sub { margin: 0; font-size: 13.5px; color: var(--txt-2); max-width: 620px; }
+/* os cartões de todas as telas (Cobrança inclusa): painel da Allana — fio fino, sombra leve, levanta no mouse */
+html[data-capsula] .v2 :is(.vidro, .pn-card) { border-radius: 22px; border-color: var(--cap-fio, var(--linha));
+  box-shadow: 0 1px 2px rgba(12, 12, 15, .04), 0 16px 36px -30px rgba(12, 12, 15, .28); }
+html[data-capsula] .v2 .pmc-root.rvm { border-radius: 20px; transition: transform .22s cubic-bezier(.16, 1, .3, 1), box-shadow .22s ease; }
+html[data-capsula] .v2 .pmc-root.rvm:hover { transform: translateY(-2px); box-shadow: 0 16px 32px -22px rgba(12, 12, 15, .35); }
+html[data-capsula] .v2 .pmc-root.rvm .rvm-val { letter-spacing: -.025em; }
+html[data-capsula] .v2 .pn-card-cab h3 { font-size: 15.5px; font-weight: 650; letter-spacing: -.012em; }
+/* o seletor do mês de referência do Painel e as faixas de filtro: cápsulas */
+html[data-capsula] .v2 :is(.pn-mes-seta) { border-radius: 999px; }
+/* a previsão de faturamento: o mês atual em destaque com a cor do cliente */
+html[data-capsula] .v2 .pn-prev-mes.atual { position: relative; }
+html[data-capsula] .v2 .pn-prev-mes.atual::before { content: ''; position: absolute; left: -8px; top: 4px; bottom: 4px; width: 3px; border-radius: 3px; background: var(--cap-acento, var(--acento)); }
+
+/* 14/12: gráfico do Dashboard espremido (barra aberta / tela pequena): com pouco espaço por barra,
+   o número e a hora aparecem de duas em duas (e no destaque), sem encavalar. */
+.v2 .d5-dest-baixo > * { min-width: 0; }
+.v2 .d5-dest-barras { container-type: inline-size; container-name: d5-barras; }
+@container d5-barras (max-width: 420px) {
+  .v2 .d5-dest-barras > div { gap: 4px; }
+  .v2 .d5-dest-barras > div:nth-child(even):not(.atual) :is(small, .v) { visibility: hidden; }
+  .v2 .d5-dest-barras .v { font-size: 10.5px; }
+}

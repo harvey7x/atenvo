@@ -1,3 +1,4 @@
+import { AllanaCarregando } from '../components/MascoteAllana';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -141,7 +142,7 @@ function IniciandoWhatsApp() {
   return (
     <div className="wa-carr" role="status" aria-live="polite" aria-busy data-carregando-proprio>
       <div className="wa-carr-caixa">
-        <span className="wa-carr-ic" aria-hidden><IcWa /></span>
+        <span className="wa-carr-ic" aria-hidden><AllanaCarregando /></span>
         <strong>Iniciando o WhatsApp</strong>
         <span className="wa-carr-txt">Carregando as conversas e as últimas mensagens. Só um instante.</span>
         <span className={'wa-carr-barra' + (pct === 0 ? ' indet' : '')}>

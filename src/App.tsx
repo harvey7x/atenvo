@@ -1,7 +1,9 @@
+import { AllanaCarregando } from '@/v2/components/MascoteAllana';
 import { Suspense, type ReactNode } from 'react';
 // lazy com auto-recarga: chunk que sumiu após deploy novo força 1 reload (recargaChunk.ts)
 import { lazyComRecarga as lazy } from '@/lib/recargaChunk';
 import { createBrowserRouter, createHashRouter, RouterProvider, Navigate, Outlet, useParams, type RouteObject } from 'react-router-dom';
+import { lerCapsula } from '@/v2/lib/capsulaAlfa';
 import { isRevizaMode } from '@/lib/supabase';
 import { DESTINO_PADRAO_V2 } from '@/v2/destino';
 import { temRecurso, type Recurso } from '@/v2/data/config/recursos';
@@ -72,6 +74,8 @@ const PortabilidadesV2 = lazy(() => import('@/v2/pages/Portabilidades'));
 const PresenciaisV2 = lazy(() => import('@/v2/pages/Presenciais'));
 const ChatEquipeV2 = lazy(() => import('@/v2/pages/ChatEquipe'));
 const NovidadesV2 = lazy(() => import('@/v2/pages/Novidades'));
+const InicioV2 = lazy(() => import('@/v2/pages/Inicio'));
+const AllanaV2 = lazy(() => import('@/v2/pages/Allana'));
 const TarefasV2 = lazy(() => import('@/v2/pages/Tarefas'));
 const AgendaV2 = lazy(() => import('@/v2/pages/Agenda'));
 const AutomacoesV2 = lazy(() => import('@/v2/pages/Automacoes'));
@@ -98,7 +102,8 @@ function RevizaGate({ children }: { children: ReactNode }) {
   return isRevizaMode ? <Navigate to="/cobrancas/painel" replace /> : <>{children}</>;
 }
 function Lz({ children }: { children: ReactNode }) {
-  return <Suspense fallback={null}>{children}</Suspense>;
+  // 14/12 (dono): a tela abrindo mostra o símbolo da Allana carregando, não um branco
+  return <Suspense fallback={<div className="alc-tela" role="status" aria-live="polite"><div><AllanaCarregando /><span>Carregando a tela…</span></div></div>}>{children}</Suspense>;
 }
 // tela que depende de uma peça do servidor (config/recursos.ts): sem ela nesta instalação, volta ao WhatsApp
 function ComRecurso({ r, children }: { r: Recurso; children: ReactNode }) {
@@ -144,7 +149,12 @@ const routes: RouteObject[] = [
         children: [
           // Home: entra pelo WhatsApp (entrada do v1) — decisão de escopo do dono.
           // Reviza: entra pela Cobrança (o coração dela); quem é só do Atendimento o shell leva ao WhatsApp.
-          { index: true, element: <Navigate to={isRevizaMode ? DESTINO_PADRAO_V2 : '/whatsapp'} replace /> },
+          // formato cápsula (14/12): entra pelo Início, como na referência
+          { index: true, element: <Navigate to={isRevizaMode ? (lerCapsula() ? '/inicio' : DESTINO_PADRAO_V2) : '/whatsapp'} replace /> },
+          // Início (formato cápsula, 14/12): atalhos do dia, a Allana e o que mudou
+          { path: 'inicio', element: <Lz><InicioV2 /></Lz> },
+          // Allana (14/12): a atendente virtual nova — área desenhada + plano de integração (recurso 'allana')
+          { path: 'allana', element: <ComRecurso r="allana"><Lz><RequireRoleV2 role="admin"><AllanaV2 /></RequireRoleV2></Lz></ComRecurso> },
           // Visibilidade (22/10, pedido do dono): só o admin vê a carteira de todos — as telas de
           // GESTÃO (visão da equipe inteira) ficam só para ele: Dashboard, Relatórios, Recuperação,
           // Disparo e Cobranças. As de trabalho (inbox, Kanban, Contatos…) mostram só os clientes de cada um.

@@ -75,7 +75,9 @@
    mostra como fica com só esses recursos ligados. Fora do Reviza nada muda. */
 import { isPrevia, isRevizaMode } from '@/lib/supabase';
 
-export type Recurso = 'atendimento' | 'telas' | 'asaas' | 'wa-oficial' | 'iris' | 'iris-motor' | 'acessos' | 'anuncios' | 'tempo-resposta' | 'ao-vivo' | 'tarefas' | 'chat-equipe' | 'notas' | 'ia-propria' | 'retomada' | 'motivos-fechamento' | 'aviso-espera' | 'saude-numeros' | 'resumo-dia' | 'agenda' | 'campos' | 'venda-origem' | 'financeiro' | 'cofre' | 'avisos-equipe' | 'iris-senha' | 'automacoes' | 'importacao' | 'crm-extra' | 'formularios' | 'webhooks' | 'disparos' | 'lembrete-reuniao';
+export type Recurso = 'atendimento' | 'telas' | 'asaas' | 'wa-oficial' | 'iris' | 'iris-motor' | 'acessos' | 'anuncios' | 'tempo-resposta' | 'ao-vivo' | 'tarefas' | 'chat-equipe' | 'notas' | 'ia-propria' | 'retomada' | 'motivos-fechamento' | 'aviso-espera' | 'saude-numeros' | 'resumo-dia' | 'agenda' | 'campos' | 'venda-origem' | 'financeiro' | 'cofre' | 'avisos-equipe' | 'iris-senha' | 'automacoes' | 'importacao' | 'crm-extra' | 'formularios' | 'webhooks' | 'disparos' | 'lembrete-reuniao' | 'planilha-clientes'
+  // Allana (14/12): a área da atendente virtual nova (tela + plano de integração; nada ligado de verdade)
+  | 'allana';
 const SO_REVIZA: ReadonlySet<string> = new Set(['telas', 'asaas', 'wa-oficial', 'iris', 'iris-motor', 'acessos', 'ia-propria', 'iris-senha', 'importacao']);
 const LIGADOS = new Set(String(import.meta.env.VITE_RECURSOS ?? '').split(',').map((s) => s.trim()).filter(Boolean));
 const PREVIA_SO_REAL = import.meta.env.VITE_PREVIA_SO_REAL === 'true';

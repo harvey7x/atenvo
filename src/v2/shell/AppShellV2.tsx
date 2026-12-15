@@ -1,4 +1,5 @@
 import { AtendimentoAguardando } from '../pages/AtendimentoAguardando';
+import { MascoteAllana } from '../components/MascoteAllana';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -35,6 +36,11 @@ import { NotificacaoResposta, type DadosNotificacao } from './NotificacaoRespost
 import { useNotificacaoInbound } from '../hooks/useNotificacaoInbound';
 import { aplicarTema, lerTema, salvarTema, type Tema } from '../lib/tema';
 import { lerMoldura } from '../lib/molduraAlfa';
+import { lerCapsula } from '../lib/capsulaAlfa';
+import { BarraCapsula, BuscaCapsula, IcPaleta, TopoCapsula } from './BarraCapsula';
+import { PainelAparencia } from './PainelAparencia';
+import { NavShellContext, type NavShell } from './navShell';
+import { telaDaAllana } from '../lib/naAllana';
 import { instalarNumerosSobem } from '../lib/numerosSobem';
 import { AvisoAtualizacao } from '../components/AvisoAtualizacao';
 import { CarregandoTela } from '../components/CarregandoTela';
@@ -63,12 +69,19 @@ import { EstadoVazio } from '../components/Estado';
 import { BarraAlfa, TopoAlfa, IcFechar, IcSair, ICONE_AMBIENTE, rotuloAtalho, type AcaoTopoBarra, type GrupoBarra, type ItemBarra, type ModoBarra } from './BarraAlfa';
 import { ModalV2 } from '../components/ModalV2';
 import { BarraCelular, abasDoCelular } from './BarraCelular';
+import { BalaoAllanaCanto } from './BalaoAllanaCanto';
 
 /* ALFA (Reviza de verdade e a demo): barra lateral e topo no desenho da referência "Dashboard
    Sidebar" (dono 12/11) — BarraAlfa.tsx. O Atenvo (fora daqui) segue com a cápsula flutuante. */
 // 28/11 (dono): o Atenvo tem o visual do Reviza (barra, moldura, fonte) sempre — só o logo e o nome são do Atenvo
 const ALFA = true;
 function IcBomDia() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m10 8 6 4-6 4z" /></svg>; }
+// FORMATO CÁPSULA (dono 14/12, igual à Reviza): trilho escuro em cápsula + topo em pílulas + Início (lib/capsulaAlfa.ts)
+const CAPSULA = ALFA && lerCapsula();
+// o ambiente da casa: no Atenvo só existe o Atendimento (sem Cobranças)
+const CHAVE_AMB_CASA = 'reviza.capsula.ambiente';
+const lerAmbienteCasa = (): 'atendimento' => 'atendimento';
+const ehRotaInicio = (p: string) => /^\/inicio\/?$/.test(p);
 /* preferência da barra (por aparelho): aberta (260px) ou recolhida (trilho de ícones) */
 const CHAVE_BARRA = 'reviza.barra';
 const lerPrefBarra = (): 'aberta' | 'trilho' | null => {
@@ -134,6 +147,9 @@ const GRUPOS: GrupoNav[] = [
       ...(chatEquipeLigado() ? [{ slug: 'chat-equipe', rotulo: 'Chat da equipe' }] : []),
     ],
   },
+  // ATENDENTE VIRTUAL (dono 14/12: "é a Allana que vai ser a atendente virtual"): a área da Allana no Atendimento —
+  // por enquanto a tela e o plano da ligação (nada ligado de verdade); só com o recurso 'allana', só o administrador
+  ...(isRevizaMode && temRecurso('allana') ? [{ rotulo: 'Atendente virtual', itens: [{ slug: 'allana', rotulo: 'Allana', admin: true }] }] : []),
   // Automações (26/11, como no sistema que a Reviza usava antes): Mensagens agendadas, Sequências e Automação por palavras
   ...(temRecurso('automacoes') ? [{
     rotulo: 'Automações',
@@ -352,6 +368,8 @@ const COB_ICONES: Record<string, ReactNode> = {
   envios: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden><path d="M21 3L10.5 13.5M21 3l-6.8 17.4a.35.35 0 0 1-.65.02L10.5 13.5 3.6 10.45a.35.35 0 0 1 .02-.65L21 3z" /></svg>,
 };
 function iconeDoItem(slug: string): ReactNode {
+  // a Allana (14/12): a bolinha da atendente virtual com o brilho
+  if (slug === 'allana') return <MascoteAllana mono />; // o símbolo da Allana (balão com a estrelinha)
   // ALFA (21/11): a família nova, uma só para os dois ambientes; o que ela não cobre segue o de antes
   if (ALFA) { const novo = ICONES_ALFA[slug.split('/').pop() ?? slug]; if (novo) return novo; }
   if (slug.startsWith('cobrancas/')) return COB_ICONES[slug.split('/')[1]] ?? ICONES.cobrancas;
@@ -726,7 +744,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const [sinoOn, setSinoOn] = useState(false);
   const [badgePop, setBadgePop] = useState(0);
   const [menuUsuario, setMenuUsuario] = useState(false);
-  const [menuPos, setMenuPos] = useState<{ top: number; right: number }>({ top: 60, right: 20 });
+  // o menu da conta abre embaixo do avatar do topo; no formato cápsula, sobe ao lado da cápsula da conta (bottom/left)
+  const [menuPos, setMenuPos] = useState<{ top?: number; right?: number; bottom?: number; left?: number }>({ top: 60, right: 20 });
   const menuUsuarioRef = useRef<HTMLDivElement>(null);
   const painelNotifRef = useRef<HTMLDivElement>(null);
   const [atalhosAbertos, setAtalhosAbertos] = useState(false);
@@ -736,7 +755,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   // moldura preta (dono 19/11): quem ainda não escolheu o tema abre no CLARO (o conteúdo branco da referência)
   // 21/11: a referência nova é escura (preto + cinza grafite) — quem ainda não escolheu abre no escuro; o claro
   // (branco + branco mais escuro) fica a um clique, e a escolha gravada continua valendo
-  const temaPadrao: Tema = 'dark';
+  // 14/12: o formato cápsula abre no CLARO (o chão creme da referência); a escolha gravada continua valendo
+  const temaPadrao: Tema = CAPSULA ? 'light' : 'dark';
   const [tema, setTema] = useState<Tema>(() => lerTema(escopoTema, temaPadrao));
   useEffect(() => { setTema(lerTema(escopoTema, temaPadrao)); }, [escopoTema]); // eslint-disable-line react-hooks/exhaustive-deps // recarrega a preferência quando o usuário resolve
 
@@ -867,6 +887,9 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const alternarTema = useCallback(() => {
     definirTema(tema === 'dark' ? 'light' : 'dark');
   }, [definirTema, tema]);
+  // "Cores e logo" (formato da Allana, 14/12): a logo da empresa, a cor de destaque e o tema
+  const [aparenciaAberta, setAparenciaAberta] = useState(false);
+  const fecharAparencia = useCallback(() => setAparenciaAberta(false), []);
   const seqRef = useRef(0);
   const avatarRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -908,9 +931,10 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   // raiz de portal (regra 10): o menu monta no body, fora do stacking context da topbar
   // (que tem backdrop-filter) — senão o conteúdo do palco pinta por cima dele. Shell monta 1×.
   const raizMenu = useMemo(() => criarRaizPortalV2(document) as unknown as HTMLElement, []);
-  const abrirMenuUsuario = useCallback(() => {
-    const r = avatarRef.current?.getBoundingClientRect();
-    if (r) setMenuPos({ top: Math.round(r.bottom + 8), right: Math.round(window.innerWidth - r.right) });
+  const abrirMenuUsuario = useCallback((de?: DOMRect) => {
+    const r = de ?? avatarRef.current?.getBoundingClientRect();
+    if (de) setMenuPos({ bottom: Math.round(window.innerHeight - de.bottom), left: Math.round(de.right + 14) });
+    else if (r) setMenuPos({ top: Math.round(r.bottom + 8), right: Math.round(window.innerWidth - r.right) });
     setMenuUsuario((v) => !v);
   }, []);
   // sino: central de notificações PERSISTIDA (tabela notificacoes, F2 do remarketing).
@@ -1046,6 +1070,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   // ÁREAS da pessoa (22/11): dentro do que o papel alcança, o administrador escolhe as telas — menu e rota
   const areasSessao = isRevizaMode && papelSessao?.papel != null && papelSessao.papel !== 'admin' ? (papelSessao.areas ?? null) : null;
   const filtrarItensNav = (itens: ItemNav[]) => itens
+    // a IA agora é da Allana (lib/naAllana.ts)
+    .filter((i) => !telaDaAllana('/' + i.slug))
     .filter((i) => !i.admin || admin)
     .filter((i) => !i.fila || acessoFila === true)
     .filter((i) => !(gestorBomDia && ESCONDIDO_DO_GESTOR.has(i.slug)))
@@ -1080,6 +1106,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const ambientesPerfil = papelSessao?.papel != null ? papelSessao.ambientes : undefined;
   const moduloAtivo: ModuloId = naoEncontrada
     ? (isRevizaMode ? (MODULOS.find((m) => !ambientesPerfil || (ambientesPerfil as string[]).includes(m.id))?.id ?? 'cobrancas') : MODULOS[0].id)
+    : CAPSULA && ehRotaInicio(location.pathname) ? lerAmbienteCasa()
     : location.pathname.startsWith('/cobrancas') ? 'cobrancas' : ehRotaConfig(location.pathname) ? 'configuracoes' : 'atendimento';
   // DEMO da ALFA: Atendimento removido — só Cobranças.
   // AMBIENTES (dono 11/11): na Reviza o seletor mostra só os ambientes do perfil (admin = os dois; atendente =
@@ -1094,7 +1121,10 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
     ? (ambientesSessao ? MODULOS.filter((m) => (m.id === 'configuracoes' ? m.grupos.some((g) => filtrarItensNav(g.itens).length > 0) : (ambientesSessao as string[]).includes(m.id))) : MODULOS.filter((m) => m.id === moduloAtivo))
     : MODULOS;
   // ambiente da rota que a pessoa NÃO tem → vai pro primeiro que ela tem (ex.: atendente que caiu em /cobrancas)
-  const semAcessoAoAmbiente = isRevizaMode && !!ambientesSessao && moduloAtivo !== 'configuracoes' && !(ambientesSessao as string[]).includes(moduloAtivo);
+  const rotaInicio = CAPSULA && ehRotaInicio(location.pathname);
+  const foraDoAmbiente = isRevizaMode && !!ambientesSessao && moduloAtivo !== 'configuracoes' && !(ambientesSessao as string[]).includes(moduloAtivo);
+  // o Início é de todos: nele a pessoa nunca é levada embora (o trilho só mostra o ambiente que ela tem)
+  const semAcessoAoAmbiente = foraDoAmbiente && !rotaInicio;
   // o início de um ambiente para ESTA pessoa: a home dele se ela a vê; senão, a primeira tela liberada
   const inicioDoModulo = (m: Modulo): string => {
     const itens = m.grupos.flatMap((g) => filtrarItensNav(g.itens));
@@ -1116,7 +1146,12 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const aguardaAtendimento = isRevizaMode && !papelQ.isPending && papelSessao?.papel != null && !temRecurso('atendimento')
     && !!papelSessao.ambientesCadastro && !papelSessao.ambientesCadastro.includes('cobrancas');
   // a barra lateral desenha o ambiente para onde a pessoa VAI (sem piscar o menu do ambiente que ela não tem)
-  const moduloDaBarra: ModuloId = semAcessoAoAmbiente ? (modulosDisponiveis[0]?.id ?? moduloAtivo) : moduloAtivo;
+  const moduloDaBarra: ModuloId = foraDoAmbiente ? (modulosDisponiveis.find((m) => m.id !== 'configuracoes')?.id ?? modulosDisponiveis[0]?.id ?? moduloAtivo) : moduloAtivo;
+  // guarda o ambiente da casa (Cobranças ou Atendimento) para o Início
+  useEffect(() => {
+    if (!CAPSULA || rotaInicio || moduloDaBarra === 'configuracoes') return;
+    try { localStorage.setItem(CHAVE_AMB_CASA, moduloDaBarra); } catch { /* sem storage */ }
+  }, [moduloDaBarra, rotaInicio]);
   const modulo = MODULOS.find((m) => m.id === moduloDaBarra) ?? MODULOS[0];
   // CHAT DA EQUIPE: o número de não lidas no item do menu — uma contagem leve + o tempo real (sem ele, a cada 30 s);
   // só para quem tem o Atendimento (quem é só das Cobranças nem consulta)
@@ -1155,14 +1190,15 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   // por cima do conteúdo: a gaveta do celular ou o trilho aberto pelo botão (tela média). Fecha ao navegar.
   const [sobreposta, setSobreposta] = useState(false);
   useEffect(() => { setSobreposta(false); }, [location.pathname, zonaBarra]);
-  // 28/11 (dono): na tela larga a pessoa recolhe a barra quando quiser (o botão do topo e o do canto da barra) — a escolha fica guardada
-  const modoBarra: ModoBarra = zonaBarra === 'gaveta' ? 'gaveta' : zonaBarra === 'media' ? 'trilho' : prefBarra;
+  // 28/11 (dono): na tela larga a pessoa recolhe a barra quando quiser; 14/12: no formato cápsula, trilho (ou gaveta no celular)
+  const modoBarra: ModoBarra = CAPSULA ? (largura <= LARGURA_CELULAR ? 'gaveta' : 'trilho')
+    : zonaBarra === 'gaveta' ? 'gaveta' : zonaBarra === 'media' ? 'trilho' : prefBarra;
   const guardarPref = useCallback((prox: 'aberta' | 'trilho') => {
     setPrefBarra(prox);
     try { localStorage.setItem(CHAVE_BARRA, prox); } catch { /* sem storage: vale só nesta aba */ }
   }, []);
   const alternarBarra = useCallback(() => {
-    if (zonaBarra !== 'larga') { setSobreposta((v) => !v); return; }
+    if (CAPSULA || zonaBarra !== 'larga') { setSobreposta((v) => !v); return; }
     guardarPref(prefBarra === 'aberta' ? 'trilho' : 'aberta');
   }, [zonaBarra, prefBarra, guardarPref]);
   const fecharSobreposta = useCallback(() => setSobreposta(false), []);
@@ -1283,13 +1319,45 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
 
   if (aguardaAtendimento) return <AtendimentoAguardando nome={papelSessao?.nome ?? null} aoSair={() => void sair()} />;
 
+  // o botão "Conversas" do topo (formato cápsula): o WhatsApp do Atendimento para quem o tem; senão, as Conversas das Cobranças
+  const temAtendimentoAmb = modulosDisponiveis.some((m) => m.id === 'atendimento');
+  const temCobrancasAmb = modulosDisponiveis.some((m) => m.id === 'cobrancas');
+  const ctaConversas = temAtendimentoAmb ? { rota: '/whatsapp', n: badgePop } : temCobrancasAmb ? { rota: '/cobrancas/conversas', n: waNaoLidas } : null;
+  // a Allana no canto (formato cápsula): só para o administrador, fora das telas cheias (não cobre o campo de mensagem)
+  // dono 14/12: "esse ícone tem que aparecer em tudo que é lugar" → em TODAS as telas. Nas telas de conversa ele sobe
+  // um pouco (como o .alx.raised da Allana) para não cobrir o campo de mensagem nem o botão de enviar.
+  const allanaNoCanto = CAPSULA && admin && !acessoCarregando && temRecurso('allana') && temAtendimentoAmb;
+  const allanaAlta = /^\/(whatsapp|pos-venda|chat-equipe|cobrancas\/conversas)(\/|$)/.test(location.pathname);
+
+  const navShell: NavShell = {
+    itens: acessoCarregando ? [] : modulosDisponiveis.flatMap((m) => m.grupos.flatMap((g) => filtrarItensNav(g.itens))).map(itemDaBarra),
+    nome, admin, conversas: ctaConversas, novidadesNovas,
+  };
+
   return (
     <div className="v2 app-v2" data-cel={ALFA && zonaBarra === 'gaveta' ? '' : undefined}>
       <div className="luz" />
       <div className="grao" />
-      <div className="p-app" data-barra={ALFA ? modoBarra : undefined} data-sobre={ALFA && sobreposta ? '' : undefined}
-        data-zona={ALFA ? zonaBarra : undefined} data-trilho={ALFA && zonaBarra === 'larga' && modoBarra === 'trilho' ? 'fixo' : undefined}>
-        {ALFA ? (
+      <div className="p-app" data-barra={CAPSULA ? 'capsula' : ALFA ? modoBarra : undefined} data-modo={CAPSULA ? modoBarra : undefined} data-sobre={ALFA && sobreposta ? '' : undefined}
+        data-zona={ALFA && !CAPSULA ? zonaBarra : undefined} data-trilho={ALFA && !CAPSULA && zonaBarra === 'larga' && modoBarra === 'trilho' ? 'fixo' : undefined}>
+        {CAPSULA ? (
+          <BarraCapsula
+            modo={modoBarra} sobreposta={sobreposta} aoFecharSobreposta={fecharSobreposta}
+            carregando={acessoCarregando}
+            ambientes={acessoCarregando ? [] : modulosDisponiveis.map((m) => ({ id: m.id, rotulo: m.rotulo, descricao: m.id === 'configuracoes' && !admin ? 'Sua conta e preferências' : DESCRICAO_AMBIENTE[m.id] }))}
+            ambienteAtual={acessoCarregando ? null : { id: modulo.id, rotulo: modulo.rotulo }}
+            aoTrocarAmbiente={(id) => { const m = MODULOS.find((x) => x.id === id); if (m) trocarModulo(m); }}
+            aoAbrirAparencia={() => setAparenciaAberta(true)}
+            aoBuscar={() => setPaletaAberta(true)} aoSair={sair}
+            allana={admin && temRecurso('allana') && modulo.id === 'atendimento' ? { rota: '/allana', estado: 'Em preparação · nada ligado' } : null}
+            grupos={gruposBarra} rodape={rodapeBarra}
+            config={modulosDisponiveis.some((m) => m.id === 'configuracoes') && !acessoCarregando
+              ? { rota: inicioDoModulo(MOD_CONFIG), ativo: moduloAtivo === 'configuracoes' } : null}
+            tema={tema} aoAlternarTema={alternarTema}
+            conta={acessoCarregando ? null : { nome, cargo, iniciais: iniciaisDe(nome) }}
+            aoAbrirConta={(r) => abrirMenuUsuario(r)} contaAberta={menuUsuario}
+          />
+        ) : ALFA ? (
           <BarraAlfa
             modo={modoBarra} sobreposta={sobreposta} aoFecharSobreposta={fecharSobreposta} acaoTopo={acaoTopo}
             alca={zonaBarra === 'larga' ? { recolhida: modoBarra === 'trilho', aoClicar: alternarBarra } : null}
@@ -1389,7 +1457,12 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
 
         <main className="principal">
           <div className="p-topbar">
-            {ALFA ? (
+            {CAPSULA ? (
+              <TopoCapsula modo={modoBarra} sobreposta={sobreposta} aoAlternar={alternarBarra}
+                ambiente={acessoCarregando || semAcessoAoAmbiente ? '' : rotaInicio ? 'Atenvo' : modulo.rotulo}
+                inicioAmbiente={rotaInicio || naoEncontrada || location.pathname !== modulo.home ? (rotaInicio ? undefined : modulo.home) : undefined}
+                pagina={acessoCarregando || semAcessoAoAmbiente ? '' : rotaInicio ? 'Início' : naoEncontrada ? 'Página não encontrada' : tituloDaRota(location.pathname)} />
+            ) : ALFA ? (
               <TopoAlfa modo={modoBarra} sobreposta={sobreposta} aoAlternar={alternarBarra}
                 ambiente={acessoCarregando || semAcessoAoAmbiente ? '' : modulo.rotulo}
                 inicioAmbiente={naoEncontrada || location.pathname !== modulo.home ? modulo.home : undefined}
@@ -1415,18 +1488,25 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
                 navigate(alvo ? `/whatsapp?conversa=${encodeURIComponent(alvo)}` : '/whatsapp');
               }}
             />
-            <div className="top-dir">
+            <div className={CAPSULA ? 'top-dir cap-capsula' : 'top-dir'}>
+              {CAPSULA && <BuscaCapsula aberta={paletaAberta} aoAbrir={() => setPaletaAberta(true)} />}
+              {CAPSULA && <span className="cap-div" aria-hidden />}
               {(isRevizaMode || isDemoMode) && <BotaoDesfazer />}
               {/* Mensagem para a equipe (Atenvo 13/11): só o administrador vê; aparece no meio da tela deles */}
               <BotaoMensagemEquipe />
-              <button
+              {CAPSULA && (
+                <button type="button" className="ib" aria-label="Cores e logo" title="Cores e logo" aria-haspopup="dialog" aria-expanded={aparenciaAberta} onClick={() => setAparenciaAberta(true)}>
+                  <IcPaleta />
+                </button>
+              )}
+              {<button
                 type="button" className="ib"
                 aria-label={tema === 'dark' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}
                 title={tema === 'dark' ? 'Tema claro' : 'Tema escuro'}
                 onClick={alternarTema}
               >
                 {tema === 'dark' ? <IconeSol /> : <IconeLua />}
-              </button>
+              </button>}
               <button ref={sinoRef} type="button" className="ib" aria-label="Notificações" title="Notificações" aria-haspopup="menu" aria-expanded={painelNotif} onClick={abrirNotificacoes}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
                   <path d="M18 9a6 6 0 10-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9zM10 20a2.2 2.2 0 004 0" />
@@ -1463,17 +1543,17 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
                 </>,
                 raizMenu,
               )}
-              <div className="top-usuario">
+              {!CAPSULA && <div className="top-usuario">
                 <button ref={avatarRef} type="button" className="avatar avatar-btn" aria-label="Menu do usuário" aria-haspopup="menu"
                   aria-expanded={menuUsuario} title={nome} style={ALFA ? undefined : { width: 33, height: 33 }}
-                  onClick={abrirMenuUsuario}>{iniciaisDe(nome)}</button>
-              </div>
+                  onClick={() => abrirMenuUsuario()}>{iniciaisDe(nome)}</button>
+              </div>}
               {menuUsuario && createPortal(
                 <>
                   <div className="um-backdrop" onClick={() => setMenuUsuario(false)} aria-hidden />
                   {ALFA ? (
                     /* ALFA: o menu da conta de verdade — quem é, a conta (onde existe), o tema, os atalhos e o Sair */
-                    <div ref={menuUsuarioRef} tabIndex={-1} className="usuario-menu um-conta" role="menu" aria-label="Menu da conta" style={{ top: menuPos.top, right: menuPos.right }}>
+                    <div ref={menuUsuarioRef} tabIndex={-1} className={menuPos.left != null ? 'usuario-menu um-conta cap-de-baixo' : 'usuario-menu um-conta'} role="menu" aria-label="Menu da conta" style={menuPos}>
                       <div className="um-head">
                         <span className="avatar um-av" aria-hidden>{iniciaisDe(nome)}</span>
                         <span className="um-id">
@@ -1506,6 +1586,11 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
                       <button type="button" role="menuitem" className="um-item" onClick={() => { setMenuUsuario(false); alternarTema(); }}>
                         {tema === 'dark' ? <IcTemaClaro /> : <IcTemaEscuro />}<span>{tema === 'dark' ? 'Usar o tema claro' : 'Usar o tema escuro'}</span>
                       </button>
+                      {CAPSULA && (
+                        <button type="button" role="menuitem" className="um-item" onClick={() => { setMenuUsuario(false); setAparenciaAberta(true); }}>
+                          <IcPaleta /><span>Cores e logo</span>
+                        </button>
+                      )}
                       <button type="button" role="menuitem" className="um-item" onClick={() => { setMenuUsuario(false); setAtalhosAbertos(true); }}>
                         <IcTeclado /><span>Atalhos do teclado</span>
                       </button>
@@ -1552,14 +1637,20 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
                 : semAcessoAoAmbiente ? <Navigate to={homeDaPessoa} replace />
                 : areaBloqueada ? <Navigate to={homeDaPessoa} replace />
                 /* Registros e Usuários mudaram de endereço: o link antigo leva ao ambiente Configurações */
+                : telaDaAllana(location.pathname) ? <Navigate to="/allana" replace />
                 : isRevizaMode && /^\/ia\/?$/.test(location.pathname) ? <Navigate to="/config/iris" replace />
                 : isRevizaMode && /^\/cobrancas\/(registros|usuarios)\/?$/.test(location.pathname) ? <Navigate to={`/config/${location.pathname.split('/')[2]}`} replace />
                 : moduloAtivo === 'configuracoes' && !MOD_CONFIG.grupos.some((g) => filtrarItensNav(g.itens).length > 0) ? <Navigate to={homeDaPessoa} replace />
                 : moduloAtivo === 'configuracoes' && /^\/config\/?$/.test(location.pathname) ? <Navigate to={inicioDoModulo(MOD_CONFIG)} replace />
                 : isRevizaMode && moduloAtivo === 'atendimento' && !rotaAtendimentoPermitida(location.pathname) ? <Navigate to="/whatsapp" replace />
-                : <Outlet />}
+                : <NavShellContext.Provider value={navShell}><Outlet /></NavShellContext.Provider>}
             </div>
           </div>
+
+          {CAPSULA && <PainelAparencia aberto={aparenciaAberta} aoFechar={fecharAparencia} tema={tema} aoTema={definirTema} />}
+          {allanaNoCanto && (
+            <BalaoAllanaCanto alta={allanaAlta} admin={admin} />
+          )}
         </main>
         {/* CELULAR (03/12): a barra de abas embaixo — as telas mais usadas do ambiente e o Menu (abre a gaveta) */}
         {ALFA && zonaBarra === 'gaveta' && !acessoCarregando && (
@@ -1582,7 +1673,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
           orgId={currentOrg?.id ?? ''}
         />
         {/* Assistente de IA (dono 30/10): balão no canto inferior direito; some enquanto o bom dia está na tela */}
-        <AssistenteBalao oculto={bomDia !== null} />
+        {/* 14/12 (formato da Reviza): a IA passa para a Allana — o balão antigo sai quando a cápsula está ligada */}
+        {!CAPSULA && <AssistenteBalao oculto={bomDia !== null} />}
         {/* Lembretes por voz (dono 30/10): o aviso na hora, acima do balão; liberado junto com a voz */}
         <LembreteAviso oculto={bomDia !== null} ativo={vozLiberadaPara(user?.id)} />
         {/* Recado do administrador (dono 12/11): o pedido para o atendente (no meio da tela) e a resposta dele, em qualquer página */}

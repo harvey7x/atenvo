@@ -1,47 +1,133 @@
 /* ============================================================
-   Presenciais — calendário (esquerda) + lista do dia (direita).
+   Presenciais (dono 14/12: "bem melhor… ver os clientes, o horário certinho, marcar quem compareceu e quem não
+   compareceu… para fazer remarketing"). No desenho da Allana: cabeçalho com olho, faixa de números, a agenda do dia
+   grande à esquerda (linha do tempo com os botões Compareceu / Não compareceu) e o mês pequeno à direita.
    ============================================================ */
+.v2 { --pr-fio: var(--cap-fio, var(--linha)); --pr-c2: var(--cap-cartao-2, rgba(var(--tint), .04)); --pr-mudo: var(--cap-mudo, var(--txt-3));
+  --pr-ok: #1F9D61; --pr-ok-bg: rgba(31, 157, 97, .1); --pr-erro: #D6453D; --pr-erro-bg: rgba(214, 69, 61, .09); }
 
-.v2 .pr-grade { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; align-items: start; }
+/* cabeçalho */
+.v2 .pr-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.v2 .pr-olho { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--pr-fio);
+  background: var(--cap-cartao, transparent); font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--txt-2); }
+.v2 .pr-olho i { width: 6px; height: 6px; border-radius: 50%; background: var(--cap-acento, var(--acento)); box-shadow: 0 0 0 3px rgba(var(--cap-acento-rgb, 181, 226, 78), .25); }
+.v2 .pr-cab h2 { margin: 10px 0 4px; font-size: 30px; font-weight: 650; letter-spacing: -.025em; }
+.v2 .pr-cab p { margin: 0; font-size: 13.5px; color: var(--txt-2); }
+.v2 .pr-cab .acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* faixa de números */
+.v2 .pr-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.v2 .pr-kpi { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 14px 16px 15px;
+  border: 1px solid var(--pr-fio); border-radius: 18px; background: var(--cap-cartao, var(--bg-2)); color: var(--txt); font: inherit; text-align: left; overflow: hidden;
+  transition: transform .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s ease; }
+.v2 button.pr-kpi { cursor: pointer; }
+.v2 button.pr-kpi:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -18px rgba(12, 12, 15, .35); }
+.v2 .pr-kpi > span { font-size: 12.5px; color: var(--txt-2); }
+.v2 .pr-kpi > b { font-size: 26px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
+.v2 .pr-kpi > small { font-size: 11.5px; color: var(--pr-mudo); }
+.v2 .pr-kpi.ok > b { color: var(--pr-ok); }
+.v2 .pr-kpi.erro > b { color: var(--pr-erro); }
+.v2 .pr-barra { position: absolute; left: 16px; right: 16px; bottom: 9px; height: 3px; border-radius: 3px; background: var(--pr-erro-bg); }
+.v2 .pr-barra i { display: block; height: 100%; border-radius: 3px; background: var(--pr-ok); transition: width .6s cubic-bezier(.16, 1, .3, 1); }
+@media (max-width: 1100px) { .v2 .pr-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .v2 .pr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* grade: agenda grande + mês */
+.v2 .pr-grade { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
 @media (max-width: 1100px) { .v2 .pr-grade { grid-template-columns: 1fr; } }
 
-/* calendário */
-.v2 .pr-cal { padding: 14px 16px 16px; }
-.v2 .pr-cal-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.v2 .pr-cal-cab h3 { font-size: 14px; font-weight: 600; min-width: 150px; text-align: center; }
-.v2 .pr-cal-cab .pr-hoje { margin-left: auto; }
-.v2 .pr-semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; }
-.v2 .pr-semana span { font-size: 9.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--txt-3); text-align: center; }
-.v2 .pr-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.v2 .pr-dia {
-  position: relative; height: 64px; border: 1px solid var(--linha); border-radius: 10px; background: transparent;
-  color: var(--txt); font: inherit; cursor: pointer; text-align: center; padding: 8px 6px;
-  transition: border-color .15s, background .15s;
-}
-.v2 .pr-dia > span { font-size: 12.5px; font-weight: 500; }
-.v2 .pr-dia:hover { border-color: rgba(var(--tint), .35); }
-.v2 .pr-dia.fora { color: var(--txt-3); opacity: .55; }
-.v2 .pr-dia.hoje > span { color: var(--acento, var(--txt)); font-weight: 700; }
-.v2 .pr-dia.hoje { border-color: rgba(var(--tint), .45); }
-.v2 .pr-dia.sel { background: rgba(var(--tint), .10); border-color: rgba(var(--tint), .6); }
-.v2 .pr-dia em {
-  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
-  font-style: normal; font-size: 10.5px; font-weight: 600; min-width: 20px; padding: 1px 6px; border-radius: 99px;
-  background: rgba(var(--tint), .16); color: var(--txt);
+/* a agenda do dia */
+.v2 .pr-agenda { padding: 0; overflow: hidden; }
+.v2 .pr-agenda-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 16px; border-bottom: 1px solid var(--pr-fio); }
+.v2 .pr-agenda-cab h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.015em; }
+.v2 .pr-agenda-cab h3 span { font-weight: 450; color: var(--txt-2); font-size: 14px; }
+.v2 .pr-agenda-cab p { margin: 3px 0 0; font-size: 12.5px; color: var(--pr-mudo); }
+.v2 .pr-agenda-nav { display: flex; gap: 6px; }
+.v2 .pr-seta { width: 32px; min-width: 32px; padding: 0 !important; justify-content: center; }
+.v2 .pr-linha-tempo { list-style: none; margin: 0; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+@keyframes pr-entra { from { opacity: 0; transform: translateY(8px); } }
+.v2 .pr-cartao { position: relative; display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 16px; align-items: center;
+  padding: 16px 18px 16px 16px; border: 1px solid var(--pr-fio); border-radius: 18px; background: var(--pr-c2);
+  animation: pr-entra .45s cubic-bezier(.16, 1, .3, 1) both; transition: box-shadow .2s ease, background .2s ease, border-color .2s ease; }
+.v2 .pr-cartao::before { content: ''; position: absolute; left: -1px; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; background: var(--pr-fio); }
+.v2 .pr-cartao:hover { background: var(--cap-cartao, var(--bg-2)); box-shadow: 0 14px 30px -22px rgba(12, 12, 15, .4); }
+.v2 .pr-cartao.est-marcar::before { background: #E3A008; }
+.v2 .pr-cartao.est-espera::before { background: var(--cap-acento, var(--acento)); }
+.v2 .pr-cartao.est-veio { background: var(--pr-ok-bg); border-color: rgba(31, 157, 97, .22); }
+.v2 .pr-cartao.est-veio::before { background: var(--pr-ok); }
+.v2 .pr-cartao.est-faltou { background: var(--pr-erro-bg); border-color: rgba(214, 69, 61, .2); }
+.v2 .pr-cartao.est-faltou::before { background: var(--pr-erro); }
+.v2 .pr-cartao.est-desmarcado { opacity: .55; }
+.v2 .pr-cartao.est-desmarcado .nm { text-decoration: line-through; }
+.v2 .pr-quando { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 70px; border-radius: 14px;
+  background: var(--cap-cartao, var(--bg-2)); border: 1px solid var(--pr-fio); }
+.v2 .pr-quando b { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.v2 .pr-quando small { font-size: 11px; color: var(--pr-mudo); text-align: center; line-height: 1.2; }
+.v2 .pr-corpo { min-width: 0; }
+.v2 .pr-quem { display: flex; align-items: center; gap: 12px; }
+.v2 .pr-av { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  background: rgba(var(--cap-acento-rgb, 181, 226, 78), .22); color: var(--txt); font-size: 13px; font-weight: 650; }
+.v2 .pr-quem .nm { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.v2 .pr-quem .sub { margin-top: 2px; font-size: 12.5px; color: var(--txt-2); }
+.v2 .pr-corpo .obs { margin-top: 10px; padding: 7px 11px; border-radius: 10px; background: var(--cap-cartao, transparent); border: 1px dashed var(--pr-fio); font-size: 12.5px; color: var(--txt-2); }
+.v2 .pr-selos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.v2 .pr-selos:empty { display: none; }
+.v2 .pr-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.v2 .pr-acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.v2 .pr-veio { display: flex; gap: 6px; }
+.v2 .pr-veio button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  font: 600 13px/1 var(--fonte, inherit); border: 1px solid var(--pr-fio); background: var(--cap-cartao, var(--bg-2)); color: var(--txt-2);
+  transition: background .16s, color .16s, border-color .16s, transform .12s; }
+.v2 .pr-veio button:active { transform: scale(.96); }
+.v2 .pr-veio button.ok:hover { color: var(--pr-ok); border-color: rgba(31, 157, 97, .45); }
+.v2 .pr-veio button.erro:hover { color: var(--pr-erro); border-color: rgba(214, 69, 61, .45); }
+.v2 .pr-veio button.on.ok { background: var(--pr-ok); border-color: var(--pr-ok); color: #FFFFFF; }
+.v2 .pr-veio button.on.erro { background: var(--pr-erro); border-color: var(--pr-erro); color: #FFFFFF; }
+.v2 .pr-veio button:disabled { opacity: .6; cursor: default; }
+@media (max-width: 860px) {
+  .v2 .pr-cartao { grid-template-columns: 76px minmax(0, 1fr); }
+  .v2 .pr-lado { grid-column: 1 / -1; align-items: stretch; }
+  .v2 .pr-veio button { flex: 1; justify-content: center; }
+  .v2 .pr-acoes { justify-content: flex-start; }
 }
 
-/* lista do dia */
-.v2 .pr-dia-lista { padding: 14px 16px; }
-.v2 .pr-itens { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.v2 .pr-itens li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 4px 10px; border: 1px solid var(--linha); border-radius: 10px; padding: 10px 11px; }
-.v2 .pr-itens li.desmarcado { opacity: .6; }
-.v2 .pr-itens li.desmarcado .nm { text-decoration: line-through; }
-.v2 .pr-hora { font-size: 14px; font-weight: 600; padding-top: 1px; }
-.v2 .pr-info .nm { font-size: 13px; font-weight: 600; }
-.v2 .pr-info .sub { font-size: 11px; color: var(--txt-2); margin-top: 2px; }
-.v2 .pr-info .obs { font-size: 11.5px; color: var(--txt-2); margin-top: 5px; font-style: italic; }
-.v2 .pr-selos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
-.v2 .pr-acoes { grid-column: 2; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+/* o mês (pequeno, à direita) */
+.v2 .pr-cal { padding: 16px 16px 14px; }
+.v2 .pr-cal-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.v2 .pr-cal-cab h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.v2 .pr-cal-cab .pr-ano { font-weight: 400; color: var(--pr-mudo); font-size: 13px; }
+.v2 .pr-semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+.v2 .pr-semana span { font-size: 11px; font-weight: 600; color: var(--pr-mudo); text-align: center; }
+.v2 .pr-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.v2 .pr-dia { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 42px; padding: 0;
+  border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--txt); font: inherit; cursor: pointer;
+  transition: background .15s, border-color .15s; }
+.v2 .pr-dia.fora { cursor: default; }
+.v2 .pr-dia:not(.fora):hover { background: var(--pr-c2); }
+.v2 .pr-dia-n { font-size: 13px; font-weight: 500; line-height: 1; }
+.v2 .pr-dia.hoje .pr-dia-n { font-weight: 750; }
+.v2 .pr-dia.hoje { border-color: rgba(var(--cap-acento-rgb, 181, 226, 78), .8); }
+.v2 .pr-dia.sel { background: var(--cap-acento, var(--acento)); border-color: transparent; color: var(--cap-acento-tinta, #0C0C0F); }
+.v2 .pr-pontos { display: flex; gap: 2px; height: 5px; }
+.v2 .pr-pontos i, .v2 .pr-legenda i { width: 5px; height: 5px; border-radius: 50%; background: var(--txt-2); }
+.v2 .pr-pontos i.veio, .v2 .pr-legenda i.veio { background: var(--pr-ok); }
+.v2 .pr-pontos i.faltou, .v2 .pr-legenda i.faltou { background: var(--pr-erro); }
+.v2 .pr-dia.sel .pr-pontos i { box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
+.v2 .pr-legenda { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--pr-fio); font-size: 11px; color: var(--pr-mudo); }
+.v2 .pr-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.v2 .pr-legenda i { display: inline-block; }
+
+/* não compareceram (a lista do remarketing) */
+.v2 .pr-faltas { padding: 0; overflow: hidden; }
+.v2 .pr-faltas-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 18px 20px; border-bottom: 1px solid var(--pr-fio); }
+.v2 .pr-faltas-cab h3 { margin: 0; font-size: 17px; font-weight: 650; }
+.v2 .pr-faltas-cab p { margin: 3px 0 0; font-size: 12.5px; color: var(--pr-mudo); }
+.v2 .pr-faltas-ac { display: flex; gap: 6px; align-items: center; }
+.v2 .pr-tab { width: 100%; }
+.v2 .pr-tab td.ini { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.v2 .pr-tab td.ini .pr-av { width: 32px; height: 32px; font-size: 11.5px; background: var(--pr-erro-bg); }
+.v2 .pr-tab td small { color: var(--pr-mudo); font-size: 11.5px; }
+.v2 .pr-tab td.ini small { flex-basis: 100%; padding-left: 42px; margin-top: -6px; }
 
 /* formulários */
 .v2 .pr-form { display: flex; flex-direction: column; gap: 6px; }
@@ -65,46 +151,13 @@
   background: rgba(var(--tint), .06); border: 1px solid var(--linha); border-radius: 10px; padding: 9px 11px;
 }
 
-/* ===== crítica 12/11 — atendimento (Presenciais) =====
-   O mesmo calendário da Cobrança: número no canto, hoje em dourado, sem os dias do mês seguinte e o
-   agendamento dentro do dia; o contador de "Hoje" é neutro. Só na ALFA. */
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-cal { padding: 16px 18px 18px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-cal-cab { gap: 8px; margin-bottom: 14px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-cal-cab h3 { font-size: 16px; font-weight: 600; min-width: 170px; text-align: center; letter-spacing: -.01em; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-cal-cab .pr-ano { font-size: 13px; font-weight: 400; color: var(--txt-3); margin-left: 4px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-cal-cab .pr-seta { width: 32px; min-width: 32px; padding: 0; justify-content: center; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-semana { gap: 8px; margin-bottom: 8px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-semana span { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-align: left; padding-left: 10px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dias { gap: 8px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia {
-  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px;
-  height: 82px; padding: 8px 10px; text-align: left; border-radius: 10px; overflow: hidden;
-  background: rgba(var(--tint), .02); border: 1px solid var(--linha);
-}
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia.fora { background: transparent; border-color: transparent; opacity: 1; cursor: default; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia .pr-dia-n { font-size: 12px; font-weight: 500; color: var(--txt-2); line-height: 16px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia-it {
-  display: block; font-size: 11px; line-height: 15px; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia-it b { font-weight: 600; color: var(--txt); }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia-mais { font-size: 11px; font-weight: 600; color: var(--txt-3); line-height: 15px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia:hover:not(.fora) { border-color: rgba(var(--tint), .22); }
-/* selecionado: neutro; hoje: dourado (a seleção do dia de hoje continua dourada) */
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia.sel { background: rgba(var(--tint), .07); border-color: rgba(var(--tint), .3); }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia.hoje { background: var(--cor-acento-suave); border-color: var(--cor-acento-fio); }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia.hoje .pr-dia-n { color: var(--cor-acento-txt, var(--azul)); font-weight: 700; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia.hoje.sel { box-shadow: inset 0 0 0 1px var(--cor-acento-fio); }
-/* contador da lista do dia: neutro (o vermelho sugeria erro) */
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia-lista .card-cab .cont { color: var(--txt-2); background: rgba(var(--tint), .08); border-color: transparent; }
-/* formulário: rótulos na régua (12/500, sem caixa alta) */
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-rot { font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--txt-2); }
-html[data-barra-alfa]:not(#rv-pr) .v2 :is(.pr-info .sub, .pr-cliente .tel, .pr-achados .tel) { font-size: 12px; }
-html[data-barra-alfa]:not(#rv-pr) .v2 .pr-info .obs { font-size: 12px; }
-@media (max-width: 760px) {
-  html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dias, html[data-barra-alfa]:not(#rv-pr) .v2 .pr-semana { gap: 4px; }
-  html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia { height: 56px; padding: 6px; }
-  html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia-it { display: none; }
-  html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia.tem::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--txt-2); margin-top: auto; }
-  html[data-barra-alfa]:not(#rv-pr) .v2 .pr-dia-mais { display: none; }
-  html[data-barra-alfa]:not(#rv-pr) .v2 .pr-semana span { padding-left: 4px; }
+
+/* 14/12: com a barra aberta o conteúdo fica mais estreito — o cartão olha a SUA largura (não a da tela):
+   abaixo de 720px os botões descem para baixo do nome, sem espremer o nome em duas linhas. */
+.v2 .pr-linha-tempo { container-type: inline-size; container-name: pr-linha; }
+@container pr-linha (max-width: 720px) {
+  .v2 .pr-cartao { grid-template-columns: 76px minmax(0, 1fr); }
+  .v2 .pr-lado { grid-column: 1 / -1; align-items: stretch; }
+  .v2 .pr-veio button { flex: 1; justify-content: center; }
+  .v2 .pr-acoes { justify-content: flex-start; }
 }

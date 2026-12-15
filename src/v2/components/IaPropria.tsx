@@ -7,6 +7,7 @@
    Sem a chave de IA conectada, os botões ficam desligados com "conecte a sua chave de IA" (o administrador vai direto
    para Configurações › Integrações; as outras pessoas são avisadas de que é com o administrador).
    Só na Reviza e com o recurso 'ia-propria' ligado na instalação. Dados: @/data/iaPropria. */
+import { automacaoNaAllana } from '../lib/naAllana';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useOrg } from '@/context/OrgContext';
@@ -20,7 +21,9 @@ import './iaPropria.css';
 
 export const ROTA_CHAVE_IA = '/config/integracoes/ia';
 /** a IA própria existe nesta instalação? (fora da Reviza, nunca: lá não há chave da empresa para usar) */
-export const iaPropriaLigada = (): boolean => isRevizaMode && temRecurso('ia-propria');
+// dono 14/12: a IA agora é a Allana (configurada no sistema dela) → resumo, transcrição e leitura de documentos pela
+// chave própria SAEM da Reviza quando a Allana está ligada (lib/naAllana.ts).
+export const iaPropriaLigada = (): boolean => isRevizaMode && temRecurso('ia-propria') && !automacaoNaAllana();
 
 function SemChave({ curto }: { curto?: boolean }) {
   const { currentOrg } = useOrg();

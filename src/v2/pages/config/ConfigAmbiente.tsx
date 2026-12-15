@@ -68,13 +68,13 @@ const ABA_FIXA: Record<string, string> = { conta: 'conta', atendimento: 'atendim
 
 function Cabecalho({ titulo, sub, voltar }: { titulo: string; sub?: string; voltar?: { rotulo: string; para: string } }) {
   return (
-    <div className="ph sobe">
+    <div className="ph sobe cob-cab">
       <div>
         {voltar
           ? <Link className="cfga-volta" to={voltar.para}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m15 18-6-6 6-6" /></svg>{voltar.rotulo}</Link>
-          : <div className="cob-migalha">Configurações</div>}
+          : <span className="cob-olho"><i aria-hidden />Configurações</span>}
         <h2>{titulo}</h2>
-        {sub && <p className="cfga-sub">{sub}</p>}
+        {sub && <p className="cfga-sub cob-sub">{sub}</p>}
       </div>
       <div className="acoes" />
     </div>

@@ -10,3 +10,8 @@ export function IconeReviza({ className, tam }: { className?: string; tam?: numb
     </span>
   );
 }
+
+/* 14/12 — no Reviza é a logo escrita com letras escuras (chão claro do formato cápsula); aqui, a marca do Atenvo. */
+export function LogoPalavraRevizaClaro({ className }: { className?: string }) {
+  return <span className={className} aria-label="Atenvo" role="img"><LogoAtenvo /></span>;
+}

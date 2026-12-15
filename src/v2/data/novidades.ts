@@ -2,6 +2,7 @@
    a Reviza usava antes). UMA lista só: a página Atendimento › O que mudou e a lista "Novidades" da prévia leem daqui.
    Cada item só aparece para quem tem aquela parte (o recurso ligado nesta instalação e, se for só do administrador,
    quem é administrador). Ao entregar algo novo: ACRESCENTAR no topo, com um id que nunca muda. */
+import { telaDaAllana } from '../lib/naAllana';
 import type { Recurso } from './config/recursos';
 
 export interface Novidade {
@@ -18,6 +19,16 @@ export interface Novidade {
 }
 
 export const NOVIDADES: Novidade[] = [
+  {
+    id: 'allana-14-12', titulo: 'Allana, a atendente virtual nova', onde: 'Atendimento › Allana', quando: '14/12', recurso: 'allana', soAdmin: true,
+    texto: 'A área da Allana, que vai ser a atendente virtual do Atenvo: onde ela entra, como as conversas e as etapas do Kanban vão e voltam, quando a equipe assume e o plano da ligação em etapas. Nada foi ligado ainda: nenhum número e nenhuma IA.',
+    rota: '/allana',
+  },
+  {
+    id: 'formato-capsula-14-12', titulo: 'Sistema com a cara nova', onde: 'Início', quando: '14/12',
+    texto: 'Barra lateral em cápsula só com ícones (o nome aparece ao passar o mouse), troca entre Atendimento e Configurações no topo, busca e Conversas sempre à mão e a página de Início com os atalhos do dia. As telas e as funções continuam as mesmas.',
+    rota: '/inicio',
+  },
   {
     id: 'lembrete-reuniao-26-11', titulo: 'Lembrete antes da reunião', onde: 'Configurações › Lembrete de reunião', quando: '26/11', recurso: 'lembrete-reuniao', soAdmin: true,
     texto: 'Ligado, cada cliente com reunião marcada na Agenda recebe uma mensagem antes (30 min a 1 dia antes, e um segundo aviso se quiser), pelo número da conversa dele. Mudou o horário, o lembrete muda; cancelou, ele sai da fila. Chega desligado: ligar pede confirmação.',
@@ -152,7 +163,7 @@ export const NOVIDADES: Novidade[] = [
 
 /** as novidades que ESTA pessoa pode abrir (recurso ligado; as do administrador só para ele) */
 export function novidadesPara(admin: boolean, temRecurso: (r: Recurso) => boolean): Novidade[] {
-  return NOVIDADES.filter((n) => (!n.recurso || temRecurso(n.recurso)) && (!n.soAdmin || admin));
+  return NOVIDADES.filter((n) => (!n.recurso || temRecurso(n.recurso)) && (!n.soAdmin || admin) && !(n.rota && telaDaAllana(n.rota)));
 }
 
 /* quais a pessoa já viu (neste navegador): o número no menu conta as que faltam */

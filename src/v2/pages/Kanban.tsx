@@ -38,6 +38,7 @@ import { BotaoPrimario, BotaoSec, DrawerV2, EstadoErro, ModalV2 } from '../compo
 import { KanbanLista } from './kanban/KanbanLista';
 import './kanban.css';
 import './kanban-pro.css';
+import { AllanaCarregando } from '../components/MascoteAllana';
 
 /* ------------------------------------------------------------------
    Kanban v2 — funil comercial (anatomia pg-kanban do mockup; verdade
@@ -275,7 +276,7 @@ function CarregandoKanban() {
           ))}
         </div>
         <div className="kb-carr-caixa">
-          <span className="kb-carr-ic" aria-hidden><i /><i /><i /></span>
+          <span className="kb-carr-ic" aria-hidden><AllanaCarregando /></span>
           <strong>Carregando o Kanban</strong>
           <span className="kb-carr-txt">Aguarde, estamos organizando as oportunidades nas colunas.</span>
           <span className={'kb-carr-barra' + (pct === 0 ? ' indet' : '')}>

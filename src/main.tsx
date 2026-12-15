@@ -23,6 +23,10 @@ import { aplicarMoldura, lerMoldura } from './v2/lib/molduraAlfa';
 import './v2/reviza-fundacao.css'; // a fundação do visual novo (21/11): fonte neutra, medidas menores, pesos finos e movimento
 import './v2/reviza-grafite.css';
 import './v2/atenvo-azul.css'; // ATENVO em azul (dono 28/11) — por cima da moldura e do grafite, sempre por último // grafite (dono 21/11): barra fixa interligada, preto + cinza / branco + branco escuro — só com [data-moldura]
+import './v2/reviza-capsula.css'; // formato cápsula (dono 14/12): trilho escuro em cápsula, chão creme, cartões redondos — só com [data-capsula]
+import './v2/reviza-telas-allana.css'; // as telas no desenho da Allana (dono 14/12)
+import './v2/atenvo-polimento.css'; // acabamento no jeito da Allana: mais minimalista, cor viva e animações leves (dono 14/12)
+import { aplicarCapsula, aplicarCor, lerCapsula, lerCor } from './v2/lib/capsulaAlfa';
 import { aplicarRepaginada } from './v2/lib/repaginada';
 import { aplicarInboxPro } from './v2/lib/inboxPro';
 import { sinalizarAtualizacao } from './v2/lib/atualizacao';
@@ -161,6 +165,9 @@ if (typeof document !== 'undefined') document.documentElement.setAttribute('data
 if (typeof document !== 'undefined') aplicarLinearAlfa(true);
 // Moldura preta (dono 19/11): [data-moldura] antes do primeiro paint, só na ALFA; padrão ligado.
 if (typeof document !== 'undefined') aplicarMoldura(lerMoldura());
+// Formato cápsula (dono 14/12, igual à Reviza): [data-capsula] antes do primeiro paint; no Atenvo SEMPRE. A cor de destaque
+// (padrão verde-limão; troca em "Cores e logo") vai como variável no <html>
+if (typeof document !== 'undefined') { aplicarCapsula(lerCapsula()); aplicarCor(lerCor()); }
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } },
