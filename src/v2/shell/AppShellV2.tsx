@@ -169,7 +169,7 @@ const GRUPOS: GrupoNav[] = [
       { slug: 'kanban', rotulo: 'Kanban' },
       // Contatos (26/11): a lista de todos os clientes, como o CRM › Contatos do sistema de antes (cada um vê os seus)
       { slug: 'contatos', rotulo: 'Contatos' },
-      { slug: 'dashboard', rotulo: 'Dashboard', admin: true },
+      { slug: 'dashboard', rotulo: 'Dashboard' }, // 15/12 (dono): a equipe toda vê (abas sensíveis seguem só do administrador)
       // Painel da Equipe (Atenvo 29/10): um celular por atendente, somente leitura
       { slug: 'equipe', rotulo: 'Painel da Equipe', admin: true },
     ],

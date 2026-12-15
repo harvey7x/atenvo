@@ -158,7 +158,7 @@ const routes: RouteObject[] = [
           // Visibilidade (22/10, pedido do dono): só o admin vê a carteira de todos — as telas de
           // GESTÃO (visão da equipe inteira) ficam só para ele: Dashboard, Relatórios, Recuperação,
           // Disparo e Cobranças. As de trabalho (inbox, Kanban, Contatos…) mostram só os clientes de cada um.
-          { path: 'dashboard', element: <Lz><RequireRoleV2 role="admin"><DashboardV2 /></RequireRoleV2></Lz> },
+          { path: 'dashboard', element: <Lz><DashboardV2 /></Lz> }, // 15/12 (dono): liberado para toda a equipe
           { path: 'whatsapp', element: <Lz><GateWhatsApp /></Lz> },
           { path: 'facebook', element: <Lz><ManutencaoV2 area="Facebook" /></Lz> },
           { path: 'relacionamento', element: <Lz><ManutencaoV2 area="Relacionamento" /></Lz> },

@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { DASH_V5_MAX_DIAS, DASH_V5_REAL, MSG_ABA_NAO_LIGADA, periodoDash, useDashV5, type PresetDash } from '@/data/dashboardV5';
-import { useDashAtendentesAba, useDashCampanhas, useDashIris } from '@/data/dashboardV5.abas';
+import { useDashAtendentesAba, useDashCampanhas } from '@/data/dashboardV5.abas';
+import { useOrg } from '@/context/OrgContext';
 import { useDashAnuncios } from '@/data/anuncios';
 import { useDashAoVivo } from '@/data/aoVivo';
 import { temRecurso } from '../data/config/recursos';
@@ -15,15 +16,14 @@ import { CardVidro, EstadoErro, Segmentado } from '../components';
 import { Cabecalho, rotuloPeriodoV5 } from './dashboardV5/Cabecalho';
 import { KpisSkeleton } from './dashboardV5/Kpis';
 import { KpisCartoes } from './dashboardV5/KpisCartoes';
-import { PorNumero, PorNumeroSkeleton } from './dashboardV5/PorNumero';
+import { PorNumeroSkeleton } from './dashboardV5/PorNumero';
+import { AllanaAba, NumerosCartoes, RankingAtendentes, Tendencia } from './dashboardV5/Painel2';
 import { Motivos, MotivosSkeleton } from './dashboardV5/Motivos';
 import { Mapa, MapaSkeleton } from './dashboardV5/Mapa';
 import { Robo, RoboSkeleton } from './dashboardV5/Robo';
 import { Anuncio, AnuncioSkeleton } from './dashboardV5/Anuncio';
 import { Campanhas, CampanhasSkeleton } from './dashboardV5/Campanhas';
 import { AtendentesAba, AtendentesAbaSkeleton } from './dashboardV5/AtendentesAba';
-import { IrisAba, IrisAbaSkeleton } from './dashboardV5/IrisAba';
-import { Vigia } from './dashboardV5/Vigia';
 import { AnunciosAba, AnunciosAbaSkeleton } from './dashboardV5/AnunciosAba';
 import { AoVivoAba, AoVivoAbaSkeleton } from './dashboardV5/AoVivoAba';
 import { TempoResposta } from './dashboardV5/TempoResposta';
@@ -48,7 +48,7 @@ const ABAS = [
   { valor: 'campanhas', rotulo: 'Campanhas' },
   { valor: 'anuncios', rotulo: 'Anúncios' }, // 25/11: os anúncios do Facebook — investido, custo por lead, qual campanha roda melhor (só com o recurso 'anuncios')
   { valor: 'atendentes', rotulo: 'Atendentes' },
-  { valor: 'iris', rotulo: 'Iris' },
+  { valor: 'allana', rotulo: 'Allana' }, // 15/12 (dono): a Iris saiu; a aba é da Allana (em preparação até ela ser ligada)
   { valor: 'resumo', rotulo: 'Resumo do dia' }, // 25/11: o dia da equipe numa tela só + o aviso no sino (só com o recurso 'resumo-dia')
   { valor: 'financeiro', rotulo: 'Financeiro' }, // 26/11: receita, cobranças, por responsável e por produto (só com o recurso 'financeiro')
   { valor: 'crm', rotulo: 'CRM' }, // 26/11: estados, funil por etapa, etiquetas, próximas reuniões e tarefas (só com o recurso 'crm-extra')
@@ -56,7 +56,11 @@ const ABAS = [
 type AbaDash = typeof ABAS[number]['valor'];
 /** as abas desta instalação: Anúncios e Ao vivo só com o recurso ligado (a parte do servidor existe) */
 const abasVisiveis = () => ABAS.filter((a) => (a.valor !== 'anuncios' || temRecurso('anuncios')) && (a.valor !== 'aovivo' || temRecurso('ao-vivo')) && (a.valor !== 'resumo' || temRecurso('resumo-dia')) && (a.valor !== 'financeiro' || temRecurso('financeiro')) && (a.valor !== 'crm' || temRecurso('crm-extra')));
-const ehAba = (v: string | null): v is AbaDash => abasVisiveis().some((a) => a.valor === v);
+/* 15/12 (dono: "vai ser liberado para toda a equipe ver"): a equipe vê Visão geral, Campanhas, Atendentes, Allana e
+   Resumo do dia; Ao vivo, Anúncios, Financeiro e CRM seguem só do administrador (o servidor também trava as três primeiras) */
+const SO_ADMIN = new Set<string>(['aovivo', 'anuncios', 'financeiro', 'crm']);
+const abasDe = (admin: boolean) => abasVisiveis().filter((a) => admin || !SO_ADMIN.has(a.valor));
+const ehAba = (v: string | null, admin = true): v is AbaDash => abasDe(admin).some((a) => a.valor === v);
 
 /** teto do personalizado em diferença de datas (fim − início): 44 = 45 dias, o teto da RPC */
 const MAX_DIF = DASH_V5_MAX_DIAS - 1;
@@ -128,7 +132,9 @@ export default function DashboardV2() {
 
   // aba na URL (?aba=campanhas): sobrevive ao F5 e vira link compartilhável
   const [params, setParams] = useSearchParams();
-  const aba: AbaDash = ehAba(params.get('aba')) ? (params.get('aba') as AbaDash) : 'geral';
+  const { currentOrg } = useOrg();
+  const admin = !currentOrg || currentOrg.role === 'admin';
+  const aba: AbaDash = ehAba(params.get('aba'), admin) ? (params.get('aba') as AbaDash) : 'geral';
   const setAba = (v: AbaDash) => {
     setParams((p) => {
       const n = new URLSearchParams(p);
@@ -143,14 +149,13 @@ export default function DashboardV2() {
   const q = useDashV5(periodo);
   const qCamp = useDashCampanhas(periodo, aba === 'campanhas');
   const qAt = useDashAtendentesAba(periodo, aba === 'atendentes');
-  const qIris = useDashIris(periodo, aba === 'iris');
   const qAn = useDashAnuncios(periodo, aba === 'anuncios');
   const qAo = useDashAoVivo(aba === 'aovivo');
   const d = q.data;
   const carregando = !d;
 
   // esmaecer na troca de período: o da aba aberta
-  const qAtivo = aba === 'geral' ? q : aba === 'campanhas' ? qCamp : aba === 'anuncios' ? qAn : aba === 'aovivo' ? qAo : aba === 'iris' ? qIris : qAt;
+  const qAtivo = aba === 'geral' ? q : aba === 'campanhas' ? qCamp : aba === 'anuncios' ? qAn : aba === 'aovivo' ? qAo : qAt;
   const trocando = qAtivo.isPlaceholderData && qAtivo.isFetching;
 
   // o trecho do anterior que a busca comparou: sai do MESMO instante com que o hook cortou
@@ -164,7 +169,7 @@ export default function DashboardV2() {
 
   const atualizar = () => {
     void qAtivo.refetch();
-    if (aba === 'iris') void qc.invalidateQueries({ queryKey: ['vigia-respostas'] });
+    if (aba === 'geral') { void qc.invalidateQueries({ queryKey: ['dash-v5-atendentes'] }); void qc.invalidateQueries({ queryKey: ['dash-v5-campanhas'] }); }
   };
 
   return (
@@ -183,7 +188,7 @@ export default function DashboardV2() {
 
       <nav className="d5-abas" aria-label="Seções do dashboard">
         <Segmentado<AbaDash>
-          opcoes={abasVisiveis().map((a) => ({ valor: a.valor, rotulo: a.rotulo }))}
+          opcoes={abasDe(admin).map((a) => ({ valor: a.valor, rotulo: a.rotulo }))}
           valor={aba} aoMudar={setAba} rotulo="Seção do dashboard" />
       </nav>
 
@@ -210,10 +215,14 @@ export default function DashboardV2() {
             {!carregando && <Destaque d={d} hoje={hoje} rotuloPeriodo={rotuloPeriodoV5(preset, periodo, hoje)} umDia={preset === 'hoje'} />}
             {carregando ? <KpisSkeleton /> : <KpisCartoes k={d.kpis} ant={d.kpisAnterior} comparacao={comparacao} periodo={periodo} hoje={hoje} rotuloPeriodo={rotuloPeriodoV5(preset, periodo, hoje)} />}
 
-            <div className="d5-linha2">
-              {carregando ? <PorNumeroSkeleton /> : <PorNumero canais={d.canais} kpis={d.kpis} />}
+            {/* 15/12 (dono: "um top 3, um ranking dos atendentes… a tendência bem melhor… entradas por número mais
+                atraente e completo"): cada bloco com o seu próprio período */}
+            <RankingAtendentes />
+            <div className="p2-linha">
+              <Tendencia />
               {carregando ? <MotivosSkeleton /> : <Motivos ne={d.ne} />}
             </div>
+            {carregando ? <PorNumeroSkeleton /> : <NumerosCartoes canais={d.canais} />}
 
             {carregando ? <AnuncioSkeleton /> : <Anuncio canais={d.canais} />}
 
@@ -260,7 +269,7 @@ export default function DashboardV2() {
       {aba === 'atendentes' && (
         <>
           {/* 25/11: tempo de resposta da equipe com meta — consulta própria, aparece mesmo se o resto da aba não estiver ligado */}
-          {temRecurso('tempo-resposta') && <TempoResposta periodo={periodo} hoje={hoje} comparacao={comparacao} />}
+          {admin && temRecurso('tempo-resposta') && <TempoResposta periodo={periodo} hoje={hoje} comparacao={comparacao} />}
           <ErroAba q={qAt} />
           {qAt.data
             ? <AtendentesAba d={qAt.data} periodo={periodo} hoje={hoje} />
@@ -268,17 +277,7 @@ export default function DashboardV2() {
         </>
       )}
 
-      {aba === 'iris' && (
-        <>
-          <ErroAba q={qIris} />
-          {qIris.data
-            ? <IrisAba d={qIris.data} periodo={periodo} hoje={hoje} />
-            : !qIris.isError && <IrisAbaSkeleton />}
-          {/* o Vigia mora na aba da Iris (dono 12/11): hook próprio, 30 s, independe do período
-              e aparece mesmo se o funil falhar */}
-          <Vigia />
-        </>
-      )}
+      {aba === 'allana' && <AllanaAba />}
     </div>
   );
 }
