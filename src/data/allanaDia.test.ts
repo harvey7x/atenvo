@@ -42,6 +42,7 @@ describe('o aviso de cliente passado', () => {
     const l = [av('velho', 40), av('a', 5), av('b', 1)];
     expect(proximoAFalar(l, AGORA, new Set())?.id).toBe('a');
     expect(proximoAFalar(l, AGORA, new Set(['a']))?.id).toBe('b');
+    expect(proximoAFalar([{ ...av('velho', 400), chamar_em: em(-30) }], AGORA, new Set())?.id).toBe('velho');
     expect(proximoAFalar([av('a', 1, true)], AGORA, new Set())).toBeUndefined();
   });
 });

@@ -135,13 +135,17 @@ export async function novaConversaAllana(org: string): Promise<void> {
 
 /* ---------- a Allana passou um cliente para você (dono 16/12): o aviso sai do ícone, com a voz dela ---------- */
 
-export interface AvisoAllana { id: string; conversa_id: string; cliente: string; tipo: 'passou' | 'falha'; resumo: string | null; criado_em: string; falado: boolean }
+export interface AvisoAllana { id: string; conversa_id: string; cliente: string; tipo: 'passou' | 'falha'; resumo: string | null; criado_em: string; falado: boolean;
+  /** quando ela deve chamar a pessoa, se não for na hora da passagem (cobrança de clientes que ficaram esperando) */
+  chamar_em?: string | null }
 /** ela fala sozinha só o que acabou de acontecer; o mais antigo fica escrito, com o botão Ouvir */
 export const FALA_ATE_MIN = 10;
+/** a cobrança vale para quem abrir o Atenvo até 4 horas depois */
+export const CHAMA_ATE_MIN = 240;
 
 /** o próximo aviso que ela deve falar sozinha (o mais antigo entre os recentes que ninguém ouviu) */
 export const proximoAFalar = (l: AvisoAllana[], agora: number, jaTentados: ReadonlySet<string>): AvisoAllana | undefined =>
-  l.find((a) => !a.falado && !jaTentados.has(a.id) && -min(a.criado_em, agora) <= FALA_ATE_MIN);
+  l.find((a) => !a.falado && !jaTentados.has(a.id) && -min(a.chamar_em ?? a.criado_em, agora) <= (a.chamar_em ? CHAMA_ATE_MIN : FALA_ATE_MIN));
 
 let demoAvisos: AvisoAllana[] | null = null;
 const avisosDemo = () => (demoAvisos ??= [
