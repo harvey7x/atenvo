@@ -42,6 +42,10 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
     return () => { document.removeEventListener('keydown', esc); document.removeEventListener('mousedown', fora); };
   }, [aberto]);
 
+  // respondeu o cliente → o aviso sai dos novos: lê o dia de novo na hora, para ele já aparecer como respondido
+  const qtdAvisos = avisos.length, antes = useRef(qtdAvisos);
+  useEffect(() => { if (qtdAvisos < antes.current) void refetch(); antes.current = qtdAvisos; }, [qtdAvisos, refetch]);
+
   const n = paraAgora(data, agora) + avisos.length;
   const verEquipe = equipe && !!data?.eh_admin;
   const vale = (x: { meu: boolean; atendente: string | null }) => (verEquipe ? (x.atendente ?? 'Sem atendente') === pessoa : x.meu);
@@ -54,6 +58,7 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const esperando = clientes.filter((c) => c.tipo === 'esperando');
   // os que a pessoa ainda não viu ficam em cima, com a bolinha
   const meusNovos = verEquipe ? [] : ordenarNovos(avisos.map((a) => ({ ...a, desde: a.criado_em })), agora);
+  const respondidos = (data?.respondidos ?? []).filter((c) => vale(c) && (verEquipe || !novos.has(c.conversa_id)));
   const total: Record<Aba, number> = {
     novos: meusNovos.length + passados.length, ligacoes: ligacoes.length, visitas: presenciais.length,
     esperando: verEquipe ? esperando.length : data?.clientes.esperando_meus ?? 0,
@@ -143,12 +148,30 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
                 ))}</tbody>
               </table>
             ))}
-            {!quadro && data && total[vendo] === 0 && <p className="cp-dia-vazio">{VAZIO[vendo]}</p>}
+            {!quadro && data && total[vendo] === 0 && !(vendo === 'novos' && respondidos.length > 0) && <p className="cp-dia-vazio">{VAZIO[vendo]}</p>}
             {!quadro && vendo === 'novos' && total.novos > 0 && (
               <ul className="cp-lista">
                 {meusNovos.map((a) => linhaCliente(a, () => abrirNovo(a), true, a.tipo === 'falha'))}
                 {passados.map((c) => linhaCliente(c, () => abrir(c.conversa_id)))}
               </ul>
+            )}
+            {!quadro && vendo === 'novos' && respondidos.length > 0 && (
+              <section className="cp-resp">
+                <h4>Já respondidos<span>{respondidos.length}</span></h4>
+                <ul className="cp-lista">{respondidos.map((c) => (
+                  <li key={c.conversa_id}>
+                    <button type="button" className="cp-lin" onClick={() => abrir(c.conversa_id)}>
+                      <span className="cp-lin-topo"><b>{c.cliente}</b><small data-espera={c.vez === 'equipe' ? tomEspera(c.desde, agora) : undefined}>{haQuanto(c.desde, agora)}</small></span>
+                      <span className="cp-lin-et">
+                        {c.vez === 'equipe' ? <em data-et="voltou">O cliente respondeu</em> : (
+                          <em data-et="respondido"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{c.meu ? 'Você respondeu' : 'Respondido'}</em>
+                        )}
+                      </span>
+                      {c.resumo && <span className="cp-lin-txt" data-curto>{c.resumo}</span>}
+                    </button>
+                  </li>
+                ))}</ul>
+              </section>
             )}
             {!quadro && vendo === 'esperando' && esperando.length > 0 && <ul className="cp-lista">{esperando.map((c) => linhaCliente(c, () => abrir(c.conversa_id)))}</ul>}
             {!quadro && vendo === 'visitas' && presenciais.length > 0 && (

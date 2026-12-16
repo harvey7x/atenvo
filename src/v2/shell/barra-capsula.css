@@ -340,6 +340,14 @@ html[data-capsula] .v2 .cap-barra[data-x="0"] .cap-sep::before { bottom: 7px; }
 .v2 .cp-lin-et em { padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .88); font: 600 11.5px/1.3 var(--fonte); }
 .v2 .cp-lin-et em[data-et="pronto"] { background: rgba(126, 222, 160, .17); color: #9BEBB6; }
 .v2 .cp-lin-et em[data-et="falta"] { background: rgba(255, 212, 138, .15); color: #FFD48A; }
+/* já respondidos: seguem na lista, mais quietos; quando o cliente responde de volta, o sinal acende */
+.v2 .cp-resp { margin-top: 16px; }
+.v2 .cp-lista + .cp-resp { padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .16); }
+.v2 .cp-resp h4 { margin: 0 0 2px; display: flex; justify-content: center; align-items: baseline; gap: 6px; font: 600 12.5px/1.3 var(--fonte); color: rgba(255, 255, 255, .85); }
+.v2 .cp-resp h4 span { font-weight: 500; color: rgba(255, 255, 255, .6); }
+.v2 .cp-lin-et em[data-et="respondido"] { display: inline-flex; align-items: center; gap: 4px; background: transparent; padding-left: 0; color: rgba(255, 255, 255, .72); }
+.v2 .cp-lin-et em[data-et="voltou"] { background: var(--cap-acento); color: #0C0C0F; }
+.v2 .cp-lin-txt[data-curto] { -webkit-line-clamp: 1; }
 /* Equipe: uma linha por atendente; o clique abre a lista dela */
 .v2 .cp-dia table.cp-quadro.cp-quadro { width: 100%; min-width: 0; table-layout: fixed; background: transparent; border-collapse: collapse; font-family: var(--fonte); color: #fff; text-align: center; }
 .v2 .cp-dia table.cp-quadro.cp-quadro thead th { position: static; border: 0; background: transparent; text-transform: none; letter-spacing: 0; white-space: normal; padding: 6px 3px 9px; vertical-align: bottom; font: 500 12px/1.25 var(--fonte); color: rgba(255, 255, 255, .66); text-align: center; }

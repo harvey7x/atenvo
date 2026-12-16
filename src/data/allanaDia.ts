@@ -19,12 +19,19 @@ export interface PresencialDia { id: string; conversa_id: string | null; cliente
 export interface ClienteDia {
   conversa_id: string; cliente: string; atendente: string | null; meu: boolean; tipo: 'passado' | 'esperando'; desde: string; resumo: string | null;
 }
+/** passado pela Allana e já respondido pela equipe: continua na lista, com o sinal de quem falou por último */
+export interface RespondidoDia {
+  conversa_id: string; cliente: string; atendente: string | null; meu: boolean; desde: string; resumo: string | null;
+  /** 'equipe' = o cliente respondeu e espera a equipe; 'cliente' = a equipe respondeu e espera o cliente */
+  vez: 'equipe' | 'cliente';
+}
 export interface DiaAllana {
   eh_admin: boolean;
   /** as perguntas à Allana (parte 2) estão ligadas para esta pessoa? */
   perguntas?: boolean;
   ligacoes: LigacaoDia[];
   presenciais: PresencialDia[];
+  respondidos?: RespondidoDia[];
   clientes: { passados: number; passados_meus: number; esperando: number; esperando_meus: number; lista: ClienteDia[] };
 }
 export type Baixa = 'ligou' | 'nao_atendeu';
@@ -68,6 +75,11 @@ function demo(): DiaAllana {
       { id: 'l3', conversa_id: 'c3', cliente: 'Ivone Castro', atendente: 'Giovana', meu: false, quando: em(150), hora: '15h', periodo: 'tarde', forma: 'ligacao' },
     ],
     presenciais: [{ id: 'p1', conversa_id: 'c4', cliente: 'José Carlos Lima', atendente: 'Matheus', meu: true, quando: em(45) }],
+    respondidos: [
+      { conversa_id: 'c10', cliente: 'Lourdes Martins', atendente: 'Matheus', meu: true, desde: em(-12), vez: 'equipe', resumo: 'Mandou RG, conta de luz e a senha do gov.br. Aceitou ligação.' },
+      { conversa_id: 'c11', cliente: 'Osvaldo Teixeira', atendente: 'Matheus', meu: true, desde: em(-95), vez: 'cliente', resumo: 'Aposentado, com empréstimo no Agibank. Mandou a CNH.' },
+      { conversa_id: 'c12', cliente: 'Iara Fontoura', atendente: 'Juliana', meu: false, desde: em(-40), vez: 'cliente', resumo: 'Pensionista, com empréstimo na Facta.' },
+    ],
     clientes: {
       passados: 3, passados_meus: 1, esperando: 2, esperando_meus: 1,
       lista: [
@@ -220,5 +232,6 @@ export function resumoEquipe(d: DiaAllana, agora: number): LinhaEquipe[] {
   }
   for (const l of d.ligacoes) { const x = de(l.atendente); if (quandoLigacao(l, agora).tom === 'atrasada') x.atrasadas++; }
   for (const p of d.presenciais) de(p.atendente);
+  for (const p of d.respondidos ?? []) de(p.atendente);
   return [...m.values()].sort((a, b) => b.novos - a.novos || b.atrasadas - a.atrasadas || b.esperando - a.esperando || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
