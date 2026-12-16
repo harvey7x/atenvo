@@ -69,10 +69,11 @@ function demo(): DiaAllana {
     ],
     presenciais: [{ id: 'p1', conversa_id: 'c4', cliente: 'José Carlos Lima', atendente: 'Matheus', meu: true, quando: em(45) }],
     clientes: {
-      passados: 2, passados_meus: 1, esperando: 2, esperando_meus: 1,
+      passados: 3, passados_meus: 1, esperando: 2, esperando_meus: 1,
       lista: [
         { conversa_id: 'c5', cliente: 'Terezinha Alves', atendente: 'Matheus', meu: true, tipo: 'passado', desde: em(-70), resumo: 'Mandou identidade, conta de luz e a senha do gov.br. Aceitou ligação em qualquer horário.' },
         { conversa_id: 'c6', cliente: 'Neusa Pacheco', atendente: 'Juliana', meu: false, tipo: 'passado', desde: em(-20), resumo: 'Recebe BPC/LOAS e tem empréstimo no BMG.' },
+        { conversa_id: 'c9', cliente: 'Ademir Rocha', atendente: 'Juliana', meu: false, tipo: 'passado', desde: em(-250), resumo: 'Mandou CNH, conta de água e a senha do gov.br. Falta combinar o horário da ligação.' },
         { conversa_id: 'c7', cliente: 'Walter Nunes', atendente: 'Matheus', meu: true, tipo: 'esperando', desde: em(-34), resumo: null },
         { conversa_id: 'c8', cliente: 'Cleusa Martins', atendente: 'Isadora', meu: false, tipo: 'esperando', desde: em(-220), resumo: null },
       ],
@@ -171,4 +172,53 @@ export function useAvisoVisto() {
     onMutate: (id) => { qc.setQueryData<AvisoAllana[]>(chave, (l) => l?.filter((a) => a.id !== id)); },
     onSettled: () => { void qc.invalidateQueries({ queryKey: chave }); },
   });
+}
+
+/* ---------- quem atender primeiro (dono 16/12): a etiqueta sai do resumo que a Allana escreveu, sem IA ---------- */
+
+export type Etiqueta = 'pronto' | 'falta' | 'mensagem';
+export const ROTULO_ETIQUETA: Record<Etiqueta, string> = { pronto: 'Pronto para ligar', falta: 'Falta documento', mensagem: 'Só por mensagem' };
+
+const DOC = '(?:documentos?|comprovante|identidade|rg|cnh|fotos?|frente|verso|conta de (?:luz|[áa]gua)|carta de concess[ãa]o|hiscon|hist[óo]rico|extrato)';
+const FALTA = new RegExp(`\\b(?:falta(?:m|ndo)?|sem|n[ãa]o (?:mandou|enviou|tem))\\s+(?:s[óo]\\s+|ainda\\s+|apenas\\s+)?(?:enviar\\s+|mandar\\s+)?(?:o|a|os|as|um|uma)?\\s*${DOC}\\b|ileg[íi]ve(?:l|is)`, 'i');
+const MENSAGEM = /\bpor mensagem\b|n[ãa]o pode (?:atender|receber) liga|\bsem liga[çc][ãa]o\b/i;
+const MANDOU = /\b(?:mandou|enviou|mandaram|enviaram|entregou|passou)\b|documentos? (?:recebidos|resolvidos|completos)/i;
+/** a parte do INSS resolvida: a senha do gov.br ou os documentos que a substituem */
+const INSS = /\bsenha\b|carta de concess|hiscon|hist[óo]rico de cr[ée]dito|extrato (?:de |do )?(?:consignad|inss|empr)|todos os documentos|documentos do inss resolvidos/i;
+const SEM_SENHA = /(?:sem|n[ãa]o tem|n[ãa]o sabe|n[ãa]o lembra|falta|esqueceu|pr[óo]ximo passo:?[^.]{0,40})\s*(?:a |da )?senha/i;
+const SUBSTITUI = /carta de concess|hiscon|hist[óo]rico de cr[ée]dito/i;
+const FORA = /n[ãa]o [ée] eleg|n[ãa]o quer seguir|j[áa] assinou contrato|visita marcada|pr[óo]ximo passo|primeira vez/i;
+
+/** Na dúvida, nenhuma etiqueta: errada atrapalha mais do que faltar. */
+export function lerResumo(resumo: string | null | undefined): { etiquetas: Etiqueta[]; completo: boolean } {
+  const r = (resumo ?? '').trim();
+  if (!r || FORA.test(r)) return { etiquetas: [], completo: false };
+  const falta = FALTA.test(r), msg = MENSAGEM.test(r);
+  const completo = !falta && MANDOU.test(r) && INSS.test(r) && (!SEM_SENHA.test(r) || SUBSTITUI.test(r));
+  return { completo, etiquetas: [...(falta ? ['falta' as const] : []), ...(msg ? ['mensagem' as const] : completo ? ['pronto' as const] : [])] };
+}
+
+/** quanto tempo o cliente espera: passou de 1 h chama atenção, passou de 3 h é demais */
+export const tomEspera = (iso: string, agora: number): 'calmo' | 'atencao' | 'demais' => {
+  const m = -min(iso, agora);
+  return m >= 180 ? 'demais' : m >= 60 ? 'atencao' : 'calmo';
+};
+/** quem já mandou tudo vem primeiro (por ligação ou por mensagem); dentro de cada grupo, quem passou de 3 h sobe e o mais antigo vem antes */
+export const ordenarNovos = <T extends { resumo: string | null; desde: string }>(l: T[], agora: number): T[] => {
+  const peso = (x: T) => (lerResumo(x.resumo).completo ? 0 : 2) + (tomEspera(x.desde, agora) === 'demais' ? 0 : 1);
+  return [...l].sort((a, b) => peso(a) - peso(b) || Date.parse(a.desde) - Date.parse(b.desde));
+};
+
+export interface LinhaEquipe { nome: string; novos: number; atrasadas: number; esperando: number; maisAntigo: string | null }
+export function resumoEquipe(d: DiaAllana, agora: number): LinhaEquipe[] {
+  const m = new Map<string, LinhaEquipe>();
+  const de = (n: string | null) => { const k = n ?? 'Sem atendente'; let x = m.get(k); if (!x) m.set(k, (x = { nome: k, novos: 0, atrasadas: 0, esperando: 0, maisAntigo: null })); return x; };
+  for (const c of d.clientes.lista) {
+    const x = de(c.atendente);
+    if (c.tipo === 'passado') x.novos++; else x.esperando++;
+    if (!x.maisAntigo || Date.parse(c.desde) < Date.parse(x.maisAntigo)) x.maisAntigo = c.desde;
+  }
+  for (const l of d.ligacoes) { const x = de(l.atendente); if (quandoLigacao(l, agora).tom === 'atrasada') x.atrasadas++; }
+  for (const p of d.presenciais) de(p.atendente);
+  return [...m.values()].sort((a, b) => b.novos - a.novos || b.atrasadas - a.atrasadas || b.esperando - a.esperando || a.nome.localeCompare(b.nome, 'pt-BR'));
 }

@@ -328,14 +328,30 @@ html[data-capsula] .v2 .cap-barra[data-x="0"] .cap-sep::before { bottom: 7px; }
 .v2 .cp-allana-pop ul.cp-lista > li { padding: 0; }
 .v2 .cp-allana-pop ul.cp-lista > li::before { content: none; }
 .v2 .cp-lista > li + li, .v2 .cp-lista + .cp-lista { border-top: 1px solid rgba(255, 255, 255, .08); }
-.v2 .cp-grupo h4 { margin: 0 0 2px; display: flex; justify-content: center; align-items: baseline; gap: 6px; font: 600 12.5px/1.3 var(--fonte); color: var(--cap-acento); }
-.v2 .cp-grupo h4 span { font-weight: 500; color: rgba(255, 255, 255, .55); }
-.v2 .cp-grupo + .cp-grupo { margin-top: 18px; }
 .v2 .cp-lin { display: block; width: 100%; min-width: 0; padding: 12px 8px; border: 0; border-radius: 10px; background: transparent; color: #fff; text-align: left; font-family: var(--fonte); cursor: pointer; }
 .v2 .cp-lin:hover { background: rgba(255, 255, 255, .05); }
 .v2 .cp-lin-topo { display: flex; align-items: center; gap: 7px; }
 .v2 .cp-lin-topo b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14.5px/1.35 var(--fonte); }
 .v2 .cp-lin-topo small { flex: none; font-size: 12px; color: rgba(255, 255, 255, .6); font-variant-numeric: tabular-nums; }
+/* o tempo de espera: 1 h chama atenção, 3 h é demais */
+.v2 .cp-dia.cp-dia.cp-dia.cp-dia [data-espera="atencao"] { color: #FFD48A; }
+.v2 .cp-dia.cp-dia.cp-dia.cp-dia [data-espera="demais"] { color: #FFB4A8; font-weight: 600; }
+.v2 .cp-lin-et { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.v2 .cp-lin-et em { padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .88); font: 600 11.5px/1.3 var(--fonte); }
+.v2 .cp-lin-et em[data-et="pronto"] { background: rgba(126, 222, 160, .17); color: #9BEBB6; }
+.v2 .cp-lin-et em[data-et="falta"] { background: rgba(255, 212, 138, .15); color: #FFD48A; }
+/* Equipe: uma linha por atendente; o clique abre a lista dela */
+.v2 .cp-dia table.cp-quadro.cp-quadro { width: 100%; min-width: 0; table-layout: fixed; background: transparent; border-collapse: collapse; font-family: var(--fonte); color: #fff; text-align: center; }
+.v2 .cp-dia table.cp-quadro.cp-quadro thead th { position: static; border: 0; background: transparent; text-transform: none; letter-spacing: 0; white-space: normal; padding: 6px 3px 9px; vertical-align: bottom; font: 500 12px/1.25 var(--fonte); color: rgba(255, 255, 255, .66); text-align: center; }
+.v2 .cp-dia table.cp-quadro.cp-quadro thead th:first-child { width: 29%; text-align: left; padding-left: 8px; }
+.v2 .cp-dia table.cp-quadro.cp-quadro tbody tr { border-top: 1px solid rgba(255, 255, 255, .08); cursor: pointer; }
+.v2 .cp-dia table.cp-quadro.cp-quadro tbody tr:hover { background: rgba(255, 255, 255, .05); }
+.v2 .cp-dia table.cp-quadro.cp-quadro tbody th { padding: 0; border: 0; background: transparent; text-align: left; text-transform: none; letter-spacing: 0; }
+.v2 .cp-dia table.cp-quadro.cp-quadro tbody button { width: 100%; padding: 14px 4px 14px 8px; border: 0; background: transparent; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font: 600 14.5px/1.3 var(--fonte); cursor: pointer; }
+.v2 .cp-dia table.cp-quadro.cp-quadro td { border: 0; background: transparent; color: #fff; text-align: center; padding: 0 3px; font: 650 16px/1.2 var(--fonte); font-variant-numeric: tabular-nums; }
+.v2 .cp-dia table.cp-quadro.cp-quadro td.cp-quadro-t { font-size: 13px; white-space: nowrap; }
+.v2 .cp-dia table.cp-quadro.cp-quadro td[data-hora] { color: #FFB4A8; }
+.v2 .cp-dia table.cp-quadro.cp-quadro td[data-zero] { color: rgba(255, 255, 255, .42); font-weight: 500; }
 .v2 .cp-lin-novo { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--cap-acento); }
 .v2 .cp-lin-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, .78); }
 .v2 .cp-lin[data-tom="agora"] small, .v2 .cp-lin-lig[data-tom="agora"] .cp-lin-txt { color: var(--cap-acento); }
