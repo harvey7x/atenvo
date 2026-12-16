@@ -72,7 +72,7 @@ async function pedir(corpo: Record<string, unknown>): Promise<{ texto?: string; 
   return data;
 }
 
-function Texto({ t }: { t: string }) {
+export function Texto({ t }: { t: string }) {
   // negrito com ** e listas com "- " (o que a Allana usa)
   return <>{t.split('\n').map((linha, i) => {
     const li = linha.startsWith('- ');

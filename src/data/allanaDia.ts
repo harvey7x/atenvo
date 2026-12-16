@@ -21,6 +21,8 @@ export interface ClienteDia {
 }
 export interface DiaAllana {
   eh_admin: boolean;
+  /** as perguntas à Allana (parte 2) estão ligadas para esta pessoa? */
+  perguntas?: boolean;
   ligacoes: LigacaoDia[];
   presenciais: PresencialDia[];
   clientes: { passados: number; passados_meus: number; esperando: number; esperando_meus: number; lista: ClienteDia[] };
@@ -59,7 +61,7 @@ export const haQuanto = (iso: string, agora: number) => `há ${duracao(Math.max(
 function demo(): DiaAllana {
   const em = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
   return {
-    eh_admin: true,
+    eh_admin: true, perguntas: true,
     ligacoes: [
       { id: 'l1', conversa_id: 'c1', cliente: 'Antônio Pereira', atendente: 'Matheus', meu: true, quando: em(-95), hora: '10h', periodo: 'manha', forma: 'ligacao' },
       { id: 'l2', conversa_id: 'c2', cliente: 'Maria Aparecida Souza', atendente: 'Matheus', meu: true, quando: em(10), hora: '12h', periodo: 'tarde', forma: 'ligacao' },
@@ -110,4 +112,23 @@ export function useBaixaLigacao() {
       if (ALLANA_DIA_REAL) void qc.invalidateQueries({ queryKey: ['allana-dia'] });
     },
   });
+}
+
+/* ---------- perguntas à Allana (parte 2): função allana-balao, cobrada do saldo da Allana ---------- */
+
+export interface RespostaAllana { texto: string; botoes: { rotulo: string; conversa: string }[]; restam?: number }
+
+export async function perguntarAllana(org: string, mensagem: string): Promise<RespostaAllana> {
+  if (!ALLANA_DIA_REAL) {
+    await new Promise((r) => setTimeout(r, 700));
+    return /ligar|liga/i.test(mensagem)
+      ? { texto: 'Você tem **2 ligações** hoje:\n- Antônio Pereira, às 10h (já passou da hora)\n- Maria Aparecida Souza, às 12h', botoes: [{ rotulo: 'Antônio Pereira', conversa: 'c1' }, { rotulo: 'Maria Aparecida Souza', conversa: 'c2' }], restam: 29 }
+      : { texto: 'Terezinha Alves está em **Documentos**. Ela já mandou a identidade, a conta de luz e a senha do gov.br.\n\nFalta combinar a ligação com o consultor.', botoes: [{ rotulo: 'Terezinha Alves', conversa: 'c5' }], restam: 28 };
+  }
+  const { data, error } = await supabase!.functions.invoke('allana-balao', { body: { org, mensagem, tela: window.location.pathname } });
+  if (error || !data?.texto) throw new Error((data as { erro?: string } | null)?.erro ?? 'falhou');
+  return { texto: data.texto, botoes: data.botoes ?? [], restam: data.restam };
+}
+export async function novaConversaAllana(org: string): Promise<void> {
+  if (ALLANA_DIA_REAL) await supabase!.functions.invoke('allana-balao', { body: { org, acao: 'nova' } }).catch(() => null);
 }

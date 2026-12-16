@@ -1,9 +1,10 @@
 /* O ÍCONE DA ALLANA NO ATENVO (dono 16/12: "tira esses lembretes que ficam aparecendo… deixar tudo pra Allana, no ícone").
    Parte 1: o dia da pessoa. Um número no ícone quando chega a hora; nada pula na tela, nada fala e não gasta IA.
-   A conversa com ela (perguntas e ações) é a próxima parte — por isso não há campo de texto aqui. */
+   Parte 2: as perguntas (AllanaPerguntas), só para quem o servidor liberou (`perguntas`). As ações são a parte 3. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BalaoAllana } from '../components/MascoteAllana';
+import { CampoAllana, ConversaAllana, usePerguntasAllana } from './AllanaPerguntas';
 import {
   haQuanto, paraAgora, quandoLigacao, quandoPresencial, useAllanaDia, useBaixaLigacao, type Baixa, type ClienteDia,
 } from '@/data/allanaDia';
@@ -19,6 +20,8 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const navigate = useNavigate();
   const { data, isError, refetch } = useAllanaDia(true);
   const baixa = useBaixaLigacao();
+  const perguntas = usePerguntasAllana();
+  const conversando = perguntas.falas.length > 0;
   const [aberto, setAberto] = useState(false);
   const [equipe, setEquipe] = useState(false);
   const [todos, setTodos] = useState<Record<string, boolean>>({});
@@ -72,8 +75,9 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
         <section className="cp-allana-pop cp-allana-chat cp-dia" role="dialog" aria-label="O seu dia com a Allana">
           <header>
             <span className="cp-allana-pop-ic" aria-hidden><BalaoAllana tam={30} /></span>
-            <div><b>{verEquipe ? 'O dia da equipe' : 'O seu dia'}</b></div>
-            {data?.eh_admin && (
+            <div><b>{conversando ? 'Allana' : verEquipe ? 'O dia da equipe' : 'O seu dia'}</b></div>
+            {conversando && <button type="button" className="cp-dia-volta" onClick={perguntas.limpar}>Voltar ao dia</button>}
+            {data?.eh_admin && !conversando && (
               <div className="cp-dia-abas" role="group" aria-label="Ver">
                 <button type="button" aria-pressed={!equipe} onClick={() => setEquipe(false)}>Meus</button>
                 <button type="button" aria-pressed={equipe} onClick={() => setEquipe(true)}>Equipe</button>
@@ -83,7 +87,8 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </header>
-          <div className="cp-dia-corpo">
+          {conversando && <ConversaAllana p={perguntas} abrir={abrir} />}
+          <div className="cp-dia-corpo" hidden={conversando}>
             {!data && (isError
               ? <p className="cp-dia-vazio">Não consegui ler o seu dia agora. <button type="button" onClick={() => void refetch()}>Tentar de novo</button></p>
               : <p className="cp-dia-vazio">Carregando…</p>)}
@@ -119,6 +124,7 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
             <Secao titulo={verEquipe ? 'A Allana passou para a equipe' : 'A Allana passou para você'} total={totalPassados}>{listaClientes('passado')}</Secao>
             <Secao titulo="Esperando resposta" total={totalEsperando}>{listaClientes('esperando')}</Secao>
           </div>
+          {data?.perguntas && <CampoAllana p={perguntas} sugerir={!conversando} />}
         </section>
       )}
       <button type="button" className="cp-allana-flut" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
