@@ -1,12 +1,14 @@
 /* O ÍCONE DA ALLANA NO ATENVO (dono 16/12: "tira esses lembretes que ficam aparecendo… deixar tudo pra Allana, no ícone").
-   Parte 1: o dia da pessoa. Um número no ícone quando chega a hora; nada pula na tela, nada fala e não gasta IA.
+   Parte 1: o dia da pessoa. Um número no ícone quando chega a hora. A única coisa que ela avisa e fala sozinha é o cliente
+   que acabou de passar para a pessoa (AllanaPassagem, pedido do dono 16/12).
    Parte 2: as perguntas (AllanaPerguntas), só para quem o servidor liberou (`perguntas`). As ações são a parte 3. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BalaoAllana } from '../components/MascoteAllana';
 import { CampoAllana, ConversaAllana, usePerguntasAllana } from './AllanaPerguntas';
+import { AllanaPassagem } from './AllanaPassagem';
 import {
-  haQuanto, paraAgora, quandoLigacao, quandoPresencial, useAllanaDia, useBaixaLigacao, type Baixa, type ClienteDia,
+  haQuanto, paraAgora, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useBaixaLigacao, type Baixa, type ClienteDia,
 } from '@/data/allanaDia';
 
 const MOSTRA = 4;
@@ -20,6 +22,7 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const navigate = useNavigate();
   const { data, isError, refetch } = useAllanaDia(true);
   const baixa = useBaixaLigacao();
+  const { data: avisos = [] } = useAvisosAllana();
   const perguntas = usePerguntasAllana();
   const conversando = perguntas.falas.length > 0;
   const [aberto, setAberto] = useState(false);
@@ -38,7 +41,7 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
     return () => { document.removeEventListener('keydown', esc); document.removeEventListener('mousedown', fora); };
   }, [aberto]);
 
-  const n = paraAgora(data, agora);
+  const n = paraAgora(data, agora) + avisos.length;
   const verEquipe = equipe && !!data?.eh_admin;
   const vale = (x: { meu: boolean }) => verEquipe || x.meu;
   const ligacoes = data?.ligacoes.filter(vale) ?? [];
@@ -71,6 +74,7 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
 
   return (
     <div ref={raiz} className="cp-allana-canto" data-alta={alta || undefined}>
+      <AllanaPassagem avisos={avisos} oculto={aberto} abrir={abrir} />
       {aberto && (
         <section className="cp-allana-pop cp-allana-chat cp-dia" role="dialog" aria-label="O seu dia com a Allana">
           <header>

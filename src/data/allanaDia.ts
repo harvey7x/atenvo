@@ -132,3 +132,57 @@ export async function perguntarAllana(org: string, mensagem: string): Promise<Re
 export async function novaConversaAllana(org: string): Promise<void> {
   if (ALLANA_DIA_REAL) await supabase!.functions.invoke('allana-balao', { body: { org, acao: 'nova' } }).catch(() => null);
 }
+
+/* ---------- a Allana passou um cliente para você (dono 16/12): o aviso sai do ícone, com a voz dela ---------- */
+
+export interface AvisoAllana { id: string; conversa_id: string; cliente: string; tipo: 'passou' | 'falha'; resumo: string | null; criado_em: string; falado: boolean }
+/** ela fala sozinha só o que acabou de acontecer; o mais antigo fica escrito, com o botão Ouvir */
+export const FALA_ATE_MIN = 10;
+
+/** o próximo aviso que ela deve falar sozinha (o mais antigo entre os recentes que ninguém ouviu) */
+export const proximoAFalar = (l: AvisoAllana[], agora: number, jaTentados: ReadonlySet<string>): AvisoAllana | undefined =>
+  l.find((a) => !a.falado && !jaTentados.has(a.id) && -min(a.criado_em, agora) <= FALA_ATE_MIN);
+
+let demoAvisos: AvisoAllana[] | null = null;
+const avisosDemo = () => (demoAvisos ??= [
+  { id: 'a1', conversa_id: 'c5', cliente: 'Terezinha Alves', tipo: 'passou', criado_em: new Date(Date.now() - 60_000).toISOString(), falado: false, resumo: 'Terezinha, de Canoas, recebe aposentadoria do INSS e tem empréstimo na Crefisa. Mandou identidade, conta de luz e a senha do gov.br. Pode receber a ligação a qualquer hora.' },
+  { id: 'a2', conversa_id: 'c8', cliente: 'Cleusa Martins', tipo: 'falha', criado_em: new Date(Date.now() - 1_500_000).toISOString(), falado: true, resumo: 'Mandou a identidade. Falta o comprovante de residência.' },
+]);
+
+export function useAvisosAllana() {
+  const { currentOrg } = useOrg();
+  return useQuery({
+    queryKey: ['allana-avisos', currentOrg?.id],
+    enabled: !!currentOrg?.id,
+    refetchInterval: ALLANA_DIA_REAL ? 20_000 : false,
+    refetchIntervalInBackground: true, // com o Atenvo atrás de outra janela ela também avisa
+    queryFn: async (): Promise<AvisoAllana[]> => {
+      if (!ALLANA_DIA_REAL) return [...avisosDemo()];
+      const { data, error } = await supabase!.rpc('allana_avisos_meus', { p_org: currentOrg.id });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as AvisoAllana[];
+    },
+  });
+}
+
+export function useAvisoVisto() {
+  const qc = useQueryClient();
+  const { currentOrg } = useOrg();
+  const chave = ['allana-avisos', currentOrg?.id];
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (!ALLANA_DIA_REAL) { demoAvisos = avisosDemo().filter((a) => a.id !== id); return; }
+      const { error } = await supabase!.rpc('allana_aviso_visto', { p_id: id });
+      if (error) throw new Error(error.message);
+    },
+    onMutate: (id) => { qc.setQueryData<AvisoAllana[]>(chave, (l) => l?.filter((a) => a.id !== id)); },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: chave }); },
+  });
+}
+
+/** o áudio do aviso; null = sem voz agora (já tocou em outra aba, saldo no fim, voz desligada) */
+export async function vozDoAviso(org: string, id: string, auto: boolean): Promise<string | null> {
+  if (!ALLANA_DIA_REAL) return null;
+  const { data, error } = await supabase!.functions.invoke('allana-balao', { body: { org, acao: 'falar_aviso', id, auto } });
+  return error ? null : ((data as { url?: string } | null)?.url ?? null);
+}

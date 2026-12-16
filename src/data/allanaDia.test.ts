@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { haQuanto, paraAgora, quandoLigacao, quandoPresencial, type DiaAllana, type LigacaoDia } from './allanaDia';
+import { haQuanto, paraAgora, proximoAFalar, type AvisoAllana, quandoLigacao, quandoPresencial, type DiaAllana, type LigacaoDia } from './allanaDia';
 
 const AGORA = Date.parse('2026-12-16T14:00:00Z'); // 11h em Brasília
 const em = (m: number) => new Date(AGORA + m * 60_000).toISOString();
@@ -33,5 +33,15 @@ describe('os textos de hora', () => {
     expect(quandoPresencial({ id: 'p', conversa_id: null, cliente: 'Zé', atendente: null, meu: true, quando: em(-30) }, AGORA).texto).toBe('10:30 · falta marcar se veio');
     expect(haQuanto(em(-34), AGORA)).toBe('há 34 min');
     expect(haQuanto(em(-3000), AGORA)).toBe('há 2 dias');
+  });
+});
+
+describe('o aviso de cliente passado', () => {
+  const av = (id: string, m: number, falado = false): AvisoAllana => ({ id, conversa_id: 'c', cliente: 'Ana', tipo: 'passou', resumo: null, criado_em: em(-m), falado });
+  it('fala só o recente, na ordem, uma vez', () => {
+    const l = [av('velho', 40), av('a', 5), av('b', 1)];
+    expect(proximoAFalar(l, AGORA, new Set())?.id).toBe('a');
+    expect(proximoAFalar(l, AGORA, new Set(['a']))?.id).toBe('b');
+    expect(proximoAFalar([av('a', 1, true)], AGORA, new Set())).toBeUndefined();
   });
 });
