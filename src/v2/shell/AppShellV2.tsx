@@ -71,6 +71,7 @@ import { ModalV2 } from '../components/ModalV2';
 import { BarraCelular, abasDoCelular } from './BarraCelular';
 import { BalaoAllanaCanto } from './BalaoAllanaCanto';
 import { AllanaDoDia } from './AllanaDoDia';
+import { AvisoLigacao } from './AvisoLigacao';
 
 /* ALFA (Reviza de verdade e a demo): barra lateral e topo no desenho da referência "Dashboard
    Sidebar" (dono 12/11) — BarraAlfa.tsx. O Atenvo (fora daqui) segue com a cápsula flutuante. */
@@ -144,7 +145,7 @@ const GRUPOS: GrupoNav[] = [
       { slug: 'fila-iris', rotulo: 'Planilha de clientes', fila: true },
       { slug: 'presenciais', rotulo: 'Presenciais' },
       // Agenda (26/11): reuniões, ligações e retornos — o calendário que a equipe usava no sistema de antes
-      ...(temRecurso('agenda') ? [{ slug: 'agenda', rotulo: 'Agenda' }] : []),
+      ...(temRecurso('agenda') ? [{ slug: 'agenda', rotulo: isRevizaMode ? 'Agenda' : 'Ligações' }] : []),
       // Tarefas da equipe (25/11): só com a peça do servidor (migration 101) nesta instalação
       ...(temRecurso('tarefas') ? [{ slug: 'tarefas', rotulo: 'Tarefas' }] : []),
       { slug: 'scripts', rotulo: 'Scripts' },
@@ -477,6 +478,7 @@ const APELIDOS: Record<string, string[]> = {
   whatsapp: ['whatsapp', 'inbox', 'chat', 'mensagens', 'atendimento'],
   'fila-iris': ['fila', 'fila da iris', 'iris'],
   presenciais: ['agenda', 'visitas', 'atendimento presencial'],
+  agenda: ['ligar', 'telefone', 'agenda', 'calendário'],
   tarefas: ['afazeres', 'pendencias', 'lembretes', 'checklist', 'prazos'],
   scripts: ['respostas prontas', 'modelos', 'textos'],
   'chat-equipe': ['chat interno', 'equipe', 'colegas', 'recado', 'mensagem para colega', 'grupo'],
@@ -1686,6 +1688,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
         {/* 28/11 (dono: "remove esses avisos"): saíram da tela o "A Iris passou para você" (AvisoIris) e o "Marcação vencida"
             no meio da tela (AvisoMarcacao). Os componentes seguem no repositório. A tela da Fila também saiu (a rota
             /fila-iris mostra a Planilha de clientes): as marcações da Fila não aparecem em nenhuma tela agora. */}
+        {/* Hora de ligar (dono 16/12): o único aviso que fica na tela, sem voz, até marcar o resultado da ligação */}
+        {!isRevizaMode && temRecurso('agenda') && !acessoCarregando && <AvisoLigacao oculto={bomDia !== null} />}
         {/* Mensagem do Murillo (dono 13/11): no meio da tela de quem recebeu, em qualquer página, até o "Ok, entendi" */}
         <AvisoMensagemEquipe oculto={bomDia !== null} />
         {/* prévia da repaginada (27/10): comparador Antes/Depois, só no demo LOCAL

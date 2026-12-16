@@ -4,16 +4,19 @@
    as que a equipe marca em "Nova ligação". Os presenciais saíram daqui (têm a tela Presenciais); as canceladas não aparecem.
    Endereços: ?reuniao=<id> abre uma; ?nova=1&conversa=<id>&cliente=<nome> já abre "Nova reunião" com o cliente.
    Dados: @/data/agenda (migration 109) e @/data/presenciais. Recurso 'agenda'. */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useOrg } from '@/context/OrgContext';
 import { useAuth } from '@/context/AuthContext';
 import { useOrgUsuarios } from '@/data/atendimento';
+import { isRevizaMode } from '@/lib/supabase';
 import {
   DURACOES, ROTULO_STATUS, TIPOS_REUNIAO, diaSP, gradeDoMes, horaSP, instanteSP, janelaDaVisao, nomeDiaCurto, nomeTipo, posicaoNaGrade,
-  rotuloPeriodo, semanaDe, somaDias, useApagarReuniao, useReunioes, useSalvarReuniao, useStatusReuniao, validarReuniao,
+  rotuloPeriodo, semanaDe, somaDias, useApagarReuniao, useReunioes, useSalvarReuniao, validarReuniao,
   type NovaReuniao, type Reuniao, type StatusReuniao, type TipoReuniao,
 } from '@/data/agenda';
+import { useBuscaContatos } from '@/data/contatos';
+import { comoReuniao, foneBR, LIGACOES_REAL, useLigacoes, useResultadoLigacao } from '@/data/ligacoes';
 import { BotaoPrimario, BotaoSec, CardVidro, EstadoErro, ModalV2, Segmentado } from '../components';
 import './agenda.css';
 
@@ -23,7 +26,8 @@ interface Item { id: string; titulo: string; tipo: TipoReuniao; inicio: string; 
 const H_INI = 7, H_FIM = 21;
 const HORAS = Array.from({ length: H_FIM - H_INI }, (_, i) => `${String(H_INI + i).padStart(2, '0')}:00`);
 
-export default function Agenda() {
+/** `dentro`: o calendário dentro da tela Ligações (16/12) — sem título próprio e com as ligações que a Allana marcou */
+export default function Agenda({ dentro = false }: { dentro?: boolean }) {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
@@ -40,28 +44,30 @@ export default function Agenda() {
   const aberto = params.get('reuniao');
   const janela = useMemo(() => janelaDaVisao(visao, dia), [visao, dia]);
   const q = useReunioes(janela.ini, janela.fim);
+  const daAllanaQ = useLigacoes(janela.ini, janela.fim, dentro);
+  const todas = useMemo<Reuniao[]>(() => [...(q.data ?? []), ...(daAllanaQ.data?.ligacoes ?? []).filter((l) => l.origem === 'allana').map(comoReuniao)], [q.data, daAllanaQ.data]);
   const usuariosQ = useOrgUsuarios();
 
   const itens = useMemo<Item[]>(() => {
     // só as ligações, sem as canceladas (uma remarcação da Iris cancela a anterior e marca a nova)
-    const todos: Item[] = (q.data ?? []).filter((r) => r.tipo === 'ligacao' && r.status !== 'cancelada')
-      .map((r) => ({ id: r.id, titulo: r.titulo, tipo: r.tipo, inicio: r.inicio, duracaoMin: r.duracaoMin, cliente: r.clienteNome, telefone: r.telefone, resp: r.responsavelNome, status: r.status, r }))
+    const todos: Item[] = todas.filter((r) => r.tipo === 'ligacao' && r.status !== 'cancelada')
+      .map((r) => ({ id: r.id, titulo: dentro && r.clienteNome ? r.clienteNome : r.titulo, tipo: r.tipo, inicio: r.inicio, duracaoMin: r.duracaoMin, cliente: dentro ? r.titulo : r.clienteNome, telefone: r.telefone, resp: r.responsavelNome, status: r.status, r }))
       .sort((a, b) => a.inicio.localeCompare(b.inicio));
     return soMinhas ? todos.filter((i) => i.r.responsavelId === user?.id || i.r.criadoPor === user?.id) : todos;
-  }, [q.data, soMinhas, user?.id]);
+  }, [todas, soMinhas, user?.id, dentro]);
   const porDia = useMemo(() => { const m = new Map<string, Item[]>(); for (const i of itens) { const d = diaSP(i.inicio); m.set(d, [...(m.get(d) ?? []), i]); } return m; }, [itens]);
   const passo = visao === 'dia' ? 1 : visao === 'semana' ? 7 : visao === 'lista' ? 7 : 0;
   const mover = (n: number) => setDia((d) => (passo ? somaDias(d, n * passo) : somaDias(`${somaDias(`${d.slice(0, 7)}-15`, n * 30).slice(0, 7)}-01`, 0)));
   const abrir = (i: Item) => setParams((p) => { const x = new URLSearchParams(p); x.set('reuniao', i.id); return x; });
   const fecharDetalhe = () => setParams((p) => { const x = new URLSearchParams(p); x.delete('reuniao'); return x; });
-  const reuniaoAberta = aberto ? (q.data ?? []).find((r) => r.id === aberto) ?? null : null;
+  const reuniaoAberta = aberto ? todas.find((r) => r.id === aberto) ?? null : null;
   const marcarEm = (d: string, hora = '09:15') => setEditando(novaPadrao(d, null, null, null, user?.id ?? null, hora));
 
   return (
     <div className="agd" data-agenda>
       <div className="agd-topo">
         <div className="agd-tit">
-          <h2>Agenda</h2>
+          {!dentro && <h2>Agenda</h2>}
           <p>{rotuloPeriodo(visao, dia)}</p>
         </div>
         <div className="agd-ctrl">
@@ -73,7 +79,7 @@ export default function Agenda() {
           <Segmentado<Visao> rotulo="Como ver" valor={visao} aoMudar={setVisao}
             opcoes={[{ valor: 'dia', rotulo: 'Dia' }, { valor: 'semana', rotulo: 'Semana' }, { valor: 'mes', rotulo: 'Mês' }, { valor: 'lista', rotulo: 'Lista' }]} />
           <label className="agd-minhas"><input type="checkbox" checked={soMinhas} onChange={(e) => setSoMinhas(e.target.checked)} /> Só as minhas</label>
-          <BotaoPrimario onClick={() => marcarEm(dia === hoje ? hoje : dia)}>＋ Nova ligação</BotaoPrimario>
+          {!dentro && <BotaoPrimario onClick={() => marcarEm(dia === hoje ? hoje : dia)}>＋ Nova ligação</BotaoPrimario>}
         </div>
       </div>
 
@@ -86,7 +92,7 @@ export default function Agenda() {
           {visao === 'lista' && <Lista itens={itens} hoje={hoje} aoAbrir={abrir} />}
         </CardVidro>
       )}
-      <p className="agd-nota">Aqui ficam as ligações: as que a Iris marca com o cliente, no dia e horário que ele escolheu, e as que a equipe marca. Os presenciais ficam na tela Presenciais.</p>
+      <p className="agd-nota">{dentro ? 'Clique num horário vazio para marcar uma ligação. Os presenciais ficam na tela Presenciais.' : 'Aqui ficam as ligações: as que a Iris marca com o cliente, no dia e horário que ele escolheu, e as que a equipe marca. Os presenciais ficam na tela Presenciais.'}</p>
 
       {reuniaoAberta && <Detalhe r={reuniaoAberta} podeApagar={reuniaoAberta.criadoPor === user?.id || currentOrg.role === 'admin'} aoFechar={fecharDetalhe}
         aoEditar={() => { setEditando({ ...reuniaoAberta }); fecharDetalhe(); }} aoAbrirConversa={(id) => nav('/whatsapp?conversa=' + encodeURIComponent(id))} />}
@@ -95,7 +101,7 @@ export default function Agenda() {
   );
 }
 
-function novaPadrao(dia: string, conversaId: string | null, cliente: string | null, titulo: string | null, resp: string | null, hora = '09:15'): NovaReuniao {
+export function novaPadrao(dia: string, conversaId: string | null, cliente: string | null, titulo: string | null, resp: string | null, hora = '09:15'): NovaReuniao {
   return { titulo: titulo ?? (cliente ? `Ligação com ${cliente}` : 'Ligação'), tipo: 'ligacao', inicio: instanteSP(dia, hora), duracaoMin: 15, responsavelId: resp, conversaId, clienteNome: cliente, local: null, observacao: null };
 }
 
@@ -110,19 +116,39 @@ function Evento({ i, compacto, aoAbrir, estilo }: { i: Item; compacto?: boolean;
   );
 }
 
+/** no mesmo horário (pessoas diferentes), uma ao lado da outra em vez de uma por cima da outra */
+export function ladoALado<T extends { inicio: string; duracaoMin: number }>(lista: T[]): { i: T; col: number; n: number }[] {
+  const saida: { i: T; col: number; n: number }[] = [];
+  let grupo: { i: T; col: number; n: number }[] = [], fins: number[] = [];
+  const fecha = () => { grupo.forEach((g) => { g.n = fins.length; }); saida.push(...grupo); grupo = []; fins = []; };
+  for (const i of [...lista].sort((a, b) => a.inicio.localeCompare(b.inicio))) {
+    const a = Date.parse(i.inicio), b = a + Math.max(i.duracaoMin, 15) * 60_000;
+    if (fins.length && fins.every((f) => f <= a)) fecha();
+    let col = fins.findIndex((f) => f <= a);
+    if (col < 0) { col = fins.length; fins.push(b); } else fins[col] = b;
+    grupo.push({ i, col, n: 1 });
+  }
+  fecha();
+  return saida;
+}
+
 function GradeHoras({ dias, hoje, porDia, aoAbrir, aoMarcar }: { dias: string[]; hoje: string; porDia: Map<string, Item[]>; aoAbrir: (i: Item) => void; aoMarcar: (dia: string, hora: string) => void }) {
+  // abre já nas 8h (as linhas são altas para caber de 15 em 15 minutos)
+  const corpo = useRef<HTMLDivElement>(null);
+  useEffect(() => { const c = corpo.current; if (c) c.scrollTop = (c.scrollHeight / HORAS.length) * (8 - H_INI); }, []);
   return (
     <div className="agd-grade" style={{ ['--n' as string]: dias.length }}>
       <div className="agd-cab">
         <span />
         {dias.map((d) => <span key={d} className={d === hoje ? 'hoje' : undefined}>{nomeDiaCurto(d)}</span>)}
       </div>
-      <div className="agd-corpo">
+      <div className="agd-corpo" ref={corpo}>
         <div className="agd-horas">{HORAS.map((h) => <span key={h} className="num">{h}</span>)}</div>
         {dias.map((d) => (
           <div key={d} className={'agd-col' + (d === hoje ? ' hoje' : '')}>
             {HORAS.map((h) => <button key={h} type="button" className="agd-slot" aria-label={`Marcar em ${nomeDiaCurto(d)} às ${h}`} onClick={() => aoMarcar(d, h)} />)}
-            {(porDia.get(d) ?? []).map((i) => { const p = posicaoNaGrade(i.inicio, i.duracaoMin, H_INI, H_FIM); return <Evento key={i.id} i={i} compacto={i.duracaoMin < 60} aoAbrir={aoAbrir} estilo={{ top: `${p.topo}%`, height: `${p.altura}%` }} />; })}
+            {ladoALado(porDia.get(d) ?? []).map(({ i, col, n }) => { const p = posicaoNaGrade(i.inicio, i.duracaoMin, H_INI, H_FIM); return <Evento key={i.id} i={i} compacto={i.duracaoMin < 60} aoAbrir={aoAbrir}
+              estilo={{ top: `${p.topo}%`, height: `${p.altura}%`, ...(n > 1 ? { left: `calc(${(col / n) * 100}% + 2px)`, right: `calc(${((n - col - 1) / n) * 100}% + 2px)` } : {}) }} />; })}
           </div>
         ))}
       </div>
@@ -174,26 +200,28 @@ function Lista({ itens, hoje, aoAbrir }: { itens: Item[]; hoje: string; aoAbrir:
 }
 
 function Detalhe({ r, podeApagar, aoFechar, aoEditar, aoAbrirConversa }: { r: Reuniao; podeApagar: boolean; aoFechar: () => void; aoEditar: () => void; aoAbrirConversa: (id: string) => void }) {
-  const st = useStatusReuniao(); const apagar = useApagarReuniao();
+  // 16/12: o resultado passa pelo servidor (guarda quem marcou e quando), para as da Agenda e para as da Allana
+  const st = useResultadoLigacao(); const apagar = useApagarReuniao();
   const [erro, setErro] = useState('');
   const [copiado, setCopiado] = useState(false);
   const [confirmaExcluir, setConfirmaExcluir] = useState(false);
-  const mudar = (s: StatusReuniao) => st.mutate({ id: r.id, status: s }, { onSuccess: aoFechar, onError: (e) => setErro((e as Error).message) });
+  const daAllana = r.id.startsWith('allana:');
+  const mudar = (s: StatusReuniao) => st.mutate({ origem: daAllana ? 'allana' : 'agenda', id: r.id.replace('allana:', ''), resultado: s === 'feita' ? 'realizada' : s === 'faltou' ? 'nao_atendeu' : s }, { onSuccess: aoFechar, onError: (e) => setErro((e as Error).message) });
   const fim = new Date(new Date(r.inicio).getTime() + r.duracaoMin * 60_000).toISOString();
-  // 29/11: a ligação que a Iris marcou com o cliente (o horário foi ele quem escolheu)
-  const daIris = /^Marcada pela Iris/.test(r.observacao ?? '');
+  // a ligação que a Allana (antes, a Iris) marcou com o cliente: o horário foi ele quem escolheu
+  const quemMarcou = /^Marcada pela (Iris|Allana)/.exec(r.observacao ?? '')?.[1] ?? null;
   const assunto = (r.observacao ?? '').replace(/^Marcada pela [^:]+:\s*/, '').replace(/^./, (c) => c.toUpperCase()) || null;
   const copiar = () => { if (!r.telefone) return; void navigator.clipboard?.writeText(foneBR(r.telefone)).then(() => { setCopiado(true); window.setTimeout(() => setCopiado(false), 1800); }).catch(() => {}); };
   return (
     <ModalV2 aberto aoFechar={aoFechar} titulo={r.titulo} largura={540}
       rodape={<div className="agd-dt-rodape">
-        {podeApagar && (confirmaExcluir
+        {podeApagar && !daAllana && (confirmaExcluir
           ? <span className="agd-dt-excluir">Excluir esta ligação?
               <BotaoSec mini onClick={() => apagar.mutate(r.id, { onSuccess: aoFechar, onError: (e) => setErro((e as Error).message) })} disabled={apagar.isPending}>Sim, excluir</BotaoSec>
               <BotaoSec mini onClick={() => setConfirmaExcluir(false)}>Não</BotaoSec></span>
           : <button type="button" className="agd-dt-lnk perigo" onClick={() => setConfirmaExcluir(true)}>Excluir</button>)}
         <span className="agd-dt-esp" />
-        <BotaoSec onClick={aoEditar}>Editar</BotaoSec>
+        {!daAllana && <BotaoSec onClick={aoEditar}>Editar</BotaoSec>}
         <BotaoSec onClick={aoFechar}>Fechar</BotaoSec>
       </div>}>
       <div className="agd-dt">
@@ -204,7 +232,7 @@ function Detalhe({ r, podeApagar, aoFechar, aoEditar, aoAbrirConversa }: { r: Re
           </div>
           <span className={'agd-sit st-' + r.status}><i aria-hidden />{ROTULO_STATUS[r.status]}</span>
         </div>
-        {daIris && <p className="agd-dt-origem"><IcoIris /> Agendada pela Iris IA — o horário foi escolhido pelo próprio cliente.</p>}
+        {quemMarcou && <p className="agd-dt-origem"><IcoIris /> Agendada pela {quemMarcou === 'Iris' ? 'Iris IA' : 'Allana'} — o horário foi escolhido pelo próprio cliente.</p>}
 
         <dl className="agd-dt-info">
           {r.clienteNome && <div><dt>Cliente</dt><dd><span className="agd-dt-forte">{r.clienteNome}</span>
@@ -237,47 +265,57 @@ function Detalhe({ r, podeApagar, aoFechar, aoEditar, aoAbrirConversa }: { r: Re
   );
 }
 
-function Editor({ inicial, usuarios, aoFechar }: { inicial: NovaReuniao; usuarios: { id: string; nome: string }[]; aoFechar: () => void }) {
+export function Editor({ inicial, usuarios, aoFechar }: { inicial: NovaReuniao; usuarios: { id: string; nome: string }[]; aoFechar: () => void }) {
   const salvar = useSalvarReuniao();
   const [f, setF] = useState<NovaReuniao>(inicial);
   const [diaF, setDiaF] = useState(diaSP(inicial.inicio));
   const [horaF, setHoraF] = useState(horaSP(inicial.inicio));
   const [erro, setErro] = useState('');
+  // 16/12: ligação nova sem conversa aberta → escolhe o cliente pelo nome ou telefone (é dele que vem o número)
+  const escolheCliente = !isRevizaMode && !inicial.id && !inicial.conversaId;
   const muda = (p: Partial<NovaReuniao>) => { setF((x) => ({ ...x, ...p })); setErro(''); };
   // 29/11 (dono: "verificar a agenda da pessoa… se já tiver uma no mesmo horário… 15 minutinhos depois… pra não colidir")
   const doDia = useReunioes(instanteSP(diaF || diaSP(new Date()), '00:00'), instanteSP(somaDias(diaF || diaSP(new Date()), 1), '00:00'));
+  const daAllanaQ = useLigacoes(instanteSP(diaF || diaSP(new Date()), '00:00'), instanteSP(somaDias(diaF || diaSP(new Date()), 1), '00:00'), !isRevizaMode);
   const conflito = useMemo(() => {
-    if (!f.responsavelId || !diaF || !/^\d{2}:\d{2}$/.test(horaF)) return null;
-    return horarioLivre(doDia.data ?? [], f.responsavelId, instanteSP(diaF, horaF), f.duracaoMin, f.id ?? null);
-  }, [doDia.data, f.responsavelId, f.duracaoMin, f.id, diaF, horaF]);
+    if (f.tipo !== 'ligacao' || !f.responsavelId || !diaF || !/^\d{2}:\d{2}$/.test(horaF)) return null;
+    const l = [...(doDia.data ?? []).filter((r) => r.tipo === 'ligacao'), ...(daAllanaQ.data?.ligacoes ?? []).filter((x) => x.origem === 'allana' && x.forma === 'ligacao').map(comoReuniao)];
+    return horarioLivre(l, f.responsavelId, instanteSP(diaF, horaF), f.duracaoMin, f.id ?? null);
+  }, [doDia.data, daAllanaQ.data, f.tipo, f.responsavelId, f.duracaoMin, f.id, diaF, horaF]);
   const gravar = () => {
     const r = { ...f, inicio: instanteSP(diaF, horaF), responsavelNome: usuarios.find((u) => u.id === f.responsavelId)?.nome ?? null };
     const e = validarReuniao(r); if (e) { setErro(e); return; }
+    if (!isRevizaMode && !f.responsavelId) { setErro('Escolha quem vai ligar.'); return; }
+    if (conflito && !isRevizaMode) { setErro(`Deixe 15 minutos entre uma ligação e outra. O próximo horário livre é ${conflito.livre}${conflito.outroDia ? ` (${nomeDiaCurto(conflito.outroDia)})` : ''}.`); return; }
     salvar.mutate(r, { onSuccess: aoFechar, onError: (x) => setErro((x as Error).message) });
   };
   return (
     <ModalV2 aberto aoFechar={aoFechar} titulo={f.id ? 'Editar' : 'Nova ligação'} largura={520}
       rodape={<><BotaoSec onClick={aoFechar} disabled={salvar.isPending}>Cancelar</BotaoSec><BotaoPrimario onClick={gravar} disabled={salvar.isPending}>{salvar.isPending ? 'Salvando…' : 'Salvar'}</BotaoPrimario></>}>
       <div className="agd-form">
-        <label className="campo larga"><span>Assunto</span><input className="inp" value={f.titulo} maxLength={120} autoFocus placeholder="Ex.: ligar para ajudar a baixar o histórico" onChange={(e) => muda({ titulo: e.target.value })} /></label>
-        <label className="campo"><span>Tipo</span>
-          <select className="inp" value={f.tipo} onChange={(e) => muda({ tipo: e.target.value as TipoReuniao })}>{TIPOS_REUNIAO.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>
-        <label className="campo"><span>Quem faz</span>
+        {escolheCliente && (f.contatoId ? (
+          <p className="campo larga agd-cli agd-cli-sel"><span>Cliente: <b>{f.clienteNome}</b>{f.telefone ? <> · <span className="num">{foneBR(f.telefone)}</span></> : null}</span>
+            <button type="button" className="agd-dt-lnk" onClick={() => muda({ contatoId: null, clienteNome: null, telefone: null })}>Trocar</button></p>
+        ) : <BuscaCliente aoEscolher={(c) => muda({ contatoId: c.id, clienteNome: c.nome, telefone: c.telefone, titulo: /^Ligação( com .*)?$/.test(f.titulo.trim()) ? `Ligação com ${c.nome}`.slice(0, 120) : f.titulo })} />)}
+        <label className="campo larga"><span>Assunto</span><input className="inp" value={f.titulo} maxLength={120} autoFocus={!escolheCliente} placeholder="Ex.: ligar para ajudar a baixar o histórico" onChange={(e) => muda({ titulo: e.target.value })} /></label>
+        {isRevizaMode && <label className="campo"><span>Tipo</span>
+          <select className="inp" value={f.tipo} onChange={(e) => muda({ tipo: e.target.value as TipoReuniao })}>{TIPOS_REUNIAO.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>}
+        <label className="campo"><span>{isRevizaMode ? 'Quem faz' : 'Quem liga'}</span>
           <select className="inp" value={f.responsavelId ?? ''} onChange={(e) => muda({ responsavelId: e.target.value || null })}>
-            <option value="">Sem responsável</option>{usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+            <option value="">{isRevizaMode ? 'Sem responsável' : 'Escolha'}</option>{usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
           </select></label>
         <label className="campo"><span>Dia</span><input className="inp" type="date" value={diaF} onChange={(e) => setDiaF(e.target.value)} /></label>
         <label className="campo"><span>Hora</span><input className="inp" type="time" step={300} value={horaF} onChange={(e) => setHoraF(e.target.value)} /></label>
         <label className="campo"><span>Quanto dura</span>
           <select className="inp" value={f.duracaoMin} onChange={(e) => muda({ duracaoMin: Number(e.target.value) })}>{(DURACOES.includes(f.duracaoMin) ? DURACOES : [...DURACOES, f.duracaoMin].sort((a, b) => a - b)).map((d) => <option key={d} value={d}>{d < 60 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)} h ${d % 60} min` : `${d / 60} h`}</option>)}</select></label>
-        <label className="campo"><span>Onde (opcional)</span><input className="inp" value={f.local ?? ''} maxLength={200} placeholder="Escritório, telefone, link da chamada…" onChange={(e) => muda({ local: e.target.value })} /></label>
+        {isRevizaMode && <label className="campo"><span>Onde (opcional)</span><input className="inp" value={f.local ?? ''} maxLength={200} placeholder="Escritório, telefone, link da chamada…" onChange={(e) => muda({ local: e.target.value })} /></label>}
         {conflito && (
           <div className="campo larga agd-conflito" role="status">
             <span><b>{usuarios.find((u) => u.id === f.responsavelId)?.nome ?? 'Esta pessoa'}</b> já tem uma ligação às {conflito.ocupado}. O próximo horário livre é <b>{conflito.livre}</b>{conflito.outroDia ? ` (${nomeDiaCurto(conflito.outroDia)})` : ''}.</span>
             <BotaoSec mini onClick={() => { if (conflito.outroDia) setDiaF(conflito.outroDia); setHoraF(conflito.livre); }}>Usar {conflito.livre}</BotaoSec>
           </div>
         )}
-        {f.clienteNome && <p className="campo larga agd-cli">Cliente: <b>{f.clienteNome}</b></p>}
+        {f.clienteNome && !escolheCliente && <p className="campo larga agd-cli">Cliente: <b>{f.clienteNome}</b></p>}
         <label className="campo larga"><span>Observação (opcional)</span><textarea className="inp" rows={2} maxLength={1000} value={f.observacao ?? ''} onChange={(e) => muda({ observacao: e.target.value })} /></label>
       </div>
       {erro && <p className="agd-erro" role="alert">{erro}</p>}
@@ -285,12 +323,22 @@ function Editor({ inicial, usuarios, aoFechar }: { inicial: NovaReuniao; usuario
   );
 }
 
-/** "(51) 99999-9999" a partir do número com 55 (o mesmo jeito do aviso do Theo). */
-function foneBR(t: string): string {
-  const d = t.replace(/\D/g, '');
-  if (d.length === 13 && d.startsWith('55')) return `(${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`;
-  if (d.length === 12 && d.startsWith('55')) return `(${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`;
-  return t;
+function BuscaCliente({ aoEscolher }: { aoEscolher: (c: { id: string; nome: string; telefone: string | null }) => void }) {
+  const [t, setT] = useState('');
+  const q = useBuscaContatos(t);
+  const demo = !LIGACOES_REAL;
+  const achados = demo ? (t.trim().length > 1 ? [{ id: 'demo', nome: t.trim(), telefone: '5551990000000' }] : [])
+    : (q.data ?? []).slice(0, 6).map((c) => ({ id: c.id, nome: c.nome || c.tel || 'Cliente', telefone: c.tel || null }));
+  return (
+    <div className="campo larga">
+      <label htmlFor="agd-busca-cli">Cliente</label>
+      <input id="agd-busca-cli" className="inp" value={t} autoFocus autoComplete="off" placeholder="Nome ou telefone do cliente" onChange={(e) => setT(e.target.value)} />
+      {achados.length > 0 && <ul className="agd-achados">{achados.map((c) => (
+        <li key={c.id}><button type="button" onClick={() => aoEscolher(c)}><b>{c.nome}</b>{c.telefone && <span className="num">{foneBR(c.telefone)}</span>}</button></li>
+      ))}</ul>}
+      {!demo && t.trim().length > 1 && q.isSuccess && achados.length === 0 && <small>Nenhum cliente encontrado.</small>}
+    </div>
+  );
 }
 
 /** "Segunda-feira, 30 de novembro" */

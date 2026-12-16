@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { MascoteAllana } from '../components/MascoteAllana';
 import { Link } from 'react-router-dom';
 import { useNavShell } from '../shell/navShell';
+import { isRevizaMode } from '@/lib/supabase';
 import { novidadesPara } from '../data/novidades';
 import { temRecurso } from '../data/config/recursos';
 import type { ItemBarra } from '../shell/BarraAlfa';
@@ -32,7 +33,7 @@ const GRANDES: Grande[] = [
 type Pequeno = { slug: string; titulo: string; sub: string };
 const PEQUENOS: Pequeno[] = [
   { slug: 'kanban', titulo: 'Kanban', sub: 'O funil de clientes' },
-  { slug: 'agenda', titulo: 'Agenda', sub: 'Reuniões, ligações e retornos' },
+  isRevizaMode ? { slug: 'agenda', titulo: 'Agenda', sub: 'Reuniões, ligações e retornos' } : { slug: 'agenda', titulo: 'Ligações', sub: 'Quem ligar hoje e a que horas' },
   { slug: 'tarefas', titulo: 'Tarefas', sub: 'O que a equipe tem para fazer' },
   { slug: 'cobrancas/painel', titulo: 'Painel', sub: 'Os números das cobranças' },
   { slug: 'contatos', titulo: 'Contatos', sub: 'Todos os clientes' },

@@ -137,6 +137,11 @@
 .agd-form .campo.larga { grid-column: 1 / -1; }
 .agd-form .agd-cli { font-size: 12.5px; color: var(--txt-2); }
 .agd-form .agd-cli b { color: var(--txt); }
+.agd-form .agd-cli-sel { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.agd-achados { list-style: none; margin: 2px 0 0; padding: 4px; border: 1px solid var(--linha); border-radius: 10px; }
+.agd-achados button { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 13px; color: var(--txt-2); cursor: pointer; }
+.agd-achados button b { color: var(--txt); font-weight: 600; }
+.agd-achados button:is(:hover, :focus-visible) { background: rgba(var(--tint), .07); }
 .agd-form .agd-conflito { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px;
   background: rgba(var(--azul-rgb), .08); border: 1px solid rgba(var(--azul-rgb), .25); font-size: 12.5px; color: var(--txt-2); line-height: 1.45; }
 .agd-form .agd-conflito b { color: var(--txt); font-weight: 600; }

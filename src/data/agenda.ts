@@ -21,7 +21,7 @@ export interface Reuniao {
   contatoId: string | null; clienteNome: string | null; telefone: string | null; conversaId: string | null;
   local: string | null; observacao: string | null; status: StatusReuniao; criadoPor: string | null;
 }
-export type NovaReuniao = Pick<Reuniao, 'titulo' | 'tipo' | 'inicio' | 'duracaoMin' | 'responsavelId' | 'conversaId' | 'local' | 'observacao'> & { id?: string; clienteNome?: string | null };
+export type NovaReuniao = Pick<Reuniao, 'titulo' | 'tipo' | 'inicio' | 'duracaoMin' | 'responsavelId' | 'conversaId' | 'local' | 'observacao'> & { id?: string; clienteNome?: string | null; /** cliente escolhido na busca (16/12): a conversa dele é achada ao salvar */ contatoId?: string | null; telefone?: string | null };
 
 export const TIPOS_REUNIAO: { id: TipoReuniao; nome: string }[] = [
   { id: 'reuniao', nome: 'Reunião' }, { id: 'ligacao', nome: 'Ligação' }, { id: 'retorno', nome: 'Retorno' }, { id: 'videochamada', nome: 'Videochamada' },
@@ -114,6 +114,9 @@ function demoInicial(): Reuniao[] {
   ];
 }
 const lerDemo = (): Reuniao[] => { try { const v = JSON.parse(localStorage.getItem(GUARDA) ?? 'null'); return Array.isArray(v) ? v : demoInicial(); } catch { return demoInicial(); } };
+export const lerDemoAgenda = () => lerDemo();
+export const mudarInicioDemoAgenda = (id: string, inicio: string) => gravarDemo(lerDemo().map((r) => (r.id === id ? { ...r, inicio } : r)));
+export const mudarStatusDemoAgenda = (id: string, status: StatusReuniao) => gravarDemo(lerDemo().map((r) => (r.id === id ? { ...r, status } : r)));
 const gravarDemo = (l: Reuniao[]) => { try { localStorage.setItem(GUARDA, JSON.stringify(l)); } catch { /* aba privada */ } };
 const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -166,17 +169,24 @@ export function useSalvarReuniao() {
         await espera(250);
         const l = lerDemo(); const i = r.id ? l.findIndex((x) => x.id === r.id) : -1;
         const base: Reuniao = i >= 0 ? l[i] : { id: 'demo-' + Date.now(), titulo: '', tipo: 'reuniao', inicio: r.inicio, duracaoMin: 30, responsavelId: null, responsavelNome: null, contatoId: null, clienteNome: r.clienteNome ?? null, telefone: null, conversaId: null, local: null, observacao: null, status: 'marcada', criadoPor: null };
-        const nova: Reuniao = { ...base, titulo: r.titulo.trim(), tipo: r.tipo, inicio: r.inicio, duracaoMin: r.duracaoMin, responsavelId: r.responsavelId, responsavelNome: r.responsavelNome ?? base.responsavelNome, conversaId: r.conversaId, clienteNome: r.clienteNome ?? base.clienteNome, local: r.local?.trim() || null, observacao: r.observacao?.trim() || null };
+        const nova: Reuniao = { ...base, titulo: r.titulo.trim(), tipo: r.tipo, inicio: r.inicio, duracaoMin: r.duracaoMin, responsavelId: r.responsavelId, responsavelNome: r.responsavelNome ?? base.responsavelNome, conversaId: r.conversaId, clienteNome: r.clienteNome ?? base.clienteNome, telefone: r.telefone ?? base.telefone, local: r.local?.trim() || null, observacao: r.observacao?.trim() || null };
         if (i >= 0) l[i] = nova; else l.push(nova);
         gravarDemo(l); return nova.id;
       }
-      const linha = { organizacao_id: currentOrg.id, titulo: r.titulo.trim(), tipo: r.tipo, inicio: r.inicio, duracao_min: Math.round(r.duracaoMin), responsavel_id: r.responsavelId, conversa_id: r.conversaId, local: r.local?.trim() || null, observacao: r.observacao?.trim() || null };
+      let conversaId = r.conversaId;
+      if (!conversaId && r.contatoId && !r.id) {
+        const { data: cv } = await supabase!.from('conversas').select('id').eq('organizacao_id', currentOrg.id).eq('contato_id', r.contatoId).order('ultima_interacao_em', { ascending: false, nullsFirst: false }).limit(1);
+        conversaId = (cv as { id: string }[] | null)?.[0]?.id ?? null;
+      }
+      const linha = { ...(r.contatoId && !r.id ? { contato_id: r.contatoId } : {}), organizacao_id: currentOrg.id, titulo: r.titulo.trim(), tipo: r.tipo, inicio: r.inicio, duracao_min: Math.round(r.duracaoMin), responsavel_id: r.responsavelId, conversa_id: conversaId, local: r.local?.trim() || null, observacao: r.observacao?.trim() || null };
       const q = r.id ? supabase!.from('atd_reunioes').update(linha).eq('id', r.id).select('id').single() : supabase!.from('atd_reunioes').insert(linha).select('id').single();
       const { data, error } = await q;
+      // 16/12: 15 minutos entre uma ligação e outra do mesmo atendente (o servidor confere e diz o próximo livre)
+      if (error?.message === 'horario_ocupado') throw new Error(`Já tem uma ligação a menos de 15 minutos desse horário. O próximo livre é ${error.details}.`);
       if (error) throw new Error(/row-level|permission/i.test(error.message) ? 'Você não pode marcar nesta conversa.' : 'Não deu para salvar agora. Tente de novo.');
       return (data as { id: string }).id;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [CHAVE] }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ligacoes'] }); return qc.invalidateQueries({ queryKey: [CHAVE] }); },
   });
 }
 export function useStatusReuniao() {
@@ -199,6 +209,6 @@ export function useApagarReuniao() {
       if (error) throw new Error('Não deu para apagar agora.');
       if (!count) throw new Error('Só quem marcou (ou o administrador) apaga. Você pode cancelar.');
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [CHAVE] }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ligacoes'] }); return qc.invalidateQueries({ queryKey: [CHAVE] }); },
   });
 }

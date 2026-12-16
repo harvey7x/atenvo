@@ -77,7 +77,8 @@ const NovidadesV2 = lazy(() => import('@/v2/pages/Novidades'));
 const InicioV2 = lazy(() => import('@/v2/pages/Inicio'));
 const AllanaV2 = lazy(() => import('@/v2/pages/Allana'));
 const TarefasV2 = lazy(() => import('@/v2/pages/Tarefas'));
-const AgendaV2 = lazy(() => import('@/v2/pages/Agenda'));
+const AgendaV2 = lazy(() => import('@/v2/pages/Agenda').then((m) => ({ default: () => <m.default /> })));
+const LigacoesV2 = lazy(() => import('@/v2/pages/Ligacoes'));
 const AutomacoesV2 = lazy(() => import('@/v2/pages/Automacoes'));
 const FluxosV2 = lazy(() => import('@/v2/pages/Fluxos'));
 const ContatosV2 = lazy(() => import('@/v2/pages/Contatos'));
@@ -182,7 +183,8 @@ const routes: RouteObject[] = [
           // Tarefas da equipe (25/11): lista e quadro, prazo, prioridade, responsável e subtarefas (recurso 'tarefas')
           { path: 'tarefas', element: <ComRecurso r="tarefas"><Lz><TarefasV2 /></Lz></ComRecurso> },
           // Agenda (26/11, igual ao sistema que a Reviza usava antes): dia, semana, mês e lista (recurso 'agenda')
-          { path: 'agenda', element: <ComRecurso r="agenda"><Lz><AgendaV2 /></Lz></ComRecurso> },
+          // 16/12 (dono): no Atenvo a Agenda virou a tela Ligações (a fila do dia, o calendário e o controle); o endereço é o mesmo
+          { path: 'agenda', element: <ComRecurso r="agenda"><Lz>{isRevizaMode ? <AgendaV2 /> : <LigacoesV2 />}</Lz></ComRecurso> },
           // Atendimento › Automações (26/11): Sequências e Automação por palavras
           { path: 'automacoes/:secao?', element: <ComRecurso r="automacoes"><Lz><AutomacoesV2 /></Lz></ComRecurso> },
           { path: 'recuperacao', element: <Lz><RequireRoleV2 role="admin"><RecuperacaoV2 /></RequireRoleV2></Lz> },

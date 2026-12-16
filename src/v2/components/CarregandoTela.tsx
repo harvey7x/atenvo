@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { isRevizaMode } from '@/lib/supabase';
 import './carregandoTela.css';
 import { AllanaCarregando } from './MascoteAllana';
 
@@ -16,7 +17,7 @@ const TITULO: [RegExp, string, string][] = [
   [/^\/kanban/, 'Carregando o Kanban', 'Montando as colunas e os cards do funil.'],
   [/^\/contatos/, 'Carregando os contatos', 'Buscando a lista de clientes.'],
   [/^\/dashboard/, 'Carregando o Dashboard', 'Calculando as entradas, os fechados e o desempenho da equipe.'],
-  [/^\/agenda/, 'Carregando a Agenda', 'Buscando as reuniões e os presenciais.'],
+  isRevizaMode ? [/^\/agenda/, 'Carregando a Agenda', 'Buscando as reuniões e os presenciais.'] : [/^\/agenda/, 'Carregando as ligações', 'Buscando quem ligar e a que horas.'],
   [/^\/tarefas/, 'Carregando as tarefas', 'Buscando as tarefas da equipe.'],
   [/^\/scripts/, 'Carregando os scripts', 'Buscando as mensagens rápidas.'],
   [/^\/chat-equipe/, 'Carregando o chat', 'Buscando as conversas da equipe.'],
