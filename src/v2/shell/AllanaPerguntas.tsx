@@ -6,7 +6,8 @@ import { perguntarAllana, novaConversaAllana } from '@/data/allanaDia';
 import { Texto } from './BalaoAllanaCanto';
 
 export type FalaAllana = { de: 'eu' | 'allana'; texto: string; botoes?: { rotulo: string; conversa: string }[] };
-const SUGESTOES = ['Quem eu tenho que ligar hoje?', 'Quem está me esperando há mais tempo?', 'Quantos eu fechei neste mês?'];
+/** [o que aparece no botão, o que é perguntado]: curtas, para caberem as duas na linha */
+const SUGESTOES = [['Quem ligar hoje?', 'Quem eu tenho que ligar hoje?'], ['Quantos fechei no mês?', 'Quantos eu fechei neste mês?']];
 
 /** o estado mora no pai: fechar o painel não apaga a conversa nem perde a resposta que está chegando */
 export function usePerguntasAllana() {
@@ -55,7 +56,7 @@ export function CampoAllana({ p, sugerir }: { p: ReturnType<typeof usePerguntasA
   const acabou = p.restam === 0;
   return (
     <div className="cp-dia-pe">
-      {sugerir && <div className="cp-dia-sug">{SUGESTOES.map((s) => <button key={s} type="button" onClick={() => void p.perguntar(s)}>{s}</button>)}</div>}
+      {sugerir && <div className="cp-dia-sug">{SUGESTOES.map(([rotulo, s]) => <button key={s} type="button" onClick={() => void p.perguntar(s)}>{rotulo}</button>)}</div>}
       <form className="cp-allana-campo" onSubmit={(e) => { e.preventDefault(); if (!texto.trim() || p.pensando) return; void p.perguntar(texto); setTexto(''); }}>
         <input value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder={acabou ? 'As perguntas de hoje acabaram' : 'Pergunte para a Allana'} disabled={acabou} aria-label="Pergunta para a Allana" />
         <button type="submit" disabled={!texto.trim() || p.pensando || acabou} aria-label="Perguntar">

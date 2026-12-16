@@ -8,14 +8,22 @@ import { BalaoAllana } from '../components/MascoteAllana';
 import { CampoAllana, ConversaAllana, usePerguntasAllana } from './AllanaPerguntas';
 import { AllanaPassagem } from './AllanaPassagem';
 import {
-  haQuanto, paraAgora, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useAvisoVisto, useBaixaLigacao, type AvisoAllana, type Baixa, type ClienteDia,
+  haQuanto, paraAgora, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useAvisoVisto, useBaixaLigacao, type AvisoAllana, type Baixa,
 } from '@/data/allanaDia';
 
-const MOSTRA = 4;
+type Aba = 'novos' | 'ligacoes' | 'visitas' | 'esperando';
+const VAZIO: Record<Aba, string> = {
+  novos: 'Nenhum cliente novo.', ligacoes: 'Nenhuma ligação marcada.', visitas: 'Nenhuma visita hoje.', esperando: 'Ninguém esperando resposta.',
+};
 
-function Secao({ titulo, total, children }: { titulo: string; total: number; children: ReactNode }) {
-  if (total === 0) return null;
-  return <section className="cp-dia-sec"><h4>{titulo}<span>{total}</span></h4>{children}</section>;
+/** "Equipe": as linhas ficam separadas por atendente; "Meus": uma lista só */
+function Lista<T extends { atendente: string | null }>({ itens, separar, linha }: { itens: T[]; separar: boolean; linha: (x: T) => ReactNode }) {
+  if (!separar) return <ul className="cp-lista">{itens.map(linha)}</ul>;
+  const grupos = new Map<string, T[]>();
+  for (const x of itens) { const k = x.atendente ?? 'Sem atendente'; grupos.set(k, [...(grupos.get(k) ?? []), x]); }
+  return <>{[...grupos].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')).map(([nome, l]) => (
+    <section key={nome} className="cp-grupo"><h4>{nome}<span>{l.length}</span></h4><ul className="cp-lista">{l.map(linha)}</ul></section>
+  ))}</>;
 }
 
 export function AllanaDoDia({ alta }: { alta: boolean }) {
@@ -28,7 +36,8 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const conversando = perguntas.falas.length > 0;
   const [aberto, setAberto] = useState(false);
   const [equipe, setEquipe] = useState(false);
-  const [todos, setTodos] = useState<Record<string, boolean>>({});
+  const [aba, setAba] = useState<Aba | null>(null); // null = a mais urgente
+  const corpo = useRef<HTMLDivElement>(null);
   const [agora, setAgora] = useState(() => Date.now());
   const raiz = useRef<HTMLDivElement>(null);
 
@@ -49,35 +58,38 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const presenciais = data?.presenciais.filter(vale) ?? [];
   const novos = new Set(avisos.map((a) => a.conversa_id)); // os novos têm a seção deles: não repetem em "passou para você"
   const clientes = data?.clientes.lista.filter((c) => vale(c) && (verEquipe || !novos.has(c.conversa_id))) ?? [];
-  const totalPassados = verEquipe ? data?.clientes.passados ?? 0 : clientes.filter((c) => c.tipo === 'passado').length;
-  const totalEsperando = (verEquipe ? data?.clientes.esperando : data?.clientes.esperando_meus) ?? 0;
-  const vazio = !!data && !ligacoes.length && !presenciais.length && !totalPassados && !totalEsperando && (verEquipe || !avisos.length);
+  const passados = clientes.filter((c) => c.tipo === 'passado');
+  const esperando = clientes.filter((c) => c.tipo === 'esperando');
+  const meusNovos = verEquipe ? [] : avisos;
+  const total: Record<Aba, number> = {
+    novos: verEquipe ? data?.clientes.passados ?? 0 : meusNovos.length + passados.length,
+    ligacoes: ligacoes.length, visitas: presenciais.length,
+    esperando: (verEquipe ? data?.clientes.esperando : data?.clientes.esperando_meus) ?? 0,
+  };
+  const naHora = ligacoes.some((l) => quandoLigacao(l, agora).tom !== 'calmo');
+  const urgente: Aba = naHora ? 'ligacoes' : (['novos', 'ligacoes', 'esperando', 'visitas'] as const).find((x) => total[x] > 0) ?? 'novos';
+  const vendo = aba ?? urgente;
+  const naLista = { novos: meusNovos.length + passados.length, ligacoes: total.ligacoes, visitas: total.visitas, esperando: esperando.length }[vendo];
+  const trocar = (x: Aba) => { setAba(x); corpo.current?.scrollTo({ top: 0 }); };
+  // a aba não muda sozinha enquanto a pessoa dá baixa, e reabre onde ela parou (para ir de cliente em cliente)
+  const mostrar = (x: Aba) => { setAba(data ? x : null); setAberto(true); };
 
   const abrir = (conversa: string | null) => { if (!conversa) return; setAberto(false); navigate(`/whatsapp?conversa=${encodeURIComponent(conversa)}`); };
   const abrirNovo = (a: AvisoAllana) => { visto.mutate(a.id); abrir(a.conversa_id); };
   const dar = (id: string, status: Baixa) => baixa.mutate({ id, status });
-  const dono = (a: string | null) => (verEquipe ? ` · ${a ?? 'sem atendente'}` : '');
 
-  const listaClientes = (tipo: ClienteDia['tipo']) => {
-    const l = clientes.filter((c) => c.tipo === tipo);
-    return (
-      <>
-        {(todos[tipo] ? l : l.slice(0, MOSTRA)).map((c) => (
-          <button key={c.conversa_id} type="button" className="cp-dia-item" onClick={() => abrir(c.conversa_id)}>
-            <b>{c.cliente}</b><small>{haQuanto(c.desde, agora)}{dono(c.atendente)}</small>
-            {c.resumo && <span className="cp-dia-resumo">{c.resumo}</span>}
-          </button>
-        ))}
-        {l.length > MOSTRA && (
-          <button type="button" className="cp-dia-mais" onClick={() => setTodos((t) => ({ ...t, [tipo]: !t[tipo] }))}>{todos[tipo] ? 'Mostrar menos' : `Ver mais ${l.length - MOSTRA}`}</button>
-        )}
-      </>
-    );
-  };
+  const linhaCliente = (c: { conversa_id: string; cliente: string; resumo: string | null }, quando: string, ao: () => void, novo = false) => (
+    <li key={c.conversa_id}>
+      <button type="button" className="cp-lin" onClick={ao}>
+        <span className="cp-lin-topo">{novo && <i className="cp-lin-novo" aria-label="Novo" />}<b>{c.cliente}</b><small>{quando}</small></span>
+        {c.resumo && <span className="cp-lin-txt">{c.resumo}</span>}
+      </button>
+    </li>
+  );
 
   return (
     <div ref={raiz} className="cp-allana-canto" data-alta={alta || undefined}>
-      {!aberto && <AllanaPassagem avisos={avisos} abrirCliente={abrirNovo} abrirLista={() => { setEquipe(false); setAberto(true); }} />}
+      {!aberto && <AllanaPassagem avisos={avisos} abrirCliente={abrirNovo} abrirLista={() => { setEquipe(false); mostrar('novos'); }} />}
       {aberto && (
         <section className="cp-allana-pop cp-allana-chat cp-dia" role="dialog" aria-label="O seu dia com a Allana">
           <header>
@@ -86,8 +98,8 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
             {conversando && <button type="button" className="cp-dia-volta" onClick={perguntas.limpar}>Voltar ao dia</button>}
             {data?.eh_admin && !conversando && (
               <div className="cp-dia-abas" role="group" aria-label="Ver">
-                <button type="button" aria-pressed={!equipe} onClick={() => setEquipe(false)}>Meus</button>
-                <button type="button" aria-pressed={equipe} onClick={() => setEquipe(true)}>Equipe</button>
+                <button type="button" aria-pressed={!equipe} onClick={() => { setEquipe(false); setAba(null); }}>Meus</button>
+                <button type="button" aria-pressed={equipe} onClick={() => { setEquipe(true); setAba(null); }}>Equipe</button>
               </div>
             )}
             <button type="button" className="cp-allana-x" aria-label="Fechar" onClick={() => setAberto(false)}>
@@ -95,56 +107,68 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
             </button>
           </header>
           {conversando && <ConversaAllana p={perguntas} abrir={abrir} />}
-          <div className="cp-dia-corpo" hidden={conversando}>
+          {!conversando && data && (
+            <div className="cp-conta" role="tablist" aria-label="O que ver" onKeyDown={(e) => {
+              const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+              if (!d) return;
+              e.preventDefault();
+              const b = [...e.currentTarget.querySelectorAll('button')];
+              const x = b[(b.indexOf(document.activeElement as HTMLButtonElement) + d + b.length) % b.length];
+              x.focus(); x.click();
+            }}>
+              {([['novos', 'Novos'], ['ligacoes', 'Ligações'], ['visitas', 'Visitas'], ['esperando', 'Esperando']] as const).map(([id, nome]) => (
+                <button key={id} type="button" role="tab" tabIndex={vendo === id ? 0 : -1} aria-selected={vendo === id} data-zero={total[id] === 0 || undefined} data-hora={(id === 'ligacoes' && naHora) || undefined} onClick={() => trocar(id)}>
+                  <b>{total[id]}</b><span>{nome}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div ref={corpo} className="cp-dia-corpo" role="tabpanel" hidden={conversando}>
             {!data && (isError
               ? <p className="cp-dia-vazio">Não consegui ler o seu dia agora. <button type="button" onClick={() => void refetch()}>Tentar de novo</button></p>
               : <p className="cp-dia-vazio">Carregando…</p>)}
-            {vazio && <p className="cp-dia-vazio">Nada pendente agora.</p>}
             {baixa.isError && <p className="cp-dia-erro" role="alert">Não consegui registrar a ligação. Tente de novo.</p>}
-            {!verEquipe && (
-              <Secao titulo="Clientes novos" total={avisos.length}>
-                {[...avisos].reverse().map((a) => (
-                  <button key={a.id} type="button" className="cp-dia-item" onClick={() => abrirNovo(a)}>
-                    <b>{a.cliente}</b><small>{haQuanto(a.criado_em, agora)}{a.tipo === 'falha' ? ' · a Allana não conseguiu continuar' : ''}</small>
-                    {a.resumo && <span className="cp-dia-resumo">{a.resumo}</span>}
-                  </button>
-                ))}
-              </Secao>
+            {data && total[vendo] === 0 && <p className="cp-dia-vazio">{VAZIO[vendo]}</p>}
+            {vendo === 'novos' && meusNovos.length > 0 && (
+              <ul className="cp-lista">{[...meusNovos].reverse().map((a) => linhaCliente(
+                a.tipo === 'falha' ? { ...a, resumo: `A Allana não conseguiu continuar. ${a.resumo ?? ''}` } : a, haQuanto(a.criado_em, agora), () => abrirNovo(a), true))}</ul>
             )}
-            <Secao titulo="Ligações" total={ligacoes.length}>
-              {ligacoes.map((l) => {
+            {vendo === 'novos' && passados.length > 0 && <Lista itens={passados} separar={verEquipe} linha={(c) => linhaCliente(c, haQuanto(c.desde, agora), () => abrir(c.conversa_id))} />}
+            {vendo === 'esperando' && esperando.length > 0 && <Lista itens={esperando} separar={verEquipe} linha={(c) => linhaCliente(c, haQuanto(c.desde, agora), () => abrir(c.conversa_id))} />}
+            {vendo === 'visitas' && presenciais.length > 0 && (
+              <Lista itens={presenciais} separar={verEquipe} linha={(p) => {
+                const q = quandoPresencial(p, agora);
+                return (
+                  <li key={p.id}><button type="button" className="cp-lin" data-tom={q.tom} onClick={() => (p.conversa_id ? abrir(p.conversa_id) : navigate('/presenciais'))}>
+                    <span className="cp-lin-topo"><b>{p.cliente}</b><small>{q.texto}</small></span>
+                  </button></li>
+                );
+              }} />
+            )}
+            {vendo === 'ligacoes' && ligacoes.length > 0 && (
+              <Lista itens={ligacoes} separar={verEquipe} linha={(l) => {
                 const q = quandoLigacao(l, agora);
                 const indo = baixa.isPending && baixa.variables?.id === l.id;
                 return (
-                  <div key={l.id} className="cp-dia-item" data-tom={q.tom}>
-                    <button type="button" className="cp-dia-abre" onClick={() => abrir(l.conversa_id)}>
-                      <b>{l.cliente}</b><small>{q.texto}{l.forma === 'mensagem' ? ' · por mensagem' : ''}{dono(l.atendente)}</small>
+                  <li key={l.id} className="cp-lin-lig" data-tom={q.tom}>
+                    <button type="button" className="cp-lin" onClick={() => abrir(l.conversa_id)}>
+                      <span className="cp-lin-topo"><b>{l.cliente}</b></span>
+                      <span className="cp-lin-txt">{q.texto}{l.forma === 'mensagem' ? ' · por mensagem' : ''}</span>
                     </button>
-                    <div className="cp-allana-acoes">
-                      <button type="button" className="sim" disabled={indo} onClick={() => dar(l.id, 'ligou')}>{l.forma === 'mensagem' ? 'Falei com ele' : 'Liguei'}</button>
+                    <div className="cp-lin-baixa">
+                      <button type="button" disabled={indo} onClick={() => dar(l.id, 'ligou')}>{l.forma === 'mensagem' ? 'Falei' : 'Liguei'}</button>
                       <button type="button" disabled={indo} onClick={() => dar(l.id, 'nao_atendeu')}>Não atendeu</button>
                     </div>
-                  </div>
+                  </li>
                 );
-              })}
-            </Secao>
-            <Secao titulo="Presenciais de hoje" total={presenciais.length}>
-              {presenciais.map((p) => {
-                const q = quandoPresencial(p, agora);
-                return (
-                  <button key={p.id} type="button" className="cp-dia-item" data-tom={q.tom} onClick={() => (p.conversa_id ? abrir(p.conversa_id) : navigate('/presenciais'))}>
-                    <b>{p.cliente}</b><small>{q.texto}{dono(p.atendente)}</small>
-                  </button>
-                );
-              })}
-            </Secao>
-            <Secao titulo={verEquipe ? 'A Allana passou para a equipe' : 'A Allana passou para você'} total={totalPassados}>{listaClientes('passado')}</Secao>
-            <Secao titulo="Esperando resposta" total={totalEsperando}>{listaClientes('esperando')}</Secao>
+              }} />
+            )}
+            {total[vendo] > naLista && <p className="cp-dia-vazio">E mais {total[vendo] - naLista}.</p>}
           </div>
           {data?.perguntas && <CampoAllana p={perguntas} sugerir={!conversando} />}
         </section>
       )}
-      <button type="button" className="cp-allana-flut" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
+      <button type="button" className="cp-allana-flut" onClick={() => (aberto ? setAberto(false) : mostrar(aba && total[aba] > 0 ? aba : urgente))} aria-expanded={aberto}
         aria-label={n > 0 ? `Allana: ${n} para agora` : 'Allana: ver o seu dia'}>
         <BalaoAllana />
         {n > 0 && <span className="cp-dia-n" aria-hidden>{n > 9 ? '9+' : n}</span>}
