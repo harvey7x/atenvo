@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agrupar, contar, daVez, faixaDoDia, falaQuando, foneBR, linkTel, noExpediente, paraAvisar, pedidoDiferente, porAtendente, situacao, sugerir, melhorHora, vagaLivre, type Ligacao } from './ligacoes';
+import { agrupar, contar, daVez, depoisDe, faixaDoDia, falaQuando, foneBR, linkTel, noExpediente, paraAvisar, pedidoDiferente, porAtendente, situacao, sugerir, melhorHora, vagaLivre, type Ligacao } from './ligacoes';
 
 const AGORA = Date.parse('2026-12-16T14:00:00Z'); // 11h em Brasília
 const em = (m: number) => new Date(AGORA + m * 60_000).toISOString();
@@ -77,4 +77,21 @@ describe('a fila e as sugestões', () => {
     expect(faixaDoDia([lig(0)])).toEqual([540, 1020]);
     expect(faixaDoDia([lig(465)])).toEqual([540, 1140]); // 18h45
   });
+});
+
+it('celular sem o 9 ganha o 9 para discar; fixo fica como está', () => {
+  expect(foneBR('555199358913')).toBe('(51) 99935-8913');
+  expect(linkTel('555199358913')).toBe('tel:+5551999358913');
+  expect(foneBR('5551998871234')).toBe('(51) 99887-1234');
+  expect(foneBR('555133221100')).toBe('(51) 3322-1100');
+  expect(linkTel('555133221100')).toBe('tel:+555133221100');
+});
+it('só diz "no mesmo horário" quando é mesmo', () => {
+  const s = sugerir({ agora: Date.parse('2026-12-16T21:00:00Z'), ocupadas: [], janela: ['13:00', '16:45'], horas: [], original: '2026-12-16T12:00:00Z' });
+  expect(s.map((x) => [falaQuando(x.quando, Date.parse('2026-12-16T21:00:00Z')), x.motivo])).toEqual([['amanhã às 13:00', 'Primeiro horário livre']]);
+});
+
+it('o controle começa em 17/12: hoje e os dias passados ficam de fora', () => {
+  const l = [lig(0), lig(0, { id: 'a', quando: '2026-12-17T02:59:00Z' }), lig(0, { id: 'b', quando: '2026-12-17T12:00:00Z' })];
+  expect(depoisDe(l, '2026-12-17').map((x) => x.id)).toEqual(['b']);
 });

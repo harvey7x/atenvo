@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { diaSP, horaSP } from '@/data/agenda';
-import { AVISO_FORTE_MIN, AVISO_GRUPO, foneBR, janelaDoDia, LIGACOES_REAL, linkTel, minutosAte, noExpediente, paraAvisar, useLigacoes, useResultadoLigacao } from '@/data/ligacoes';
+import { aPartirDoInicio, AVISO_FORTE_MIN, AVISO_GRUPO, foneBR, janelaDoDia, LIGACOES_REAL, linkTel, minutosAte, noExpediente, paraAvisar, useLigacoes, useResultadoLigacao } from '@/data/ligacoes';
 import './avisoLigacao.css';
 
 const ADIAR_MS = 10 * 60_000;
@@ -19,7 +19,7 @@ export function AvisoLigacao({ oculto }: { oculto: boolean }) {
   const marcar = useResultadoLigacao();
   const [adiadas, setAdiadas] = useState<Record<string, number>>({});
 
-  const lista = paraAvisar(data?.ligacoes ?? [], agora, adiadas);
+  const lista = paraAvisar(aPartirDoInicio(data?.ligacoes ?? []), agora, adiadas);
   const l = lista[0];
   if (oculto || !l || /^\/agenda\/?$/.test(pathname) || (LIGACOES_REAL && !noExpediente(agora))) return null;
   const atraso = -minutosAte(l.quando, agora);

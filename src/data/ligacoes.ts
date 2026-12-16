@@ -30,6 +30,11 @@ export interface Ligacao {
 export interface ListaLigacoes { eh_admin: boolean; ligacoes: Ligacao[]; janelas?: Record<string, [string, string]> }
 export interface HoraAtende { hora: number; atendidas: number; total: number }
 
+/** o controle começa aqui (dono 16/12: "vamos considerar só daqui pra frente"): as de antes não avisam nem contam; ficam só no calendário */
+export const INICIO_CONTROLE = '2026-12-17';
+export const aPartirDoInicio = (l: Ligacao[], inicio = INICIO_CONTROLE) => (LIGACOES_REAL ? depoisDe(l, inicio) : l);
+export const depoisDe = (l: Ligacao[], inicio: string) => l.filter((x) => diaSP(x.quando) >= inicio);
+
 /* ---------------- contas (puras, testadas) ---------------- */
 export const minutosAte = (iso: string, agora: number) => Math.floor((Date.parse(iso) - agora) / 60_000);
 const duracao = (m: number) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${Math.floor(m / 1440)} ${m < 2880 ? 'dia' : 'dias'}`);
@@ -115,7 +120,8 @@ export function sugerir(a: { agora: number; ocupadas: Pick<Ligacao, 'quando' | '
     if (t < a.agora + 60 * 60_000) t = Date.parse(instanteSP(proximoDiaUtil(hoje), hh));
     por(t, `${m.atendidas} de ${m.total} atendem às ${m.hora}h`);
   }
-  por(Date.parse(instanteSP(proximoDiaUtil(hoje), horaSP(a.original))), 'No mesmo horário');
+  const igual = vagaLivre(a.ocupadas, Date.parse(instanteSP(proximoDiaUtil(hoje), horaSP(a.original))), janela);
+  por(Date.parse(igual), horaSP(igual) === horaSP(a.original) ? 'No mesmo horário' : 'Primeiro horário livre');
   return saida.sort((x, y) => x.quando.localeCompare(y.quando)).slice(0, 3);
 }
 /** "hoje às 15:30" · "amanhã às 13:00" · "seg 21/12 às 13:00" */
@@ -132,14 +138,18 @@ export function faixaDoDia(l: Pick<Ligacao, 'quando' | 'duracao'>[]): [number, n
   return [a, Math.min(b, 24 * 60)];
 }
 
+/** DDD + número para discar. O WhatsApp guarda muito celular sem o 9 da frente (só 8 dígitos); sem ele a ligação não completa. */
+export function numeroBR(t: string): string | null {
+  const d = t.replace(/\D/g, ''), n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d;
+  if (n.length === 10 && /[6-9]/.test(n[2])) return `${n.slice(0, 2)}9${n.slice(2)}`;
+  return n.length === 10 || n.length === 11 ? n : null;
+}
 /** "(51) 99999-9999" a partir do número com 55 */
 export function foneBR(t: string): string {
-  const d = t.replace(/\D/g, ''), n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d;
-  if (n.length === 11) return `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
-  if (n.length === 10) return `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}`;
-  return t;
+  const n = numeroBR(t);
+  return n ? `(${n.slice(0, 2)}) ${n.slice(2, -4)}-${n.slice(-4)}` : t;
 }
-export const linkTel = (t: string) => { const d = t.replace(/\D/g, ''); return 'tel:+' + (d.length <= 11 ? '55' + d : d); };
+export const linkTel = (t: string) => { const n = numeroBR(t); return n ? `tel:+55${n}` : `tel:+${t.replace(/\D/g, '')}`; };
 
 /** as da Allana na mesma forma das reuniões, para o calendário e para a conta do horário livre */
 export const comoReuniao = (l: Ligacao): Reuniao => ({

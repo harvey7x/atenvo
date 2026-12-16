@@ -12,7 +12,7 @@ import { useOrgUsuarios } from '@/data/atendimento';
 import { lerResumo, ROTULO_ETIQUETA } from '@/data/allanaDia';
 import { diaSP, horaSP, instanteSP, minutoSP, rotuloPeriodo, semanaDe, somaDias, useSalvarReuniao, type NovaReuniao } from '@/data/agenda';
 import {
-  agrupar, AVISO_FORTE_MIN, AVISO_GRUPO, contar, daVez, faixaDoDia, falaQuando, foneBR, janelaDoDia, linkTel, melhorHora, minutosAte, pedidoDiferente, porAtendente, situacao, sugerir,
+  agrupar, aPartirDoInicio, AVISO_FORTE_MIN, AVISO_GRUPO, contar, daVez, faixaDoDia, falaQuando, foneBR, INICIO_CONTROLE, janelaDoDia, LIGACOES_REAL, linkTel, melhorHora, minutosAte, pedidoDiferente, porAtendente, situacao, sugerir,
   useHorasAtende, useLigacoes, useRemarcarLigacao, useResultadoLigacao, vagaLivre, type Ligacao, type Numeros, type StatusLigacao,
 } from '@/data/ligacoes';
 import { BotaoMini, BotaoPrimario, CardVidro, EstadoErro, EstadoVazio, Segmentado, Skeleton } from '../components';
@@ -42,7 +42,7 @@ export default function Ligacoes() {
   const pedeCalendario = !!(params.get('reuniao') || params.get('nova'));
   const [parte, setParte] = useState<Parte>(pedeCalendario ? 'calendario' : 'hoje');
   useEffect(() => { if (pedeCalendario) setParte('calendario'); }, [pedeCalendario]);
-  const [dia, setDia] = useState(hoje);
+  const [dia, setDia] = useState(LIGACOES_REAL && hoje < INICIO_CONTROLE ? INICIO_CONTROLE : hoje);
   const [editando, setEditando] = useState<NovaReuniao | null>(null);
   const usuariosQ = useOrgUsuarios();
   const doDiaQ = useLigacoes(...janelaDoDia(dia));
@@ -92,9 +92,10 @@ function Dia({ dia, hoje, agora, aoDia, aoMarcarDeNovo, aoNova }: { dia: string;
 
   const admin = !!q.data?.eh_admin;
   const vale = (l: Ligacao) => (!admin || de === 'eu' ? l.meu : de === 'todos' ? true : (l.atendente ?? 'Sem atendente') === de);
-  const doDia = (q.data?.ligacoes ?? []).filter(vale);
-  const paraTras = dia === hoje ? (antesQ.data?.ligacoes ?? []).filter((l) => l.status === 'marcada' && vale(l)) : [];
-  const nomes = useMemo(() => [...new Set((q.data?.ligacoes ?? []).map((l) => l.atendente ?? 'Sem atendente'))].sort(), [q.data]);
+  const todas = useMemo(() => aPartirDoInicio(q.data?.ligacoes ?? []), [q.data]);
+  const doDia = todas.filter(vale);
+  const paraTras = dia === hoje ? aPartirDoInicio(antesQ.data?.ligacoes ?? []).filter((l) => l.status === 'marcada' && vale(l)) : [];
+  const nomes = useMemo(() => [...new Set(todas.map((l) => l.atendente ?? 'Sem atendente'))].sort(), [todas]);
   const g = agrupar(doDia, agora);
   const quem = admin && de === 'todos';
   const aberta = [...doDia, ...paraTras].find((l) => chave(l) === sel) ?? daVez(doDia) ?? doDia[0] ?? null;
@@ -147,7 +148,7 @@ function Dia({ dia, hoje, agora, aoDia, aoMarcarDeNovo, aoNova }: { dia: string;
       </CardVidro>
 
       {q.data && (doDia.length + paraTras.length === 0
-        ? <CardVidro><EstadoVazio titulo="Nenhuma ligação neste dia" descricao="Quando um cliente combinar um horário, a ligação aparece aqui." acao={{ rotulo: '＋ Nova ligação', onClick: aoNova }} /></CardVidro>
+        ? <CardVidro><EstadoVazio titulo="Nenhuma ligação neste dia" descricao={LIGACOES_REAL && dia < INICIO_CONTROLE ? `O controle de ligações começa em ${INICIO_CONTROLE.slice(8)}/${INICIO_CONTROLE.slice(5, 7)}. As de antes ficam no Calendário.` : 'Quando um cliente combinar um horário, a ligação aparece aqui.'} acao={{ rotulo: '＋ Nova ligação', onClick: aoNova }} /></CardVidro>
         : (
           <div className="lig-grade">
             <CardVidro className="lig-fila">
@@ -362,7 +363,7 @@ function Controle({ hoje, agora }: { hoje: string; agora: number }) {
     const p = `${hoje.slice(0, 7)}-01`; return [instanteSP(p, '00:00'), instanteSP(`${somaDias(p, 32).slice(0, 7)}-01`, '00:00')];
   }, [per, hoje]);
   const q = useLigacoes(ini, fim);
-  const l = q.data?.ligacoes ?? [];
+  const l = aPartirDoInicio(q.data?.ligacoes ?? []);
   const linhas = porAtendente(l, agora);
   const semLigar = agrupar(l, agora).atrasadas.reverse();
   if (q.isError && !q.data) return <CardVidro><EstadoErro titulo="Não foi possível carregar o controle" descricao="Houve uma falha na consulta. Tente de novo." aoTentarDeNovo={() => void q.refetch()} /></CardVidro>;
