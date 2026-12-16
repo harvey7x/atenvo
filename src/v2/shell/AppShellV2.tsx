@@ -78,6 +78,9 @@ const ALFA = true;
 /* 15/12 (dono: "tira aquela fala da Iris no começo do dia, a gente não vai mais usar ela"): o bom dia falado
    não abre mais sozinho, não gera voz (sem gasto) e sai do menu. Para religar: false. */
 const BOM_DIA_DESLIGADO = true;
+/** 16/12 (dono: "tira esses lembretes que ficam aparecendo … vai deixar tudo pra Allana, no ícone"): o cartão, a voz e a
+    notificação do lembrete não abrem mais. No banco: cron assistente-lembretes parado e meus_lembretes_devidos vazia. */
+const LEMBRETES_DESLIGADOS = true;
 function IcBomDia() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m10 8 6 4-6 4z" /></svg>; }
 // FORMATO CÁPSULA (dono 14/12, igual à Reviza): trilho escuro em cápsula + topo em pílulas + Início (lib/capsulaAlfa.ts)
 const CAPSULA = ALFA && lerCapsula();
@@ -1675,7 +1678,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
         {/* 14/12 (formato da Reviza): a IA passa para a Allana — o balão antigo sai quando a cápsula está ligada */}
         {!CAPSULA && <AssistenteBalao oculto={bomDia !== null} />}
         {/* Lembretes por voz (dono 30/10): o aviso na hora, acima do balão; liberado junto com a voz */}
-        <LembreteAviso oculto={bomDia !== null} ativo={vozLiberadaPara(user?.id)} />
+        {!LEMBRETES_DESLIGADOS && <LembreteAviso oculto={bomDia !== null} ativo={vozLiberadaPara(user?.id)} />}
         {/* Recado do administrador (dono 12/11): o pedido para o atendente (no meio da tela) e a resposta dele, em qualquer página */}
         <AvisoRecado oculto={bomDia !== null} acesso={acessoFila} />
         {/* 28/11 (dono: "remove esses avisos"): saíram da tela o "A Iris passou para você" (AvisoIris) e o "Marcação vencida"
