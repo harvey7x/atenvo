@@ -70,6 +70,7 @@ import { BarraAlfa, TopoAlfa, IcFechar, IcSair, ICONE_AMBIENTE, rotuloAtalho, ty
 import { ModalV2 } from '../components/ModalV2';
 import { BarraCelular, abasDoCelular } from './BarraCelular';
 import { BalaoAllanaCanto } from './BalaoAllanaCanto';
+import { AllanaDoDia } from './AllanaDoDia';
 
 /* ALFA (Reviza de verdade e a demo): barra lateral e topo no desenho da referência "Dashboard
    Sidebar" (dono 12/11) — BarraAlfa.tsx. O Atenvo (fora daqui) segue com a cápsula flutuante. */
@@ -1328,7 +1329,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   // a Allana no canto (formato cápsula): só para o administrador, fora das telas cheias (não cobre o campo de mensagem)
   // dono 14/12: "esse ícone tem que aparecer em tudo que é lugar" → em TODAS as telas. Nas telas de conversa ele sobe
   // um pouco (como o .alx.raised da Allana) para não cobrir o campo de mensagem nem o botão de enviar.
-  const allanaNoCanto = CAPSULA && admin && !acessoCarregando && temRecurso('allana') && temAtendimentoAmb;
+  // 16/12 (dono): no Atenvo o ícone é de TODA a equipe (o dia de cada um); na Reviza segue só do administrador
+  const allanaNoCanto = CAPSULA && (admin || !isRevizaMode) && !acessoCarregando && temRecurso('allana') && temAtendimentoAmb;
   const allanaAlta = /^\/(whatsapp|pos-venda|chat-equipe|cobrancas\/conversas)(\/|$)/.test(location.pathname);
 
   const navShell: NavShell = {
@@ -1651,7 +1653,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
 
           {CAPSULA && <PainelAparencia aberto={aparenciaAberta} aoFechar={fecharAparencia} tema={tema} aoTema={definirTema} />}
           {allanaNoCanto && (
-            <BalaoAllanaCanto alta={allanaAlta} admin={admin} />
+            isRevizaMode ? <BalaoAllanaCanto alta={allanaAlta} admin={admin} /> : <AllanaDoDia alta={allanaAlta} />
           )}
         </main>
         {/* CELULAR (03/12): a barra de abas embaixo — as telas mais usadas do ambiente e o Menu (abre a gaveta) */}

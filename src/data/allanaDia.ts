@@ -1,0 +1,113 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { useOrg } from '@/context/OrgContext';
+
+/* O DIA NO ÍCONE DA ALLANA (dono 16/12): os lembretes saíram da tela e ficam no ícone — ligações combinadas, presenciais
+   de hoje e clientes que esperam a equipe. Só leitura do banco (RPC allana_dia): não gasta IA. O atendente recebe só os
+   clientes dele; o administrador recebe todos, com `meu` para separar. A baixa usa a RPC que já existia. */
+
+export const ALLANA_DIA_REAL = isSupabaseConfigured && !!supabase;
+/** a ligação conta no número do ícone 15 min antes; o presencial, 1 hora antes (o texto que o dono aprovou) */
+export const ANTES_LIGACAO_MIN = 15;
+export const ANTES_PRESENCIAL_MIN = 60;
+
+export interface LigacaoDia {
+  id: string; conversa_id: string | null; cliente: string; atendente: string | null; meu: boolean;
+  quando: string; hora: string | null; periodo: 'manha' | 'tarde'; forma: 'ligacao' | 'mensagem';
+}
+export interface PresencialDia { id: string; conversa_id: string | null; cliente: string; atendente: string | null; meu: boolean; quando: string }
+export interface ClienteDia {
+  conversa_id: string; cliente: string; atendente: string | null; meu: boolean; tipo: 'passado' | 'esperando'; desde: string; resumo: string | null;
+}
+export interface DiaAllana {
+  eh_admin: boolean;
+  ligacoes: LigacaoDia[];
+  presenciais: PresencialDia[];
+  clientes: { passados: number; passados_meus: number; esperando: number; esperando_meus: number; lista: ClienteDia[] };
+}
+export type Baixa = 'ligou' | 'nao_atendeu';
+
+const min = (iso: string, agora: number) => Math.round((Date.parse(iso) - agora) / 60_000);
+
+/** o que pede ação AGORA, só da própria pessoa: é o número do ícone */
+export function paraAgora(d: DiaAllana | undefined, agora: number): number {
+  if (!d) return 0;
+  return d.ligacoes.filter((l) => l.meu && min(l.quando, agora) <= ANTES_LIGACAO_MIN).length
+    + d.presenciais.filter((p) => { const m = min(p.quando, agora); return p.meu && m <= ANTES_PRESENCIAL_MIN && m >= 0; }).length;
+}
+
+const duracao = (m: number) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${Math.floor(m / 1440)} ${m < 2880 ? 'dia' : 'dias'}`);
+const relogio = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+
+/** "12:00 · daqui a 10 min" · "10:00 · atrasada há 2h" · "à tarde" */
+export function quandoLigacao(l: LigacaoDia, agora: number): { texto: string; tom: 'calmo' | 'agora' | 'atrasada' } {
+  const m = min(l.quando, agora);
+  const base = l.hora ? relogio(l.quando) : l.periodo === 'manha' ? 'de manhã' : 'à tarde';
+  if (m > ANTES_LIGACAO_MIN) return { texto: base, tom: 'calmo' };
+  if (m > 0) return { texto: `${base} · daqui a ${duracao(m)}`, tom: 'agora' };
+  if (m > -5) return { texto: `${base} · agora`, tom: 'agora' };
+  return { texto: `${base} · atrasada há ${duracao(-m)}`, tom: 'atrasada' };
+}
+export function quandoPresencial(p: PresencialDia, agora: number): { texto: string; tom: 'calmo' | 'agora' } {
+  const m = min(p.quando, agora);
+  if (m > ANTES_PRESENCIAL_MIN) return { texto: relogio(p.quando), tom: 'calmo' };
+  if (m > 0) return { texto: `${relogio(p.quando)} · daqui a ${duracao(m)}`, tom: 'agora' };
+  return { texto: `${relogio(p.quando)} · falta marcar se veio`, tom: 'calmo' };
+}
+export const haQuanto = (iso: string, agora: number) => `há ${duracao(Math.max(1, -min(iso, agora)))}`;
+
+function demo(): DiaAllana {
+  const em = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+  return {
+    eh_admin: true,
+    ligacoes: [
+      { id: 'l1', conversa_id: 'c1', cliente: 'Antônio Pereira', atendente: 'Matheus', meu: true, quando: em(-95), hora: '10h', periodo: 'manha', forma: 'ligacao' },
+      { id: 'l2', conversa_id: 'c2', cliente: 'Maria Aparecida Souza', atendente: 'Matheus', meu: true, quando: em(10), hora: '12h', periodo: 'tarde', forma: 'ligacao' },
+      { id: 'l3', conversa_id: 'c3', cliente: 'Ivone Castro', atendente: 'Giovana', meu: false, quando: em(150), hora: '15h', periodo: 'tarde', forma: 'ligacao' },
+    ],
+    presenciais: [{ id: 'p1', conversa_id: 'c4', cliente: 'José Carlos Lima', atendente: 'Matheus', meu: true, quando: em(45) }],
+    clientes: {
+      passados: 2, passados_meus: 1, esperando: 2, esperando_meus: 1,
+      lista: [
+        { conversa_id: 'c5', cliente: 'Terezinha Alves', atendente: 'Matheus', meu: true, tipo: 'passado', desde: em(-70), resumo: 'Mandou identidade, conta de luz e a senha do gov.br. Aceitou ligação em qualquer horário.' },
+        { conversa_id: 'c6', cliente: 'Neusa Pacheco', atendente: 'Juliana', meu: false, tipo: 'passado', desde: em(-20), resumo: 'Recebe BPC/LOAS e tem empréstimo no BMG.' },
+        { conversa_id: 'c7', cliente: 'Walter Nunes', atendente: 'Matheus', meu: true, tipo: 'esperando', desde: em(-34), resumo: null },
+        { conversa_id: 'c8', cliente: 'Cleusa Martins', atendente: 'Isadora', meu: false, tipo: 'esperando', desde: em(-220), resumo: null },
+      ],
+    },
+  };
+}
+
+export function useAllanaDia(ativo: boolean) {
+  const { currentOrg } = useOrg();
+  return useQuery({
+    queryKey: ['allana-dia', currentOrg?.id],
+    enabled: ativo && !!currentOrg?.id,
+    refetchInterval: ALLANA_DIA_REAL ? 60_000 : false,
+    staleTime: 30_000,
+    queryFn: async (): Promise<DiaAllana> => {
+      if (!ALLANA_DIA_REAL) return demo();
+      const { data, error } = await supabase!.rpc('allana_dia', { p_org: currentOrg.id });
+      if (error) throw new Error(error.message);
+      return data as DiaAllana;
+    },
+  });
+}
+
+export function useBaixaLigacao() {
+  const qc = useQueryClient();
+  const { currentOrg } = useOrg();
+  return useMutation({
+    mutationFn: async (a: { id: string; status: Baixa }) => {
+      if (!ALLANA_DIA_REAL) return;
+      const { data, error } = await supabase!.rpc('ligacao_marcar_status', { p_id: a.id, p_status: a.status });
+      const erro = (data as { erro?: string } | null)?.erro;
+      // outra pessoa já deu baixa: a lista só precisa se atualizar
+      if (error || (erro && erro !== 'ja_registrada' && erro !== 'cancelada')) throw new Error(error?.message ?? erro);
+    },
+    onSuccess: (_r, a) => {
+      qc.setQueryData<DiaAllana>(['allana-dia', currentOrg?.id], (d) => d && { ...d, ligacoes: d.ligacoes.filter((l) => l.id !== a.id) });
+      if (ALLANA_DIA_REAL) void qc.invalidateQueries({ queryKey: ['allana-dia'] });
+    },
+  });
+}

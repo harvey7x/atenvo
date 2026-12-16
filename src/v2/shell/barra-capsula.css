@@ -302,3 +302,39 @@ html[data-capsula] .v2 .cap-barra[data-x="0"] .cap-sep::before { bottom: 7px; }
   html[data-capsula] .v2 .cap-logo-q { width: 40px; height: 40px; }
   html[data-capsula] .v2 .cap-clip { padding-top: 8px; padding-bottom: 8px; }
 }
+
+/* ---- O DIA NO ÍCONE DA ALLANA (16/12): ligações, presenciais e clientes da pessoa; o número no ícone ---- */
+.v2 .cp-dia-n {
+  position: absolute; top: -5px; right: -5px; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center;
+  border-radius: 999px; background: var(--cap-acento); color: #0C0C0F; font: 700 12px/1 var(--fonte); box-shadow: 0 0 0 2px #0b0c14;
+}
+.v2 .cp-allana-chat.cp-dia { max-height: min(600px, calc(100vh - 170px)); }
+.v2 .cp-dia-corpo { flex: 1; min-height: 0; overflow-y: auto; margin: 10px -6px 0; padding: 0 6px 2px; display: flex; flex-direction: column; gap: 16px; }
+.v2 .cp-allana-chat.cp-dia header > .cp-dia-abas { flex: none; display: flex; padding: 2px; border-radius: 10px; background: rgba(255, 255, 255, .06); }
+.v2 .cp-dia-abas button { padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .7); font: 600 12px/1 var(--fonte); cursor: pointer; }
+.v2 .cp-dia-abas button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: #fff; }
+.v2 .cp-dia-sec { display: grid; gap: 6px; }
+.v2 .cp-dia-sec h4 { margin: 0 0 2px; display: flex; justify-content: center; align-items: baseline; gap: 6px; font: 600 12.5px/1.3 var(--fonte); color: rgba(255, 255, 255, .85); }
+.v2 .cp-dia-sec h4 span { font-weight: 500; color: rgba(255, 255, 255, .55); }
+.v2 .cp-dia-item { display: block; width: 100%; padding: 9px 11px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .05); color: #fff; text-align: left; font-family: var(--fonte); }
+.v2 button.cp-dia-item, .v2 .cp-dia-abre { cursor: pointer; }
+.v2 button.cp-dia-item:hover { background: rgba(255, 255, 255, .09); }
+.v2 .cp-dia-abre { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font-family: inherit; }
+.v2 .cp-dia-item b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/1.35 var(--fonte); }
+.v2 .cp-dia-item small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, .65); }
+.v2 .cp-dia-item[data-tom="agora"] small { color: var(--cap-acento); }
+.v2 .cp-dia-item[data-tom="atrasada"] small { color: #FFB4A8; }
+.v2 .cp-dia-resumo { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, .8); }
+.v2 .cp-dia-item .cp-allana-acoes { margin-top: 8px; }
+.v2 .cp-dia-item .cp-allana-acoes button:disabled { opacity: .5; cursor: default; }
+.v2 .cp-dia-mais { padding: 7px; border: 0; border-radius: 10px; background: transparent; color: rgba(255, 255, 255, .75); font: 600 12px/1 var(--fonte); cursor: pointer; }
+.v2 .cp-dia-mais:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+.v2 .cp-allana-pop p.cp-dia-vazio, .v2 .cp-allana-pop p.cp-dia-erro { margin: 14px 0; text-align: center; }
+.v2 .cp-allana-pop p.cp-dia-erro { margin: 0; color: #FFB4A8; }
+.v2 .cp-dia-vazio button { border: 0; background: transparent; color: var(--cap-acento); font: inherit; text-decoration: underline; cursor: pointer; }
+.v2 .cp-dia button:focus-visible { outline: 2px solid var(--cap-acento); outline-offset: 2px; }
+/* celular: o ícone sobe para não cobrir o "Menu" da barra de abas (agora a equipe toda vê o ícone) */
+@media (max-width: 760px) {
+  .v2 .cp-allana-canto:not([data-alta]) { bottom: 86px; }
+  .v2 .cp-allana-chat.cp-dia { max-height: min(600px, calc(100vh - 250px)); }
+}
