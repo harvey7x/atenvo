@@ -349,16 +349,12 @@ html[data-capsula] .v2 .cap-barra[data-x="0"] .cap-sep::before { bottom: 7px; }
 .v2 .cp-dia-botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .v2 .cp-dia-restam { display: block; margin-top: 6px; text-align: center; font-size: 11.5px; color: rgba(255, 255, 255, .65); }
 
-/* ---- A Allana passou um cliente para a pessoa (16/12): o aviso sai do ícone ---- */
-.v2 .cp-allana-pop.cp-passa { width: min(316px, calc(100vw - 28px)); padding: 12px 14px 14px; text-align: center; }
-.v2 .cp-passa-topo { position: relative; display: flex; justify-content: center; align-items: center; min-height: 26px; margin-bottom: 6px; padding: 0 28px; font: 600 12.5px/1.3 var(--fonte); color: var(--cap-acento); }
-.v2 .cp-passa-topo button { position: absolute; right: -4px; top: 0; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .7); cursor: pointer; }
-.v2 .cp-passa-topo button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
-.v2 .cp-passa > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px/1.3 var(--fonte); color: #fff; }
-.v2 .cp-passa > small { display: block; margin-top: 2px; font-size: 12px; color: rgba(255, 255, 255, .65); }
-.v2 .cp-allana-pop.cp-passa p { margin: 9px 0 0; max-height: 132px; overflow-y: auto; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, .86); text-align: center; }
-.v2 .cp-allana-pop.cp-passa p.cp-passa-sem { font-size: 12px; color: #FFB4A8; }
-.v2 .cp-passa .cp-allana-acoes { margin-top: 12px; }
-.v2 .cp-passa .cp-allana-acoes button { flex: 0 1 auto; white-space: nowrap; }
-.v2 .cp-passa .cp-allana-acoes .sim { flex: 1; }
-.v2 .cp-passa button:focus-visible { outline: 2px solid var(--cap-acento); outline-offset: 2px; }
+/* ---- Cliente novo (16/12): notificação pequena e muda em cima do ícone ---- */
+.v2 .cp-novo { position: relative; max-width: min(230px, calc(100vw - 28px)); border-radius: 14px; background: #0C0C0F; border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 10px 28px rgba(0, 0, 0, .28); font-family: var(--fonte); }
+.v2 .cp-novo-abre { display: block; width: 100%; padding: 10px 34px; border: 0; border-radius: 14px; background: transparent; color: #fff; text-align: center; font-family: inherit; cursor: pointer; }
+.v2 .cp-novo-abre:hover { background: rgba(255, 255, 255, .05); }
+.v2 .cp-novo-abre b { display: block; font: 600 13px/1.3 var(--fonte); color: var(--cap-acento); }
+.v2 .cp-novo-abre small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: rgba(255, 255, 255, .78); }
+.v2 .cp-novo-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .6); cursor: pointer; }
+.v2 .cp-novo-x:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.v2 .cp-novo button:focus-visible { outline: 2px solid var(--cap-acento); outline-offset: 2px; }

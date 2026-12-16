@@ -1,6 +1,6 @@
 /* O ÍCONE DA ALLANA NO ATENVO (dono 16/12: "tira esses lembretes que ficam aparecendo… deixar tudo pra Allana, no ícone").
-   Parte 1: o dia da pessoa. Um número no ícone quando chega a hora. A única coisa que ela avisa e fala sozinha é o cliente
-   que acabou de passar para a pessoa (AllanaPassagem, pedido do dono 16/12).
+   Parte 1: o dia da pessoa. Um número no ícone quando chega a hora. A única coisa que aparece sozinha é a
+   notificação muda de cliente novo (AllanaPassagem, pedido do dono 16/12).
    Parte 2: as perguntas (AllanaPerguntas), só para quem o servidor liberou (`perguntas`). As ações são a parte 3. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -8,7 +8,7 @@ import { BalaoAllana } from '../components/MascoteAllana';
 import { CampoAllana, ConversaAllana, usePerguntasAllana } from './AllanaPerguntas';
 import { AllanaPassagem } from './AllanaPassagem';
 import {
-  haQuanto, paraAgora, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useBaixaLigacao, type Baixa, type ClienteDia,
+  haQuanto, paraAgora, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useAvisoVisto, useBaixaLigacao, type AvisoAllana, type Baixa, type ClienteDia,
 } from '@/data/allanaDia';
 
 const MOSTRA = 4;
@@ -23,6 +23,7 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const { data, isError, refetch } = useAllanaDia(true);
   const baixa = useBaixaLigacao();
   const { data: avisos = [] } = useAvisosAllana();
+  const visto = useAvisoVisto();
   const perguntas = usePerguntasAllana();
   const conversando = perguntas.falas.length > 0;
   const [aberto, setAberto] = useState(false);
@@ -46,12 +47,14 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const vale = (x: { meu: boolean }) => verEquipe || x.meu;
   const ligacoes = data?.ligacoes.filter(vale) ?? [];
   const presenciais = data?.presenciais.filter(vale) ?? [];
-  const clientes = data?.clientes.lista.filter(vale) ?? [];
-  const totalPassados = (verEquipe ? data?.clientes.passados : data?.clientes.passados_meus) ?? 0;
+  const novos = new Set(avisos.map((a) => a.conversa_id)); // os novos têm a seção deles: não repetem em "passou para você"
+  const clientes = data?.clientes.lista.filter((c) => vale(c) && (verEquipe || !novos.has(c.conversa_id))) ?? [];
+  const totalPassados = verEquipe ? data?.clientes.passados ?? 0 : clientes.filter((c) => c.tipo === 'passado').length;
   const totalEsperando = (verEquipe ? data?.clientes.esperando : data?.clientes.esperando_meus) ?? 0;
-  const vazio = !!data && !ligacoes.length && !presenciais.length && !totalPassados && !totalEsperando;
+  const vazio = !!data && !ligacoes.length && !presenciais.length && !totalPassados && !totalEsperando && (verEquipe || !avisos.length);
 
   const abrir = (conversa: string | null) => { if (!conversa) return; setAberto(false); navigate(`/whatsapp?conversa=${encodeURIComponent(conversa)}`); };
+  const abrirNovo = (a: AvisoAllana) => { visto.mutate(a.id); abrir(a.conversa_id); };
   const dar = (id: string, status: Baixa) => baixa.mutate({ id, status });
   const dono = (a: string | null) => (verEquipe ? ` · ${a ?? 'sem atendente'}` : '');
 
@@ -74,7 +77,7 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
 
   return (
     <div ref={raiz} className="cp-allana-canto" data-alta={alta || undefined}>
-      <AllanaPassagem avisos={avisos} oculto={aberto} abrir={abrir} />
+      {!aberto && <AllanaPassagem avisos={avisos} abrirCliente={abrirNovo} abrirLista={() => { setEquipe(false); setAberto(true); }} />}
       {aberto && (
         <section className="cp-allana-pop cp-allana-chat cp-dia" role="dialog" aria-label="O seu dia com a Allana">
           <header>
@@ -98,6 +101,16 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
               : <p className="cp-dia-vazio">Carregando…</p>)}
             {vazio && <p className="cp-dia-vazio">Nada pendente agora.</p>}
             {baixa.isError && <p className="cp-dia-erro" role="alert">Não consegui registrar a ligação. Tente de novo.</p>}
+            {!verEquipe && (
+              <Secao titulo="Clientes novos" total={avisos.length}>
+                {[...avisos].reverse().map((a) => (
+                  <button key={a.id} type="button" className="cp-dia-item" onClick={() => abrirNovo(a)}>
+                    <b>{a.cliente}</b><small>{haQuanto(a.criado_em, agora)}{a.tipo === 'falha' ? ' · a Allana não conseguiu continuar' : ''}</small>
+                    {a.resumo && <span className="cp-dia-resumo">{a.resumo}</span>}
+                  </button>
+                ))}
+              </Secao>
+            )}
             <Secao titulo="Ligações" total={ligacoes.length}>
               {ligacoes.map((l) => {
                 const q = quandoLigacao(l, agora);
