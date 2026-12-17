@@ -19,6 +19,7 @@ const TITULO: [RegExp, string, string][] = [
   [/^\/dashboard/, 'Carregando o Dashboard', 'Calculando as entradas, os fechados e o desempenho da equipe.'],
   isRevizaMode ? [/^\/agenda/, 'Carregando a Agenda', 'Buscando as reuniões e os presenciais.'] : [/^\/agenda/, 'Carregando as ligações', 'Buscando quem ligar e a que horas.'],
   [/^\/tarefas/, 'Carregando as tarefas', 'Buscando as tarefas da equipe.'],
+  [/^\/correcoes/, 'Carregando as correções', 'Buscando os erros registrados.'],
   [/^\/scripts/, 'Carregando os scripts', 'Buscando as mensagens rápidas.'],
   [/^\/chat-equipe/, 'Carregando o chat', 'Buscando as conversas da equipe.'],
   [/^\/agendamentos/, 'Carregando os agendamentos', 'Buscando a fila de mensagens.'],

@@ -1,0 +1,45 @@
+/* CORREÇÕES (17/12). Cabeçalho e cores de situação vêm de presenciais.css. Cor só na situação e no erro. */
+.v2 .cor .pr-cab h2 { margin-top: 0; }
+.v2 .cor-grade { display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); gap: 12px; align-items: start; }
+.v2 .cor-form { display: flex; flex-direction: column; gap: 18px; padding: 20px !important; }
+.v2 .cor-form .campo { margin: 0; }
+.v2 .cor-form :is(.cor-rot, .campo > label) { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 600; color: var(--txt); text-transform: none; letter-spacing: 0; }
+.v2 .cor-form :is(.cor-rot, .campo > label) small { margin-left: 4px; font-size: 12px; font-weight: 400; color: var(--pr-mudo); }
+.v2 .cor-form textarea.inp { height: auto; min-height: 132px; padding: 11px 13px; line-height: 1.5; resize: vertical; }
+.v2 .cor-cli { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 5px 6px 5px 13px; border: 1px solid var(--pr-fio); border-radius: 12px; }
+.v2 .cor-cli b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.v2 .cor-achados { margin: 6px 0 0; padding: 4px; list-style: none; border: 1px solid var(--pr-fio); border-radius: 12px; }
+.v2 .cor-achados button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 8px; font-size: 13.5px; cursor: pointer; }
+.v2 .cor-achados button:hover { background: var(--pr-c2); }
+.v2 .cor-achados b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.v2 .cor-achados span { flex: none; color: var(--txt-2); }
+.v2 .cor-prints { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.v2 .cor-print { position: relative; display: block; width: 92px; height: 64px; border: 1px solid var(--pr-fio); border-radius: 10px; }
+.v2 .cor-print img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 9px; }
+.v2 .cor-print button { all: unset; position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--txt); color: var(--cap-cartao, var(--bg-2)); cursor: pointer; }
+.v2 .cor-dica { font-size: 12px; color: var(--pr-mudo); }
+.v2 .cor-erro { margin: 0; padding: 10px 13px; border-radius: 11px; background: var(--pr-erro-bg); color: var(--pr-erro); font-size: 13px; line-height: 1.45; }
+.v2 .cor-pe { display: flex; align-items: center; justify-content: flex-end; gap: 10px 16px; flex-wrap: wrap; }
+.v2 .cor-feito { flex: 1 1 200px; font-size: 13px; line-height: 1.45; color: var(--pr-ok); }
+
+.v2 .cor-lista { padding: 0 !important; overflow: hidden; }
+.v2 .cor-lista-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--pr-fio); }
+.v2 .cor-lista-cab h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.015em; }
+.v2 .cor-espera { display: grid; gap: 10px; padding: 20px; }
+.v2 .cor-lista ol { margin: 0; padding: 0; list-style: none; }
+.v2 .cor-item { display: grid; gap: 10px; padding: 17px 20px; }
+.v2 .cor-item + .cor-item { border-top: 1px solid var(--pr-fio); }
+.v2 .cor-item[data-aceso] { background: var(--pr-c2); }
+.v2 .cor-item-cab { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.v2 .cor-meta { font-size: 12.5px; color: var(--txt-2); }
+.v2 .cor-texto { margin: 0; max-width: 70ch; font-size: 14px; line-height: 1.55; color: var(--txt); white-space: pre-wrap; overflow-wrap: anywhere; }
+.v2 .cor-resp { padding: 11px 14px 12px; border-radius: 12px; background: var(--pr-c2); }
+.v2 .cor-item[data-aceso] .cor-resp { background: var(--cap-cartao, var(--bg-2)); }
+.v2 .cor-resp b { font-size: 12.5px; font-weight: 600; color: var(--txt-2); }
+.v2 .cor-resp p { margin: 3px 0 0; max-width: 68ch; font-size: 13.5px; line-height: 1.5; color: var(--txt); white-space: pre-wrap; overflow-wrap: anywhere; }
+.v2 .cor-item-pe { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; }
+.v2 .cor-lnk { all: unset; box-sizing: border-box; padding: 3px 0; font-size: 13px; font-weight: 500; color: var(--txt-2); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--pr-fio); }
+.v2 .cor-lnk:hover { color: var(--txt); text-decoration-color: currentColor; }
+.v2 .cor :is(.cor-lnk, .cor-achados button, .cor-print, .cor-print button):focus-visible { outline: 2px solid var(--txt); outline-offset: 2px; border-radius: 6px; }
+:is([data-theme='dark'], [data-tema='dark']) .cor { --pr-ok: #3CC07F; --pr-erro: #F0736B; }
+@media (max-width: 1000px) { .v2 .cor-grade { grid-template-columns: minmax(0, 1fr); } }

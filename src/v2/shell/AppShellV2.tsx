@@ -190,6 +190,8 @@ const GRUPOS: GrupoNav[] = [
       { slug: 'ferramentas/coletor-inss', rotulo: 'Coletor INSS' },
       // O que mudou (25/11): as novidades, com o número das que esta pessoa ainda não viu
       { slug: 'novidades', rotulo: 'O que mudou' },
+      // Correções (dono 17/12): onde a equipe registra o que deu errado; só no Atenvo
+      ...(isRevizaMode ? [] : [{ slug: 'correcoes', rotulo: 'Correções' }]),
     ],
   },
   {
@@ -481,6 +483,7 @@ const APELIDOS: Record<string, string[]> = {
   agenda: ['ligar', 'telefone', 'agenda', 'calendário'],
   tarefas: ['afazeres', 'pendencias', 'lembretes', 'checklist', 'prazos'],
   scripts: ['respostas prontas', 'modelos', 'textos'],
+  correcoes: ['erro', 'bug', 'problema', 'reclamar', 'reclamacao', 'allana errou'],
   'chat-equipe': ['chat interno', 'equipe', 'colegas', 'recado', 'mensagem para colega', 'grupo'],
   kanban: ['funil', 'quadro', 'vendas', 'pipeline'],
   dashboard: ['indicadores', 'metricas', 'relatorios', 'campanhas'],

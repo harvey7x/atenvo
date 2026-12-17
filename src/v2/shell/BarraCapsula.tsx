@@ -96,7 +96,7 @@ const ARVORE: Secao[] = [
     { pasta: 'automacoes', rotulo: 'Automações', icone: icPasta.auto, filhos: ['agendamentos', 'automacoes/sequencias', 'automacoes/palavras', 'automacoes/formularios', 'automacoes/disparos'] }] },
   // Gestão: Dashboard e Painel da Equipe (antes o Painel caía solto no fim do menu — era o "bugado")
   { rotulo: 'Gestão', itens: ['dashboard', 'equipe',
-    { pasta: 'ferramentas', rotulo: 'Ferramentas', icone: icPasta.ferramentas, filhos: ['ferramentas/unificador', 'ferramentas/conversor', 'ferramentas/coletor-inss'] }, 'novidades'] },
+    { pasta: 'ferramentas', rotulo: 'Ferramentas', icone: icPasta.ferramentas, filhos: ['ferramentas/unificador', 'ferramentas/conversor', 'ferramentas/coletor-inss'] }, 'novidades', 'correcoes'] },
   // Cobranças
   { rotulo: 'Visão geral', itens: ['cobrancas/painel', 'cobrancas/atendentes'] },
   { rotulo: 'Carteira', itens: ['cobrancas/planilha',

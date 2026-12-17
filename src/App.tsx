@@ -79,6 +79,7 @@ const AllanaV2 = lazy(() => import('@/v2/pages/Allana'));
 const TarefasV2 = lazy(() => import('@/v2/pages/Tarefas'));
 const AgendaV2 = lazy(() => import('@/v2/pages/Agenda').then((m) => ({ default: () => <m.default /> })));
 const LigacoesV2 = lazy(() => import('@/v2/pages/Ligacoes'));
+const CorrecoesV2 = lazy(() => import('@/v2/pages/Correcoes'));
 const AutomacoesV2 = lazy(() => import('@/v2/pages/Automacoes'));
 const FluxosV2 = lazy(() => import('@/v2/pages/Fluxos'));
 const ContatosV2 = lazy(() => import('@/v2/pages/Contatos'));
@@ -180,6 +181,8 @@ const routes: RouteObject[] = [
           { path: 'chat-equipe', element: <Lz><ChatEquipeV2 /></Lz> },
           // O que mudou (25/11): as novidades do sistema, cada uma com o botão que leva até ela
           { path: 'novidades', element: <Lz><NovidadesV2 /></Lz> },
+          // Correções (dono 17/12): a equipe registra o erro do sistema ou da Allana (só no Atenvo)
+          { path: 'correcoes', element: isRevizaMode ? <Navigate to="/whatsapp" replace /> : <Lz><CorrecoesV2 /></Lz> },
           // Tarefas da equipe (25/11): lista e quadro, prazo, prioridade, responsável e subtarefas (recurso 'tarefas')
           { path: 'tarefas', element: <ComRecurso r="tarefas"><Lz><TarefasV2 /></Lz></ComRecurso> },
           // Agenda (26/11, igual ao sistema que a Reviza usava antes): dia, semana, mês e lista (recurso 'agenda')
