@@ -1925,6 +1925,12 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                     : <>Envio instável por <b>{inbox.canalSel.alias}</b></>}
                 </div>
               )}
+              {!!current.numeroOculto && (
+                <div className="wa-aviso info" title="O WhatsApp escondeu o telefone deste cliente. As mensagens chegam normalmente; para ligar, peça o número a ele.">
+                  Número escondido pelo WhatsApp: pode responder normalmente
+                  <button type="button" className="lnk" onClick={() => setVincAberto(true)}>Informar número</button>
+                </div>
+              )}
               {inbox.semDestino && (
                 <div className="wa-aviso bloq" title="Esta conversa foi recebida por uma identidade protegida do WhatsApp e ainda não possui um número confirmado para resposta. O histórico permanece.">
                   Identidade protegida — sem número para resposta

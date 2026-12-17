@@ -90,6 +90,8 @@ export interface WaContact {
   canalId?: string | null;
   /** Caso D: conversa sem número de resposta confirmado (origem LID, sem identidade PN). */
   semDestino?: boolean;
+  /** O WhatsApp escondeu o telefone (só @lid): dá para responder, mas não aparece o número. */
+  numeroOculto?: boolean;
   /** SLA (S4.2): conversa marcada como "precisa de atendimento humano". */
   precisaHumano?: boolean;
   /** Por que a IA pediu humano (conversas.precisa_humano_motivo — slug) e quando (…_em, ISO):

@@ -279,6 +279,7 @@ export function mapConversa(c: DbConv): WaContact {
   // mesmo que o nome tenha ficado como placeholder; só sem telefone → "Identidade protegida".
   // Regra em nomeDoContato (fonte única: também o patch de `contatos` do realtime).
   const temPn = (c.contatos?.contato_identidades ?? []).some((i) => i.tipo === 'whatsapp');
+  const temOculto = (c.contatos?.contato_identidades ?? []).some((i) => i.tipo === 'outro');
   const displayName = nomeDoContato(c.contatos?.nome ?? null, c.contatos?.telefone ?? null, temPn);
   return {
     id: c.id,
@@ -297,8 +298,10 @@ export function mapConversa(c: DbConv): WaContact {
     statusCor: null, // resolvido no cliente via useStatusDefs (cor/nome do status configurável)
     canalId: c.canais?.id ?? null,
     contatoId: c.contatos?.id ?? null,
-    // Caso D: sem destino confirmado = contato sem identidade WhatsApp (PN). LID não conta como destino.
-    semDestino: !temPn,
+    // 17/12: número escondido pelo WhatsApp (identidade 'outro' = @lid) também recebe resposta: o envio sai pelo
+    // identificador oculto. Sem destino mesmo é só quem não tem nenhuma das duas identidades.
+    semDestino: !temPn && !temOculto,
+    numeroOculto: !temPn && temOculto,
     arquivada: !!c.arquivada_em,
     precisaHumano: !!c.precisa_humano,
     // por que a IA pediu humano e quando — vira o evento de handoff no fio da conversa

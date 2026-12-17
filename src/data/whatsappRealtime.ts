@@ -284,7 +284,7 @@ export function patchContatoNoCard(c: WaContact, row: RowContato): WaContact | n
   if (CAMPOS_CONTATO.some((k) => r[k] === undefined)) return null;
   const tel = row.telefone ?? null;
   return comPatch(c, {
-    name: nomeDoContato(row.nome ?? null, tel, !c.semDestino),
+    name: nomeDoContato(row.nome ?? null, tel, !c.semDestino && !c.numeroOculto),
     phone: tel ?? '',
     email: row.email ?? '',
     notes: row.observacoes ?? '',

@@ -139,6 +139,8 @@ describe('patch de contatos (nome, telefone, responsável)', () => {
   it('LID cru sem telefone e sem identidade PN nunca vira nome', () => {
     const c = conv({ id: 'a', contatoId: 'k', semDestino: true });
     expect(patchContatoNoCard(c, row({ nome: '123456789012345', telefone: null }))!.name).toBe('Identidade protegida');
+    const o = conv({ id: 'b', contatoId: 'k', semDestino: false, numeroOculto: true });
+    expect(patchContatoNoCard(o, row({ nome: '123456789012345', telefone: null }))!.name).toBe('Identidade protegida');
   });
   it('payload sem algum campo → null (não patcha às cegas: vira busca-alvo)', () => {
     const c = conv({ id: 'a', contatoId: 'k' });
