@@ -14,6 +14,7 @@ import {
 import { buscarKeyset, buscarKeysetEmFaixas, ehAbortado, lancarSeAbortado } from '@/data/paginacao';
 import { publicarProgresso } from '@/data/progressoCarga';
 import { ehCelular } from '@/lib/celular';
+import { garantirParaLigar, paraLigar } from '@/lib/paraLigar';
 import { definirEscopoLista, escopoLista, useVisibilidade } from '@/lib/visibilidade';
 
 export const WA_REAL = isSupabaseConfigured && !!supabase;
@@ -168,7 +169,7 @@ export const SELECT_CONVERSAS = 'id, status, status_id, nao_lidas, ultima_intera
  *  canal. O chamador acrescenta só o recorte: keyset (`.order('id').limit().lt()`) na carga
  *  completa, ou `.in('id' | 'contato_id', lote)` numa busca pontual. */
 const SEM_DONO_POSSIVEL = '00000000-0000-0000-0000-000000000000';
-export function consultaListaConversas(orgId: string) {
+export function consultaListaConversas(orgId: string, semRecorte = false) {
   let q = supabase!
     .from('conversas')
     .select(SELECT_CONVERSAS)
@@ -179,7 +180,7 @@ export function consultaListaConversas(orgId: string) {
   // busca-alvo do realtime e o deep-link — todos passam por aqui. Ver lib/visibilidade.
   // escopo '' = recorte sem usuário conhecido: não casa com ninguém (nunca vira "sem filtro")
   const resp = escopoLista(orgId);
-  if (resp !== null) q = q.eq('contatos.responsavel_id', resp || SEM_DONO_POSSIVEL);
+  if (resp !== null && !semRecorte) q = q.eq('contatos.responsavel_id', resp || SEM_DONO_POSSIVEL);
   return q
     .not('real.tipo', 'in', '(sistema,nota_interna)')
     .order('enviada_em', { referencedTable: 'real', ascending: false })
@@ -472,6 +473,21 @@ async function iaDasConversas(orgId: string, conversaIds: string[], signal?: Abo
   return map;
 }
 
+/** Conversas de clientes de OUTRA pessoa em que a ligação marcada é minha (lib/paraLigar). Entram na lista junto com a
+ *  carteira. Melhor esforço: com erro, a lista é a de antes. `so` = restringe a estes ids (busca-alvo). */
+async function conversasParaEuLigar(orgId: string, jaTem: Iterable<string>, signal?: AbortSignal | null, so?: string[]): Promise<DbConv[]> {
+  if (escopoLista(orgId) === null) return [];
+  const tem = new Set(jaTem);
+  const minhas = await garantirParaLigar(orgId);
+  const ids = (so ?? [...minhas]).filter((id) => minhas.has(id) && !tem.has(id)).slice(0, LOTE_ALVO);
+  if (!ids.length) return [];
+  let q = consultaListaConversas(orgId, true).in('id', ids);
+  if (signal) q = q.abortSignal(signal);
+  const { data, error } = await q;
+  lancarSeAbortado(signal);
+  return error ? [] : ((data as unknown as DbConv[]) ?? []);
+}
+
 export async function buscarConversasAlvo(orgId: string, alvos: LoteAlvos, signal?: AbortSignal | null): Promise<WaContact[]> {
   const porId = new Map<string, DbConv>();
   const pedir = async (col: 'id' | 'contato_id', vals: string[]) => {
@@ -490,6 +506,7 @@ export async function buscarConversasAlvo(orgId: string, alvos: LoteAlvos, signa
   };
   await pedir('id', alvos.ids);
   await pedir('contato_id', alvos.contatoIds);
+  if (alvos.ids.length) for (const c of await conversasParaEuLigar(orgId, porId.keys(), signal, alvos.ids)) porId.set(c.id, c);
   const linhas = [...porId.values()];
   if (!linhas.length) return [];
   const contatos = [...new Set(linhas.map((c) => c.contatos?.id).filter((x): x is string => !!x))];
@@ -670,8 +687,8 @@ export function useWaConversations() {
   const soDoUsuario = vis.veTodos || vis.veEquipe ? null : vis.uid ?? '';
   definirEscopoLista(orgId, soDoUsuario);
   const recortar = useCallback(
-    (lista: WaContact[]) => (soDoUsuario === null ? lista : lista.filter((c) => !!soDoUsuario && c.respId === soDoUsuario)),
-    [soDoUsuario],
+    (lista: WaContact[]) => (soDoUsuario === null ? lista : lista.filter((c) => !!soDoUsuario && (c.respId === soDoUsuario || paraLigar(orgId).has(c.id)))),
+    [soDoUsuario, orgId],
   );
 
   const query = useQuery({
@@ -786,6 +803,7 @@ export function useWaConversations() {
           lancarSeAbortado(signal);
           if (error) throw new Error(error.message);
           linhas = (data as unknown as DbConv[]) ?? [];
+          linhas.push(...await conversasParaEuLigar(orgId, linhas.map((c) => c.id), signal));
           const contatos = [...new Set(linhas.map((c) => c.contatos?.id).filter((x): x is string => !!x))];
           [etapas, iaEstados] = await Promise.all([
             etapasDosContatos(orgId, contatos, signal),
@@ -806,6 +824,7 @@ export function useWaConversations() {
             lancarSeAbortado(signal);
             const l0 = e0 ? [] : ((d0 as unknown as DbConv[]) ?? []);
             if (l0.length) {
+              l0.push(...await conversasParaEuLigar(orgId, l0.map((c) => c.id), signal));
               const c0 = [...new Set(l0.map((c) => c.contatos?.id).filter((x): x is string => !!x))];
               const [et0, ia0] = await Promise.all([etapasDosContatos(orgId, c0, signal), iaDasConversas(orgId, l0.map((c) => c.id), signal)]);
               lancarSeAbortado(signal);
@@ -823,7 +842,8 @@ export function useWaConversations() {
           // esqueleto some e o realtime já aplica os eventos nela); 2) as arquivadas, 2 por vez, de fundo.
           // No fim a carga inteira pousa como sempre (reconciliação abaixo) e a aba Arquivadas e a busca
           // passam a enxergá-las. Recarga de fundo é sempre completa (o cache já existe → não é "primeira").
-          const ativas = await faixas('sem', 4, true);   // [20261204] 6 → 4 faixas por vez: menos rajada no banco (a etapa 0 já pintou a tela)
+          const daCarteira = await faixas('sem', 4, true);   // [20261204] 6 → 4 faixas por vez: menos rajada no banco (a etapa 0 já pintou a tela)
+          const ativas = [...daCarteira, ...await conversasParaEuLigar(orgId, daCarteira.map((c) => c.id), signal)];
           etapas = await etapasPromise;
           iaEstados = await iaPromise;
           lancarSeAbortado(signal);
@@ -834,6 +854,7 @@ export function useWaConversations() {
           linhas = [...ativas, ...arquivadas];
         } else {
           linhas = await faixas('todas', 2, false);
+          linhas.push(...await conversasParaEuLigar(orgId, linhas.map((c) => c.id), signal));
           etapas = await etapasPromise;
           iaEstados = await iaPromise;
         }

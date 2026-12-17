@@ -1000,7 +1000,8 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   };
   const passaTab = (c: WaContact, t: TabId) => {
     // 2ª camada da visibilidade (a lista já vem recortada): cliente de outro nunca entra
-    if (!vis.podeVer(c.respId, c.canalId)) return false;
+    const voLigar = vis.voLigar(c.id);   // a ligação marcada é desta pessoa, o cliente é de outra
+    if (!voLigar && !vis.podeVer(c.respId, c.canalId)) return false;
     if (t === 'arquivadas') return !!c.arquivada;
     // cliente FECHADO (ganho) e PERDIDO (não elegível) vivem em abas próprias e saem
     // de TODAS as listas de atendimento, inclusive "Todos", pra não se misturar com
@@ -1037,7 +1038,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     // o toggle "Arquivadas" do painel revela arquivadas em qualquer aba (como a busca já faz)
     if (c.arquivada && !buscaAtiva && !filtroArquivadas) return false;
     return t === 'todos' ? true
-      : t === 'meus' ? c.respId === user?.id
+      : t === 'meus' ? c.respId === user?.id || voLigar
       : t === 'naoatrib' ? !c.respId
       : t === 'naolidas' ? (c.unread ?? 0) > 0
       // IA (26/11): as conversas em que a IA está atendendo agora

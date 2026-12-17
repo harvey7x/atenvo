@@ -113,6 +113,8 @@ export function useInboxWhatsApp(opts: {
      a 1ª conversa); se a busca não a encontrar, a seleção cai na 1ª como sempre. Uma tentativa por id. */
   const alvoPendenteRef = useRef<{ id: string; ate: number } | null>(null);
   const tentadosRef = useRef(new Set<string>());
+  const semAbrirRef = useRef(false);
+  if (currentId) semAbrirRef.current = false;
   const buscarSelecionadaAusente = useCallback((id: string) => {
     if (!WA_REAL || !id || tentadosRef.current.has(id)) return;
     tentadosRef.current.add(id);
@@ -123,7 +125,13 @@ export function useInboxWhatsApp(opts: {
       // falhou: a recarga completa já foi pedida — segue protegida por mais alguns segundos
       if (!ok) { alvoPendenteRef.current = { id, ate: Date.now() + 8_000 }; return; }
       alvoPendenteRef.current = null;
-      const lista = qc.getQueryData<WaContact[]>(['wa-conversas', orgId])?.filter((c) => visRef.current.podeVer(c.respId, c.canalId));
+      const lista = qc.getQueryData<WaContact[]>(['wa-conversas', orgId])?.filter((c) => visRef.current.podeVer(c.respId, c.canalId) || visRef.current.voLigar(c.id));
+      // pediu para abrir esta (botão, aviso) e ela não é desta pessoa: fica vazio e avisa. Nunca abre outro cliente no lugar (17/12, caso Eva)
+      if (lista && selecaoUsuarioRef.current === id && currentIdRef.current === id && !lista.some((c) => c.id === id)) {
+        semAbrirRef.current = true; setCurrentId('');
+        aoAvisar({ tom: 'erro', texto: 'Essa conversa está com outra pessoa da equipe.' });
+        return;
+      }
       if (lista) setCurrentId((cur) => (cur === id ? selecaoValida(cur, lista) : cur));
     });
   }, [orgId, qc]);
@@ -141,7 +149,7 @@ export function useInboxWhatsApp(opts: {
     const hist = historicoRef.current;
     setContacts((cur) => reconciliarLista(cur, live.data!, abertaId, hist));
     if (abertaId && !live.data.some((c) => c.id === abertaId)) buscarSelecionadaAusente(abertaId);
-    setCurrentId((id) => (selecaoProtegida(id) ? id : selecaoValida(id, live.data!)));
+    setCurrentId((id) => (selecaoProtegida(id) || (!id && semAbrirRef.current) ? id : selecaoValida(id, live.data!)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live.data]);
   /* seleção nova (deep-link) com a lista já carregada e sem a conversa: mesma busca-alvo */
@@ -716,7 +724,7 @@ export function useInboxWhatsApp(opts: {
     // antes de selecionar. Se a busca falhar ou não trouxer a conversa, cai na recarga completa.
     tentadosRef.current.add(r.conversaId);
     const ok = await buscarConversasAgora(orgId, { ids: [r.conversaId] });
-    const naLista = (qc.getQueryData<WaContact[]>(['wa-conversas', orgId]) ?? []).some((c) => c.id === r.conversaId && visRef.current.podeVer(c.respId, c.canalId));
+    const naLista = (qc.getQueryData<WaContact[]>(['wa-conversas', orgId]) ?? []).some((c) => c.id === r.conversaId && (visRef.current.podeVer(c.respId, c.canalId) || visRef.current.voLigar(c.id)));
     if (!ok || !naLista) await live.refetch();
     canalManualRef.current = canalId;
     setReplyCanalId(canalId);

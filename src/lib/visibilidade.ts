@@ -1,6 +1,7 @@
 import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
 import { useEscopoEquipe } from '@/v2/data/config/equipes';
+import { paraLigar } from './paraLigar';
 
 /* ------------------------------------------------------------------
    Visibilidade da carteira (pedido do dono, 22/10): só o ADMIN vê os
@@ -29,6 +30,8 @@ export interface Visibilidade {
   /** o cliente deste responsável pode aparecer para o usuário? O número (canal) da conversa, quando
       informado, vale para o gerente: o que chega no WhatsApp da equipe é da equipe, mesmo sem dono. */
   podeVer: (responsavelId: string | null | undefined, canalId?: string | null) => boolean;
+  /** conversa de cliente de outra pessoa, mas a ligação marcada é minha (17/12). Para o admin é sempre false: ele já vê tudo. */
+  voLigar: (conversaId: string) => boolean;
 }
 
 export function useVisibilidade(): Visibilidade {
@@ -44,6 +47,7 @@ export function useVisibilidade(): Visibilidade {
     veEquipe,
     podeVer: (responsavelId, canalId) => veTodos || (!!uid && responsavelId === uid)
       || (veEquipe && ((!!responsavelId && equipe.pessoas.has(responsavelId)) || (!!canalId && equipe.canais.has(canalId)))),
+    voLigar: (conversaId) => !veTodos && !!currentOrg?.id && paraLigar(currentOrg.id).has(conversaId),
   };
 }
 
