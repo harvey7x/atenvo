@@ -102,6 +102,11 @@ export interface LinhaPlanilha {
   senha: boolean;
   /** a fase em que o cliente está agora (vem à parte, de planilha_fases; sem ela: null) */
   fase?: FaseCliente | null;
+  /** a ligação que o cliente marcou e ainda não foi feita (vem à parte, de planilha_ligacoes; dono 17/12): a hora (ISO),
+      quem vai ligar e se é a pessoa que está olhando */
+  ligacaoEm?: string | null;
+  ligacaoQuem?: string | null;
+  ligacaoMinha?: boolean;
   /** a hora da entrada: a da passagem da Iris; quem veio da Fila sem passagem, a última mensagem do cliente na
       importação (ISO) */
   ordemEm: string | null;
@@ -281,6 +286,17 @@ export function diaHora(iso: string | null | undefined): string {
   if (!Number.isFinite(t)) return '—';
   const { dia, min } = emSaoPaulo(t);
   return `${dia.slice(8, 10)}/${dia.slice(5, 7)} ${horaMin(min)}`;
+}
+
+/** a ligação marcada na linha: "Hoje 14:00" · "Amanhã 09:20" · "21/12 11:00"; 10 minutos depois da hora sem ninguém marcar o
+    resultado, "Atrasada 09:20" (de outro dia, "Atrasada 17/12"). Sem ligação: null */
+export function textoLigacao(iso: string | null | undefined, agora: number = Date.now()): { texto: string; atrasada: boolean } | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const { dia, min } = emSaoPaulo(t), hoje = emSaoPaulo(agora).dia, data = `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+  if (t + 10 * 60_000 <= agora) return { texto: `Atrasada ${dia === hoje ? horaMin(min) : data}`, atrasada: true };
+  const quando = dia === hoje ? 'Hoje' : dia === emSaoPaulo(agora + 86_400_000).dia ? 'Amanhã' : data;
+  return { texto: `${quando} ${horaMin(min)}`, atrasada: false };
 }
 
 /** o valor do <input type="datetime-local"> ('AAAA-MM-DDTHH:MM', no horário de Brasília); sem data = '' */
@@ -817,6 +833,13 @@ const NOMES_DA_FILA = [
 /* e mais uma da Fila com o card fechado no Kanban depois da importação: nunca aparece em "Para resolver" (a regra do
    banco, 28/11) */
 const DA_FILA_CARD_FECHADO = 'Nair Bittencourt';
+/* a ligação marcada na demonstração (horas a partir da hora cheia de agora; quem liga, quando não é o atendente da linha) */
+const LIGACAO_DEMO: Record<string, [number, string?]> = { c09: [1], x04: [-1], c05: [24, 'Isadora'], c13: [72] };
+function ligacaoDemo(l: LinhaPlanilha): Pick<LinhaPlanilha, 'ligacaoEm' | 'ligacaoQuem' | 'ligacaoMinha'> {
+  const x = LIGACAO_DEMO[l.contatoId];
+  if (!x) return { ligacaoEm: null, ligacaoQuem: null, ligacaoMinha: false };
+  return { ligacaoEm: new Date((Math.floor(Date.now() / 3_600_000) + x[0]) * 3_600_000).toISOString(), ligacaoQuem: x[1] ?? l.atendente, ligacaoMinha: !x[1] };
+}
 const CATEGORIAS_DA_FILA: CategoriaPassagem[] = ['quente', 'documentacao', 'sem_resposta'];
 
 /** as linhas da demonstração, a partir de agora: a planilha de hoje, as dos 3 dias úteis antes e as que vieram da Fila */
@@ -986,7 +1009,7 @@ export function fontePlanilhaLocal({ atrasoMs = 250 }: { atrasoMs?: number } = {
     info: async (dia) => { await espera(atrasoMs / 2); return infoLocal(dia); },
     listar: async (dia, atendenteId) => {
       await espera(atrasoMs);
-      return listarLinhas(lerLoja(), dia, atendenteId).map((l) => ({ ...l, fase: faseDemo(l) }));
+      return listarLinhas(lerLoja(), dia, atendenteId).map((l) => ({ ...l, fase: faseDemo(l), ...ligacaoDemo(l) }));
     },
     salvar: async (id, campo, valor) => {
       await espera(atrasoMs);

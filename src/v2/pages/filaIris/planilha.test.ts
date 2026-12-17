@@ -10,7 +10,7 @@ import {
   decidirTexto, erroDaPlanilha, faltaObservacao, horaMaisRecente, lerEmPaginas, rotuloDaPassagem,
   diaDaPlanilha, diaHora, diasUteisEntre, dicaDaIris, doisNomes, fontePlanilhaLocal, foneDaPlanilha, infoDaRpc, infoLocal,
   isoDoDatetimeLocal, janela, limitesDoHorario, linhaDaRpc, linhasDeExemplo, listarLinhas, mesclarLinhas, mudouDesdeOErro, nomeParaAviso,
-  opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, passoDiaUtil, resumoPlanilha, rotuloDia, textoDesde, textoJanela,
+  opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, passoDiaUtil, resumoPlanilha, rotuloDia, textoDesde, textoJanela, textoLigacao,
   textoParaResolver, validarValor, valorDatetimeLocal, vazioDaPlanilha,
   type FontePlanilha, type InfoDia, type LinhaDemo, type LinhaPlanilha, type LinhaPlanilhaRpc,
 } from './planilha';
@@ -787,6 +787,34 @@ describe('a aba na tela', () => {
     expect(html).toMatch(/Do dia<b>3<\/b>/);
     expect(html).toContain('placeholder="Buscar cliente"');
     expect(html).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+});
+
+describe('a ligação que o cliente marcou (dono 17/12: "deixe um ícone aqui, mostrando que o cliente marcou ligação")', () => {
+  const as = (h: string) => emBrasilia(h).toISOString(), agora = emBrasilia('2026-12-17T13:00:00').getTime();
+  it('o texto: hoje, amanhã, outro dia e a atrasada', () => {
+    expect(textoLigacao(null, agora)).toBeNull();
+    expect(textoLigacao(as('2026-12-17T14:00:00'), agora)).toEqual({ texto: 'Hoje 14:00', atrasada: false });
+    expect(textoLigacao(as('2026-12-17T12:55:00'), agora)).toEqual({ texto: 'Hoje 12:55', atrasada: false });
+    expect(textoLigacao(as('2026-12-17T09:20:00'), agora)).toEqual({ texto: 'Atrasada 09:20', atrasada: true });
+    expect(textoLigacao(as('2026-12-16T09:20:00'), agora)).toEqual({ texto: 'Atrasada 16/12', atrasada: true });
+    expect(textoLigacao(as('2026-12-18T09:20:00'), agora)).toEqual({ texto: 'Amanhã 09:20', atrasada: false });
+    expect(textoLigacao(as('2026-12-21T11:00:00'), agora)).toEqual({ texto: '21/12 11:00', atrasada: false });
+  });
+  it('a linha mostra o telefone e a hora no lugar do "Agendar"; com outra pessoa, o nome de quem liga', () => {
+    const info = infoLocal(null, emBrasilia('2026-11-30T15:00:00'));
+    const daqui = new Date(Date.now() + 3_600_000).toISOString();
+    const tela = (p: Partial<LinhaPlanilha>) => {
+      const linhas = [{ ...linhaDaRpc(rpc()), ...p }];
+      const fonte: FontePlanilha = { modo: 'demo', info: async () => info, listar: async () => linhas, salvar: async () => ({ atualizadoEm: '', resolvidoEm: null }) };
+      return renderToString(createElement(MemoryRouter, null, createElement(PlanilhaClientes, { fonte, admin: false, euId: 'u1', inicial: { info, linhas } })));
+    };
+    expect(tela({})).not.toContain('pcl-lig'); expect(tela({})).toContain('Agendar');
+    const minha = tela({ ligacaoEm: daqui, ligacaoQuem: 'Juliana', ligacaoMinha: true });
+    expect(minha).toContain('pcl-lig-hora'); expect(minha).not.toContain('pcl-lig-quem'); expect(minha).not.toContain('>Agendar<');
+    expect(tela({ ligacaoEm: daqui, ligacaoQuem: 'Isadora', ligacaoMinha: false })).toContain('Isadora liga');
+    /* o horário que a equipe já tinha posto continua na linha */
+    expect(tela({ ligacaoEm: daqui, ligacaoQuem: 'Juliana', ligarEm: '2026-11-30T17:00:00+00:00' })).toContain('30/11 14:00');
   });
 });
 

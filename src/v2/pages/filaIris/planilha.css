@@ -29,6 +29,7 @@
   /* o cliente esperando (dono 04/12): azul cheio e FIXO — não segue a cor de destaque escolhida (pode ser verde ou dourado,
      que lembram situação); esp = a marca, esp-tx = o texto dela, esp-chip / esp-fio = a contagem do topo */
   --pcl-esp: #2E6BE6; --pcl-esp-tx: #FFFFFF; --pcl-esp-chip: #8DB5FF; --pcl-esp-fio: rgba(77, 140, 255, .42);
+  --pcl-lig: #0F766E; --pcl-lig-tx: #FFFFFF; --pcl-lig-atr: #C0362C;
 }
 :root[data-tema="light"] .v2 .fi {
   --pcl-pend-l: #FFF4C7; --pcl-pend-c: #FCE291; --pcl-pend-pt: #E3AE12;
@@ -243,6 +244,19 @@
 .v2 .fi .pcl-sel-sit[data-situacao]:focus { border-color: rgba(var(--azul-rgb), .6); }
 .v2 .fi .pcl-sel-sit[aria-invalid="true"] { border-color: rgba(var(--rubro-rgb), .6); }
 .v2 .fi .pcl-sel-sit[data-situacao] + svg { color: var(--pcl-sit-seta); }
+/* a ligação que o cliente marcou (dono 17/12): o telefone e a hora em verde-água, cor que nenhuma situação nem parte usa;
+   atrasada, o vermelho do sistema. Embaixo, quem liga quando não é o atendente da linha */
+.v2 .fi .pcl-lig { display: block; min-width: 0; }
+.v2 .fi .pcl-lig-hora {
+  display: flex; align-items: center; justify-content: center; gap: 5px; width: max-content; max-width: 100%; height: 22px; margin: 0 auto;
+  padding: 0 9px 0 7px; border-radius: 11px; background: var(--pcl-lig); color: var(--pcl-lig-tx);
+  font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.v2 .fi .pcl-lig-hora svg { flex: none; }
+.v2 .fi .pcl-lig[data-atrasada] .pcl-lig-hora { background: var(--pcl-lig-atr); color: #FFFFFF; }
+.v2 .fi .pcl-lig-quem { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.2; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-lig-quem { color: var(--pcl-sit-tx); }
+.v2 .fi .pcl-lig + .pcl-cel { margin-top: 4px; }
 /* o horário: parado, um botão curto no centro da coluna e o x para tirar encostado à direita (fora do centro); ao editar,
    o campo de data e hora abre por cima da célula */
 .v2 .fi .pcl-hora { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; }

@@ -12,12 +12,12 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { BotaoSec } from '../../components/Botao';
-import { IcBaixo, IcBusca, IcConversa, IcSeta, IcVoltar, IcX } from './icones';
+import { IcBaixo, IcBusca, IcConversa, IcSeta, IcTelefone, IcVoltar, IcX } from './icones';
 import {
   AVISO_HORARIO, CONTATOS, MAX_OBSERVACAO, ROTULO_CATEGORIA, ROTULO_SECAO, SECOES, SITUACOES, avisoDeLeitura, buscaDoPedido,
   comCampo, contagem, contarPartes, decidirAoSair, decidirHorario, decidirTexto, diaHora, diaPorExtenso, dicaDaIris, foneDaPlanilha, limitesDoHorario, mesclarLinhas,
   mudouDesdeOErro, nomeParaAviso, rotuloDaPassagem, opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, resumoPlanilha, rotuloDia,
-  textoJanela, textoParaResolver, vazioDaPlanilha, valorDatetimeLocal,
+  textoJanela, textoLigacao, textoParaResolver, vazioDaPlanilha, valorDatetimeLocal,
   ROTULO_FASE, type CampoPlanilha, type ContatoTipo, type FaltaHorario, type FontePlanilha, type InfoDia, type LinhaPlanilha, type Situacao,
 } from './planilha';
 import './planilha.css';
@@ -348,14 +348,28 @@ function MotivoDoKanban({ motivo }: { motivo: string }) {
   );
 }
 
+/** o cliente marcou ligação (dono 17/12: "deixe um ícone aqui, mostrando que o cliente marcou ligação, pro atendente não se
+    confundir"): o telefone e a hora; quando quem liga não é o atendente da linha, o nome embaixo */
+function LigacaoMarcada({ texto, atrasada, quem, outra }: { texto: string; atrasada: boolean; quem: string | null; outra: boolean }) {
+  const dica = `O cliente marcou ligação: ${texto}${quem ? `. Quem liga: ${quem}` : ''}`;
+  return (
+    <span className="pcl-lig" data-atrasada={atrasada ? '' : undefined} title={dica}>
+      <span className="pcl-lig-hora"><IcTelefone t={12} /><span className="fi-sr">Ligação marcada: </span>{texto}</span>
+      {outra && quem && <span className="pcl-lig-quem">{`${quem} liga`}</span>}
+    </span>
+  );
+}
+
 /** uma linha da planilha (a cor da situação pinta a linha de leve; a pílula da situação, forte). Só redesenha quando a
     linha, os estados dela ou a coluna Atendente mudam (com ~300 linhas, salvar uma não redesenha as outras) */
 const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
-  l, todas, destacada, estados, salvar, esquecerErro, aoRascunho, avisarHora, avisarObservacao, observacaoAgora, abrir, comRota,
+  l, todas, destacada, ligacao, ligacaoAtrasada, estados, salvar, esquecerErro, aoRascunho, avisarHora, avisarObservacao, observacaoAgora, abrir, comRota,
 }: {
   l: LinhaPlanilha; todas: boolean;
   /** a linha que o aviso pediu ("Ver na planilha"): acende um instante */
   destacada: boolean;
+  /** a ligação marcada, já em texto (muda sozinho com a hora: a linha só redesenha quando o texto muda) */
+  ligacao: string | null; ligacaoAtrasada: boolean;
   estados: EstadosDaLinha; salvar: Salvar;
   esquecerErro: (chave: string) => void; aoRascunho: AoRascunho;
   /** o horário ficou só com o dia quando a célula saiu da tela */
@@ -405,8 +419,10 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
       </td>
       <td className="pcl-num">{foneDaPlanilha(l.telefone) || '—'}</td>
       <td>
-        <CelulaHorario valor={l.ligarEm} nome={nome} chave={chaveDe(l.id, 'ligar_em')} estado={estados.ligar_em}
-          aoSalvar={(v) => salvar(l, 'ligar_em', v)} aoRascunho={aoRascunho} aoFaltarHora={() => avisarHora(l.cliente)} />
+        {ligacao && <LigacaoMarcada texto={ligacao} atrasada={ligacaoAtrasada} quem={l.ligacaoQuem ?? null} outra={l.ligacaoQuem !== l.atendente} />}
+        {/* com a ligação marcada, o "Agendar" vazio sai: dizia o contrário do que aconteceu */}
+        {(!ligacao || l.ligarEm) && <CelulaHorario valor={l.ligarEm} nome={nome} chave={chaveDe(l.id, 'ligar_em')} estado={estados.ligar_em}
+          aoSalvar={(v) => salvar(l, 'ligar_em', v)} aoRascunho={aoRascunho} aoFaltarHora={() => avisarHora(l.cliente)} />}
       </td>
       <td>
         <CelulaEscolha<ContatoTipo> valor={l.contatoTipo} opcoes={CONTATOS} rotulo={`Mensagem ou ligação para ${nome}`}
@@ -916,13 +932,15 @@ export default function PlanilhaClientes({
                 </tr>
               </thead>
               <tbody>
-                {visiveis.map((l) => (
-                  <LinhaDaPlanilha key={l.id} l={l} todas={todas} destacada={l.id === destaque}
+                {visiveis.map((l) => {
+                  const lig = textoLigacao(l.ligacaoEm);
+                  return <LinhaDaPlanilha key={l.id} l={l} todas={todas} destacada={l.id === destaque}
+                    ligacao={lig?.texto ?? null} ligacaoAtrasada={!!lig?.atrasada}
                     estados={estadosPorLinha.get(l.id) ?? SEM_ESTADOS} salvar={salvar}
                     esquecerErro={esquecerErro} aoRascunho={marcarRascunho} avisarHora={avisarHora}
                     avisarObservacao={avisarObservacao} observacaoAgora={observacaoAgora}
-                    abrir={abrirConversa ? abrir : undefined} comRota={comRota} />
-                ))}
+                    abrir={abrirConversa ? abrir : undefined} comRota={comRota} />;
+                })}
               </tbody>
             </table>
             {temMais && (

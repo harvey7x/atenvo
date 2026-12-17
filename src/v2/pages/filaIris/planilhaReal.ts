@@ -60,18 +60,30 @@ export function useFontePlanilhaReal(): FontePlanilha {
           return (Array.isArray(res.data) ? res.data : []) as LinhaPlanilhaRpc[];
         }, PAGINA);
         const lidas = linhas.map(linhaDaRpc);
+        const ids = [...new Set(lidas.map((l) => l.contatoId))];
+        /* dono 17/12: a ligação que o cliente marcou (e quem liga), à parte — se falhar, sem o ícone */
+        const comLigacao = async (ls: typeof lidas) => {
+          const por = new Map<string, { quando: string; quem: string | null; minha: boolean }>();
+          try {
+            for (let i = 0; i < ids.length; i += PAGINA) {
+              const r = await sb.rpc('planilha_ligacoes', { p_org: org, p_contatos: ids.slice(i, i + PAGINA) });
+              if (r.error) throw r.error;
+              for (const x of (Array.isArray(r.data) ? r.data : []) as { contato_id: string; quando: string; quem: string | null; minha: boolean }[]) por.set(x.contato_id, x);
+            }
+          } catch { return ls; }
+          return ls.map((l) => { const x = por.get(l.contatoId); return { ...l, ligacaoEm: x?.quando ?? null, ligacaoQuem: x?.quem ?? null, ligacaoMinha: x?.minha ?? false }; });
+        };
         /* dono 09/12: a fase de cada cliente (Iris qualificando, esperando atendente...), à parte — se falhar, sem fase */
         try {
-          const ids = [...new Set(lidas.map((l) => l.contatoId))];
           const fases = new Map<string, ReturnType<typeof faseDaRpc>>();
           for (let i = 0; i < ids.length; i += 1000) {
             const r = await sb.rpc('planilha_fases', { p_org: org, p_contatos: ids.slice(i, i + 1000) });
             if (r.error) throw r.error;
             for (const f of (Array.isArray(r.data) ? r.data : []) as { contato_id: string; fase: unknown }[]) fases.set(f.contato_id, faseDaRpc(f.fase));
           }
-          return lidas.map((l) => ({ ...l, fase: fases.get(l.contatoId) ?? null }));
+          return await comLigacao(lidas.map((l) => ({ ...l, fase: fases.get(l.contatoId) ?? null })));
         } catch {
-          return lidas;
+          return await comLigacao(lidas);
         }
       },
       salvar: async (id, campo, valor) => {
