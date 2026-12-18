@@ -78,7 +78,7 @@ function semana(): Gastos {
       motivos: hoje ? { 'Clientes sem resposta que a IA assumiu': 20 } : sab ? { 'Clientes sem resposta que a IA assumiu': 30 }
         : { 'Clientes sem resposta que a IA assumiu': 50, 'Reativação de clientes parados': 10 } };
   });
-  dias[1].motivos['Montagem e testes do agente'] = 15; dias[1].total += 15;
+  (dias[1].motivos as Record<string, number>)['Montagem e testes do agente'] = 15; dias[1].total += 15;
   return normalizarGastos({
     hoje: '2026-12-18', desde: '2026-12-12', saldo: 100,
     dias: dias.map((d) => ({ dia: d.dia, total: d.total, com_cliente: d.comCliente, clientes: d.clientes, recarga: 0, motivos: d.motivos })),

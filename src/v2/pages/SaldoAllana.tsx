@@ -137,7 +137,7 @@ export default function SaldoAllana() {
         <>
           <div className="ac-num4">
             <Numero destaque rotulo="Saldo atual" valor={g.saldo == null ? '—' : brl(g.saldo)} sub={`na conferência ${haQuanto(g.sincronizadoEm)}`} />
-            <Numero rotulo="Gasto hoje" valor={brl(gastoUltimos(g, 1))} sub={`${fmt(g.dias.at(-1)?.clientes ?? 0)} clientes com gasto`} />
+            <Numero rotulo="Gasto hoje" valor={brl(gastoUltimos(g, 1))} sub={`${fmt(g.dias[g.dias.length - 1]?.clientes ?? 0)} clientes com gasto`} />
             <Numero rotulo="Últimos 7 dias" valor={brl(gastoUltimos(g, 7))} sub={`média ${brl(gastoUltimos(g, 7) / Math.max(1, Math.min(7, g.dias.length)))} por dia`} />
             <Numero rotulo="Últimos 30 dias" valor={brl(gastoUltimos(g, 30))} sub={`desde ${diaCurto(g.desde)}: ${brl(totalSerie)}`} />
           </div>
