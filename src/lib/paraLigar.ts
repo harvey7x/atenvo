@@ -2,7 +2,10 @@ import { supabase } from '@/lib/supabase';
 
 /* PARA LIGAR (dono 17/12, caso Eva): quem tem a ligação marcada precisa abrir a conversa, mesmo que o cliente seja de
    outra pessoa da equipe (a manhã da Giovana é dividida; só muda quem liga, o cliente continua dela). Aqui ficam as
-   conversas das MINHAS ligações, de hoje até daqui a 4 dias. Melhor esforço: com erro, vale só a carteira, como antes. */
+   conversas das MINHAS ligações, dos últimos 7 dias até daqui a 4 dias (correção da Juliana, 18/12: a ligação de ontem
+   ficou "não atendeu" e, no dia seguinte, ela não conseguia abrir a conversa para tentar de novo). Melhor esforço: com erro,
+   vale só a carteira, como antes. */
+export const DIAS_ANTES = 7;
 const VALIDADE_MS = 60_000;
 interface Guardado { ids: ReadonlySet<string>; em: number; buscando: Promise<ReadonlySet<string>> | null }
 const POR_ORG = new Map<string, Guardado>();
@@ -22,8 +25,8 @@ export function garantirParaLigar(orgId: string, agora = Date.now()): Promise<Re
   g.buscando = (async () => {
     try {
       const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(agora));
-      const ini = Date.parse(`${dia}T00:00:00-03:00`);
-      const { data, error } = await supabase!.rpc('ligacoes_lista', { p_org: orgId, p_ini: new Date(ini).toISOString(), p_fim: new Date(ini + 5 * 86_400_000).toISOString() });
+      const hoje = Date.parse(`${dia}T00:00:00-03:00`);
+      const { data, error } = await supabase!.rpc('ligacoes_lista', { p_org: orgId, p_ini: new Date(hoje - DIAS_ANTES * 86_400_000).toISOString(), p_fim: new Date(hoje + 5 * 86_400_000).toISOString() });
       if (!error) { g.ids = conversasParaLigar(((data as { ligacoes?: LigacaoMinha[] } | null)?.ligacoes) ?? []); g.em = agora; }
     } catch { /* fica com o que já tinha */ } finally { g.buscando = null; }
     return g.ids;
