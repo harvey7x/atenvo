@@ -39,6 +39,7 @@ import { lerMoldura } from '../lib/molduraAlfa';
 import { lerCapsula } from '../lib/capsulaAlfa';
 import { BarraCapsula, BuscaCapsula, IcPaleta, TopoCapsula } from './BarraCapsula';
 import { PainelAparencia } from './PainelAparencia';
+import { BotaoCapturar } from './BotaoCapturar';
 import { NavShellContext, type NavShell } from './navShell';
 import { telaDaAllana } from '../lib/naAllana';
 import { instalarNumerosSobem } from '../lib/numerosSobem';
@@ -1516,6 +1517,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
               >
                 {tema === 'dark' ? <IconeSol /> : <IconeLua />}
               </button>}
+              {/* câmera (18/12): print desta tela direto na aba Correções */}
+              <BotaoCapturar />
               <button ref={sinoRef} type="button" className="ib" aria-label="Notificações" title="Notificações" aria-haspopup="menu" aria-expanded={painelNotif} onClick={abrirNotificacoes}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
                   <path d="M18 9a6 6 0 10-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9zM10 20a2.2 2.2 0 004 0" />

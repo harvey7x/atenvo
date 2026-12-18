@@ -1,0 +1,5 @@
+/* câmera do topo (18/12): girando enquanto tira o print; vermelha se falhou */
+.v2 .ib[data-capturar='tirando'] { pointer-events: none; }
+.v2 .ib[data-capturar='tirando'] svg { animation: cap-print 0.9s ease-in-out infinite; }
+.v2 .ib[data-capturar='falhou'] { color: #D6453D; }
+@keyframes cap-print { 50% { opacity: .3; transform: scale(.85); } }

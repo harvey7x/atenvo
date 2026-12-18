@@ -14,6 +14,7 @@ import {
 import { BadgeStatus, BotaoMini, BotaoPrimario, BotaoSec, CardVidro, ConfirmDialogV2, EstadoErro, EstadoVazio, Segmentado, Skeleton, type TomStatus } from '../components';
 import './presenciais.css';
 import { Ditado } from './correcoes/Ditado';
+import { aoChegarPrint, guardarRascunho, lerRascunho, limparRascunho, pegarPrints } from '@/data/correcoesRascunho';
 import './correcoes.css';
 
 const TOM: Record<Correcao['status'], TomStatus> = { aberta: 'atencao', corrigindo: 'neutro', corrigida: 'ok', sem_erro: 'ok' };
@@ -66,16 +67,22 @@ export default function Correcoes() {
 }
 
 function Formulario({ aoRegistrar }: { aoRegistrar: () => void }) {
-  const [tipo, setTipo] = useState<TipoCorrecao>('ia');
-  const [texto, setTexto] = useState('');
-  const [cliente, setCliente] = useState<{ id: string; nome: string } | null>(null);
-  const [prints, setPrints] = useState<{ f: File; url: string }[]>([]);
+  // o que já foi escrito fica guardado enquanto a pessoa vai tirar o print de outra tela (câmera do topo)
+  const [tipo, setTipo] = useState<TipoCorrecao>(() => lerRascunho().tipo);
+  const [texto, setTexto] = useState(() => lerRascunho().texto);
+  const [cliente, setCliente] = useState<{ id: string; nome: string } | null>(() => lerRascunho().cliente);
+  const [prints, setPrints] = useState<{ f: File; url: string }[]>(() => lerRascunho().prints.map((f) => { const url = URL.createObjectURL(f); return { f, url }; }));
+  useEffect(() => { guardarRascunho({ tipo, texto, cliente, prints: prints.map((p) => p.f) }); }, [tipo, texto, cliente, prints]);
   const [erro, setErro] = useState<string | null>(null);
   const [feito, setFeito] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
   const registrar = useRegistrarCorrecao();
   const urls = useRef<string[]>([]);
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  // solta as imagens só quando a tela sai de verdade (no modo de desenvolvimento o React desmonta e monta de novo na hora)
+  const viva = useRef(false);
+  useEffect(() => { urls.current.push(...prints.map((p) => p.url)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { viva.current = true; return () => { viva.current = false; const u = [...urls.current]; window.setTimeout(() => { if (!viva.current) u.forEach((x) => URL.revokeObjectURL(x)); }, 1000); }; }, []);
+  const [chegou, setChegou] = useState(0);
 
   const juntar = (fs: File[]) => {
     setErro(null); setFeito(false);
@@ -87,6 +94,9 @@ function Formulario({ aoRegistrar }: { aoRegistrar: () => void }) {
     }
     setPrints(novos);
   };
+  // prints da câmera do topo: os que ela deixou antes de abrir esta aba e os que chegarem com ela aberta
+  useEffect(() => aoChegarPrint(() => setChegou((n) => n + 1)), []);
+  useEffect(() => { const fs = pegarPrints(); if (fs.length) juntar(fs); }, [chegou]); // eslint-disable-line react-hooks/exhaustive-deps
   const colar = (e: ClipboardEvent) => {
     const fs = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
     if (fs.length) { e.preventDefault(); juntar(fs); }
@@ -96,7 +106,7 @@ function Formulario({ aoRegistrar }: { aoRegistrar: () => void }) {
     if (texto.trim().length < MIN_TEXTO) { setErro('Conte um pouco mais do que aconteceu.'); return; }
     setErro(null); setFeito(false);
     registrar.mutate({ tipo, texto, cliente, prints: prints.map((p) => p.f) }, {
-      onSuccess: () => { setTexto(''); setCliente(null); setPrints([]); setFeito(true); aoRegistrar(); },
+      onSuccess: () => { limparRascunho(); setTexto(''); setCliente(null); setPrints([]); setFeito(true); aoRegistrar(); },
       onError: (e) => setErro(e.message),
     });
   };
@@ -127,7 +137,7 @@ function Formulario({ aoRegistrar }: { aoRegistrar: () => void }) {
               </button></span>
           ))}
           {prints.length < MAX_PRINTS && <BotaoSec mini onClick={() => arquivo.current?.click()}>＋ Escolher imagem</BotaoSec>}
-          <small className="cor-dica">ou cole aqui com Ctrl+V</small>
+          <small className="cor-dica">{prints.length ? 'Para mostrar outra tela, vá até ela e clique na câmera lá em cima.' : 'Ou vá até a tela do erro e clique na câmera lá em cima: o print chega aqui sozinho.'}</small>
           <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { juntar([...(e.target.files ?? [])]); e.target.value = ''; }} />
         </div>
       </div>
