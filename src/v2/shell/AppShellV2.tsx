@@ -42,6 +42,7 @@ import { PainelAparencia } from './PainelAparencia';
 import { BotaoCapturar } from './BotaoCapturar';
 import { NavShellContext, type NavShell } from './navShell';
 import { telaDaAllana } from '../lib/naAllana';
+import { ehRotaAllana, GRUPOS_ALLANA } from '../lib/areaAllana';
 import { instalarNumerosSobem } from '../lib/numerosSobem';
 import { AvisoAtualizacao } from '../components/AvisoAtualizacao';
 import { CarregandoTela } from '../components/CarregandoTela';
@@ -205,7 +206,7 @@ const GRUPOS: GrupoNav[] = [
 /* MÓDULOS do sistema (seletor do topo, 29/08): cada módulo troca o menu
    inteiro da esquerda. Atendimento = a operação de sempre; Cobranças = as
    seções do Modo Cobrança viram itens de menu. Novos módulos entram aqui. */
-type ModuloId = 'atendimento' | 'cobrancas' | 'configuracoes';
+type ModuloId = 'atendimento' | 'cobrancas' | 'allana' | 'configuracoes';
 type Modulo = { id: ModuloId; rotulo: string; home: string; grupos: GrupoNav[] };
 const COB_SECOES_BASE: ItemNav[] = [
   { slug: 'cobrancas/painel', rotulo: 'Painel' },
@@ -268,6 +269,7 @@ const COB_GRUPOS = ['Visão geral', 'Carteira', 'WhatsApp', 'Ferramentas', 'Equi
 const DESCRICAO_AMBIENTE: Record<ModuloId, string> = {
   cobrancas: 'Carteira e pagamentos',
   atendimento: 'Conversas e Kanban',
+  allana: 'Atendente virtual e saldo',
   configuracoes: 'WhatsApp, integrações e acessos',
 };
 /* AMBIENTE CONFIGURAÇÕES (dono 22/11: "um ambiente de configuração — tudo que a gente for configurar
@@ -320,7 +322,10 @@ const CFG_GRUPOS_ATENVO: GrupoNav[] = [
 const MOD_CONFIG: Modulo = { id: 'configuracoes', rotulo: 'Configurações', home: '/config', grupos: isRevizaMode ? CFG_GRUPOS : CFG_GRUPOS_ATENVO };
 const ehRotaConfig = (pathname: string) => ALFA && (/^\/config(\/|$)/.test(pathname) || (!isRevizaMode && /^\/(integracoes|ia)(\/|$)/.test(pathname)));
 // Reviza: Cobranças vem primeiro — é o início de quem tem os dois ambientes (o coração da Reviza)
-const MODULOS: Modulo[] = isRevizaMode ? [MOD_COBRANCAS, MOD_ATENDIMENTO, MOD_CONFIG] : [MOD_ATENDIMENTO, MOD_CONFIG];   // 28/11: no Atenvo, Atendimento + Configurações (a Cobrança fica para depois)
+// ÁREA DA ALLANA no Atenvo (dono 18/12, "que nem tá na Reviza"): a terceira área, só do administrador (lib/areaAllana.ts)
+const TEM_ALLANA = !isRevizaMode && temRecurso('allana');
+const MOD_ALLANA: Modulo = { id: 'allana', rotulo: 'Allana', home: '/allana', grupos: GRUPOS_ALLANA.map((g) => ({ rotulo: g.rotulo, itens: g.itens.map((i) => ({ slug: i.slug, rotulo: i.rotulo, admin: true })) })) };
+const MODULOS: Modulo[] = isRevizaMode ? [MOD_COBRANCAS, MOD_ATENDIMENTO, MOD_CONFIG] : [MOD_ATENDIMENTO, ...(TEM_ALLANA ? [MOD_ALLANA] : []), MOD_CONFIG];   // 28/11: no Atenvo, Atendimento + Configurações (a Cobrança fica para depois)
 /* o nome da página na trilha do topo ("Cobranças / Painel"): o do item do menu (o da instância ganha) */
 const TITULOS_PAGINA: Record<string, string> = {
   integracoes: 'Integrações',
@@ -328,7 +333,7 @@ const TITULOS_PAGINA: Record<string, string> = {
   'config/integracoes/whatsapp-oficial': 'Integrações',
   'config/integracoes/anuncios': 'Integrações',
   'config/integracoes/ia': 'Integrações',
-  ...Object.fromEntries([...COB_SECOES_BASE, ...COB_SECOES_REVIZA, ...GRUPOS.flatMap((g) => g.itens), ...COB_SECOES, ...CFG_GRUPOS.flatMap((g) => g.itens), ...CFG_GRUPOS_ATENVO.flatMap((g) => g.itens)].map((i) => [i.slug, i.rotulo])),
+  ...Object.fromEntries([...COB_SECOES_BASE, ...COB_SECOES_REVIZA, ...GRUPOS.flatMap((g) => g.itens), ...COB_SECOES, ...CFG_GRUPOS.flatMap((g) => g.itens), ...CFG_GRUPOS_ATENVO.flatMap((g) => g.itens), ...MOD_ALLANA.grupos.flatMap((g) => g.itens)].map((i) => [i.slug, i.rotulo])),
   // 26/11: as abas das telas combinadas mostram o nome da tela (depois do spread, para valer sobre o rótulo do item)
   ...{ 'config/venda': 'Funil', 'config/origens': 'Funil', 'config/motivos': 'Funil', 'config/campos': 'Funil', 'config/lembrete': 'Atendimento ao cliente', 'config/cofre': 'Atendimento ao cliente', 'config/produtos': 'Atendimento ao cliente' },
 };
@@ -376,6 +381,9 @@ const COB_ICONES: Record<string, ReactNode> = {
 };
 function iconeDoItem(slug: string): ReactNode {
   // a Allana (14/12): a bolinha da atendente virtual com o brilho
+  // a área da Allana (18/12): os menus dela têm ícone próprio ('avisos' e outros nomes existem também em outras áreas)
+  if (TEM_ALLANA && slug === 'allana') return ICONES_ALFA['al-visao'];
+  if (slug.startsWith('allana/')) return ICONES_ALFA['al-' + slug.slice(7)];
   if (slug === 'allana') return <MascoteAllana mono />; // o símbolo da Allana (balão com a estrelinha)
   // ALFA (21/11): a família nova, uma só para os dois ambientes; o que ela não cobre segue o de antes
   if (ALFA) { const novo = ICONES_ALFA[slug.split('/').pop() ?? slug]; if (novo) return novo; }
@@ -898,6 +906,9 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   }, [definirTema, tema]);
   // "Cores e logo" (formato da Allana, 14/12): a logo da empresa, a cor de destaque e o tema
   const [aparenciaAberta, setAparenciaAberta] = useState(false);
+  // o balão da Allana (18/12): abre pela Allana grande da barra; o número dela vai para o ícone
+  const [allanaAberto, setAllanaAberto] = useState(false);
+  const [allanaN, setAllanaN] = useState(0);
   const fecharAparencia = useCallback(() => setAparenciaAberta(false), []);
   const seqRef = useRef(0);
   const avatarRef = useRef<HTMLButtonElement>(null);
@@ -1116,7 +1127,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const moduloAtivo: ModuloId = naoEncontrada
     ? (isRevizaMode ? (MODULOS.find((m) => !ambientesPerfil || (ambientesPerfil as string[]).includes(m.id))?.id ?? 'cobrancas') : MODULOS[0].id)
     : CAPSULA && ehRotaInicio(location.pathname) ? lerAmbienteCasa()
-    : location.pathname.startsWith('/cobrancas') ? 'cobrancas' : ehRotaConfig(location.pathname) ? 'configuracoes' : 'atendimento';
+    : location.pathname.startsWith('/cobrancas') ? 'cobrancas' : ehRotaConfig(location.pathname) ? 'configuracoes' : TEM_ALLANA && ehRotaAllana(location.pathname) ? 'allana' : 'atendimento';
   // DEMO da ALFA: Atendimento removido — só Cobranças.
   // AMBIENTES (dono 11/11): na Reviza o seletor mostra só os ambientes do perfil (admin = os dois; atendente =
   // só Atendimento; demais = o que o administrador marcou). Enquanto o perfil carrega, só o ambiente atual
@@ -1128,7 +1139,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
     // Configurações é de todos (cada um vê nela o que é seu; o resto é só do administrador)
     // (se nesta instalação não sobra nada dela para a pessoa — ver config/recursos.ts —, o ambiente nem aparece)
     ? (ambientesSessao ? MODULOS.filter((m) => (m.id === 'configuracoes' ? m.grupos.some((g) => filtrarItensNav(g.itens).length > 0) : (ambientesSessao as string[]).includes(m.id))) : MODULOS.filter((m) => m.id === moduloAtivo))
-    : MODULOS;
+    : MODULOS.filter((m) => m.id !== 'allana' || admin);
   // ambiente da rota que a pessoa NÃO tem → vai pro primeiro que ela tem (ex.: atendente que caiu em /cobrancas)
   const rotaInicio = CAPSULA && ehRotaInicio(location.pathname);
   const foraDoAmbiente = isRevizaMode && !!ambientesSessao && moduloAtivo !== 'configuracoes' && !(ambientesSessao as string[]).includes(moduloAtivo);
@@ -1139,7 +1150,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
     const itens = m.grupos.flatMap((g) => filtrarItensNav(g.itens));
     return itens.some((i) => `/${i.slug}` === m.home) ? m.home : itens[0] ? `/${itens[0].slug}` : m.home;
   };
-  const moduloInicial = modulosDisponiveis.find((m) => m.id !== 'configuracoes' && m.grupos.some((g) => filtrarItensNav(g.itens).length > 0));
+  const moduloInicial = modulosDisponiveis.find((m) => m.id !== 'configuracoes' && m.id !== 'allana' && m.grupos.some((g) => filtrarItensNav(g.itens).length > 0));
   const homeDaPessoa = moduloInicial ? inicioDoModulo(moduloInicial) : isRevizaMode && papelSessao?.papel != null && temRecurso('atendimento') ? '/config/conta' : isRevizaMode ? '/cobrancas/painel' : '/whatsapp';
   // a tela da rota foi tirada das áreas desta pessoa → volta ao início dela
   const areaBloqueada = !!areasSessao && !areaLiberada(areasSessao, areaDaRota(location.pathname) ?? '');
@@ -1158,7 +1169,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const moduloDaBarra: ModuloId = foraDoAmbiente ? (modulosDisponiveis.find((m) => m.id !== 'configuracoes')?.id ?? modulosDisponiveis[0]?.id ?? moduloAtivo) : moduloAtivo;
   // guarda o ambiente da casa (Cobranças ou Atendimento) para o Início
   useEffect(() => {
-    if (!CAPSULA || rotaInicio || moduloDaBarra === 'configuracoes') return;
+    if (!CAPSULA || rotaInicio || moduloDaBarra === 'configuracoes' || moduloDaBarra === 'allana') return;
     try { localStorage.setItem(CHAVE_AMB_CASA, moduloDaBarra); } catch { /* sem storage */ }
   }, [moduloDaBarra, rotaInicio]);
   const modulo = MODULOS.find((m) => m.id === moduloDaBarra) ?? MODULOS[0];
@@ -1336,7 +1347,18 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   // dono 14/12: "esse ícone tem que aparecer em tudo que é lugar" → em TODAS as telas. Nas telas de conversa ele sobe
   // um pouco (como o .alx.raised da Allana) para não cobrir o campo de mensagem nem o botão de enviar.
   // 16/12 (dono): no Atenvo o ícone é de TODA a equipe (o dia de cada um); na Reviza segue só do administrador
+  // 18/12 (dono: "eu quero a Allana da Reviza nessa parte aqui… aí tu pode remover o balãozinho dela"): no Atenvo o
+  // balãozinho do canto saiu. A Allana grande da barra abre o balão (o dia + as perguntas) e, para o administrador,
+  // entra na área dela. Quem não é administrador só abre o balão (a área é do administrador, como na Reviza).
   const allanaNoCanto = CAPSULA && (admin || !isRevizaMode) && !acessoCarregando && temRecurso('allana') && temAtendimentoAmb;
+  const allanaNaBarra = allanaNoCanto && !isRevizaMode ? {
+    rota: admin && TEM_ALLANA ? '/allana' : null, n: allanaN, aberto: allanaAberto, ativo: moduloAtivo === 'allana',
+    aoAbrir: () => {
+      if (allanaAberto) { setAllanaAberto(false); return; }
+      setAllanaAberto(true);
+      if (admin && TEM_ALLANA && moduloAtivo !== 'allana') navigate('/allana');
+    },
+  } : null;
   const allanaAlta = /^\/(whatsapp|pos-venda|chat-equipe|cobrancas\/conversas)(\/|$)/.test(location.pathname);
 
   const navShell: NavShell = {
@@ -1359,7 +1381,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
             aoTrocarAmbiente={(id) => { const m = MODULOS.find((x) => x.id === id); if (m) trocarModulo(m); }}
             aoAbrirAparencia={() => setAparenciaAberta(true)}
             aoBuscar={() => setPaletaAberta(true)} aoSair={sair}
-            allana={admin && temRecurso('allana') && modulo.id === 'atendimento' ? { rota: '/allana', estado: 'Em preparação · nada ligado' } : null}
+            allana={allanaNaBarra}
             grupos={gruposBarra} rodape={rodapeBarra}
             config={modulosDisponiveis.some((m) => m.id === 'configuracoes') && !acessoCarregando
               ? { rota: inicioDoModulo(MOD_CONFIG), ativo: moduloAtivo === 'configuracoes' } : null}
@@ -1642,7 +1664,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
                 a cada troca de rota e quando a intro abre o palco */}
             {/* páginas cheias (kanban, inbox) gerenciam a própria altura — shell.css .pagina.cheia.
                 Rotas OFICIAIS estão na RAIZ desde o CORTE (/whatsapp, /kanban) — não mais em /v2/*. */}
-            <div className={/^\/(kanban|whatsapp|pos-venda|remarketing\/conversas|chat-equipe)(\/|$)/.test(location.pathname) ? 'pagina pg-entra cheia' : 'pagina pg-entra'} key={location.pathname}>
+            <div className={/^\/(kanban|whatsapp|pos-venda|remarketing\/conversas|chat-equipe|allana)(\/|$)/.test(location.pathname) ? 'pagina pg-entra cheia' : 'pagina pg-entra'} key={TEM_ALLANA && ehRotaAllana(location.pathname) ? '/allana' : location.pathname}>
               {!acessoCarregando && <CarregandoTela />}
               {acessoCarregando ? <div className="acesso-carregando" role="status" aria-label="Carregando seu acesso" />
                 : naoEncontrada ? <PaginaNaoEncontrada home={homeDaPessoa} rotuloHome={homeDaPessoa.startsWith('/cobrancas') ? 'Voltar ao Painel' : 'Voltar ao WhatsApp'} />
@@ -1661,7 +1683,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
 
           {CAPSULA && <PainelAparencia aberto={aparenciaAberta} aoFechar={fecharAparencia} tema={tema} aoTema={definirTema} />}
           {allanaNoCanto && (
-            isRevizaMode ? <BalaoAllanaCanto alta={allanaAlta} admin={admin} /> : <AllanaDoDia alta={allanaAlta} />
+            isRevizaMode ? <BalaoAllanaCanto alta={allanaAlta} admin={admin} /> : <AllanaDoDia aberto={allanaAberto} setAberto={setAllanaAberto} aoContar={setAllanaN} />
           )}
         </main>
         {/* CELULAR (03/12): a barra de abas embaixo — as telas mais usadas do ambiente e o Menu (abre a gaveta) */}

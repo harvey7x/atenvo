@@ -9,9 +9,10 @@
    - no pé: Configurações, o tema e a conta.
    Celular (≤760px): a barra sai da tela e o botão do topo a abre por cima, já aberta, com um véu atrás.
    ===================================================================== */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { IRMAS, ICONE_AMBIENTE, rotuloAtalho, type AmbienteBarra, type GrupoBarra, type ItemBarra, type ModoBarra } from './BarraAlfa';
+import { BotaoAreaAllana, type AllanaNaBarra } from './BotaoAreaAllana';
 import { lerLogo } from '../lib/capsulaAlfa';
 import './barra-capsula.css';
 import './barra-allana.css';
@@ -65,8 +66,8 @@ export type BarraCapsulaProps = {
   aoAbrirAparencia: () => void;
   aoBuscar: () => void;
   aoSair: () => void;
-  /** a Allana no bloco "Ao vivo" (só quem tem a tela dela) */
-  allana?: { rota: string; estado: string } | null;
+  /** a Allana grande no meio da barra (18/12, como na Reviza): abre o balão dela e, para o administrador, a área dela */
+  allana?: AllanaNaBarra | null;
 };
 
 /* ---------- A ORGANIZAÇÃO DA BARRA, como a da Allana (dono 14/12: "quero que a barra deles fique igual, organizada dessa
@@ -82,6 +83,7 @@ const icPasta = {
   mensagens: svg(<><path d="M21 3 10 14" /><path d="m21 3-7 18-4-7-7-4z" /></>),
   admin: svg(<><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.2 7.5 9.5 4.3-1.3 7.5-5 7.5-9.5V6z" /><path d="m9 12 2 2 4-4" /></>),
   ajustes: svg(<><path d="M20 7h-9M14 17H5" /><circle cx="17" cy="17" r="3" /><circle cx="7" cy="7" r="3" /></>),
+  treinar: svg(<><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" /><path d="M7.5 15h9" /></>),
 };
 type Pasta = { pasta: string; rotulo: string; icone: ReactNode; filhos: string[] };
 type Secao = { rotulo: string; itens: (string | Pasta)[] };
@@ -114,6 +116,12 @@ const ARVORE: Secao[] = [
     { pasta: 'cfg-funil', rotulo: 'Funil e clientes', icone: icPasta.ajustes, filhos: ['config/venda', 'config/campos', 'config/lembrete', 'config/cofre', 'config/produtos'] },
     { pasta: 'cfg-int', rotulo: 'Sistemas de fora', icone: icPasta.ferramentas, filhos: ['config/webhooks', 'config/importacao'] }] },
   { rotulo: 'Minha conta', itens: ['config/conta', 'config/notificacoes', 'config/preferencias'] },
+  // Allana (área, 18/12 — a mesma da Reviza)
+  { rotulo: 'Allana', itens: ['allana'] },
+  { rotulo: 'Atendimento automático', itens: ['allana/respostas', 'allana/disparo', 'allana/remarketing', 'allana/automacoes', 'allana/avisos'] },
+  { rotulo: 'Inteligência', itens: ['allana/inteligencia', 'allana/agentes',
+    { pasta: 'al-treinar', rotulo: 'Treinar', icone: icPasta.treinar, filhos: ['allana/treinar', 'allana/testar', 'allana/qualidade'] }] },
+  { rotulo: 'Saldo e gastos', itens: ['allana/saldo', 'allana/previsao', 'allana/relatorios'] },
 ];
 type Entrada = { tipo: 'item'; item: ItemBarra } | { tipo: 'pasta'; id: string; rotulo: string; icone: ReactNode; filhos: ItemBarra[] };
 /** monta as seções da barra a partir dos itens que a pessoa tem (os grupos de sempre) */
@@ -222,9 +230,10 @@ export function BarraCapsula(p: BarraCapsulaProps) {
   useEffect(() => { setTrocaAberta(false); }, [pathname]);
 
   const irma = (slug: string) => IRMAS[slug]?.some((s) => pathname === '/' + s) ?? false;
-  const ehAtivo = (slug: string) => pathname === '/' + slug || pathname.startsWith('/' + slug + '/') || irma(slug);
-  const tirar = new Set(p.allana ? ['allana'] : []);
-  const secoes = p.carregando ? [] : organizar(p.grupos, tirar);
+  const ehAtivo = (slug: string) => pathname === '/' + slug || (slug !== 'allana' && pathname.startsWith('/' + slug + '/')) || irma(slug);
+  const secoes = p.carregando ? [] : organizar(p.grupos, new Set());
+  // a Allana fica no meio: logo depois de Vendas no Atendimento (como na Reviza); nas outras áreas, no fim da primeira seção
+  const temVendas = secoes.some((sc) => sc.entradas.some((e) => e.tipo === 'pasta' && e.id === 'vendas'));
   // a pasta da tela aberta abre sozinha
   useEffect(() => {
     for (const sc of secoes) for (const e of sc.entradas) if (e.tipo === 'pasta' && e.filhos.some((f) => ehAtivo(f.slug)) && !pastas[e.id]) alternarPasta(e.id, true);
@@ -386,10 +395,13 @@ export function BarraCapsula(p: BarraCapsulaProps) {
             {secoes.map((sc, k) => (
               <div className="cap-grupo" key={sc.rotulo + k} role="group" aria-label={sc.rotulo}>
                 <div className="cap-sep"><span className="cap-fade">{sc.rotulo}</span></div>
-                {sc.entradas.map((e) => {
+                {sc.entradas.map((e, n) => {
+                  const ult = n === sc.entradas.length - 1;
+                  const depois = p.allana && (temVendas ? e.tipo === 'pasta' && e.id === 'vendas' : k === 0 && ult)
+                    ? <BotaoAreaAllana allana={p.allana} i={idx} aoEscolher={escolher} aoPassar={passar} /> : null;
                   if (e.tipo === 'item') {
                     const it = e.item;
-                    return <Item key={it.slug} to={`/${it.slug}`} rotulo={it.rotulo} icone={it.icone} i={idx++} badge={it.badge} ativoExtra={irma(it.slug)} aoEscolher={escolher} aoPassar={passar} />;
+                    return (<Fragment key={it.slug}><Item to={`/${it.slug}`} fim={it.slug === 'allana'} rotulo={it.rotulo} icone={it.icone} i={idx++} badge={it.badge} ativoExtra={irma(it.slug)} aoEscolher={escolher} aoPassar={passar} />{depois}</Fragment>);
                   }
                   const abertaPasta = !!pastas[e.id] && aberta;
                   const filhoAtivo = e.filhos.some((f) => ehAtivo(f.slug));
@@ -397,7 +409,7 @@ export function BarraCapsula(p: BarraCapsulaProps) {
                   const soma = e.filhos.reduce((t, f) => t + (f.badge ?? 0), 0);
                   const i = idx++;
                   return (
-                    <div key={e.id} className="cap-pasta" data-aberta={abertaPasta ? '1' : '0'}>
+                    <Fragment key={e.id}><div className="cap-pasta" data-aberta={abertaPasta ? '1' : '0'}>
                       <button type="button" className={marcada ? 'cap-i cap-pasta-bt on' : 'cap-i cap-pasta-bt'} style={{ '--i': i } as CSSProperties}
                         aria-expanded={abertaPasta} aria-label={aberta ? undefined : e.rotulo}
                         onMouseEnter={(ev) => passar(ev.currentTarget)} onFocus={(ev) => passar(ev.currentTarget)}
@@ -417,7 +429,7 @@ export function BarraCapsula(p: BarraCapsulaProps) {
                           ))}
                         </div>
                       </div>
-                    </div>
+                    </div>{depois}</Fragment>
                   );
                 })}
               </div>
@@ -426,17 +438,6 @@ export function BarraCapsula(p: BarraCapsulaProps) {
               <div className="cap-grupo" role="group" aria-label="Sistema">
                 <div className="cap-sep"><span className="cap-fade">Sistema</span></div>
                 {p.rodape.map((it) => <Item key={it.slug} to={`/${it.slug}`} rotulo={it.rotulo} icone={it.icone} i={idx++} badge={it.badge} aoEscolher={escolher} aoPassar={passar} />)}
-              </div>
-            )}
-            {/* AO VIVO: a Allana, como o agente no ar na barra dela */}
-            {!p.carregando && p.allana && (
-              <div className="cap-grupo" role="group" aria-label="Ao vivo">
-                <div className="cap-sep"><span className="cap-fade">Ao vivo</span></div>
-                <NavLink to={p.allana.rota} className={({ isActive }) => (isActive ? 'cap-i cap-agente on' : 'cap-i cap-agente')} style={{ '--i': idx++ } as CSSProperties}
-                  onClick={escolher} onMouseEnter={(ev) => passar(ev.currentTarget)} onFocus={(ev) => passar(ev.currentTarget)} aria-label="Allana, a atendente virtual">
-                  <span className="cap-ico"><span className="cap-orbinha" aria-hidden><i /></span></span>
-                  <span className="cap-fade cap-agente-tx"><b>Allana</b><span>{p.allana.estado}</span></span>
-                </NavLink>
               </div>
             )}
           </nav>

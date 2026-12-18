@@ -113,4 +113,22 @@ export const ICONES_ALFA: Record<string, ReactNode> = {
   conversor: ic(<><path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" /></>),
   // Coletor INSS: documento baixando
   'coletor-inss': ic(<><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M12 18v-6" /><path d="m9 15 3 3 3-3" /></>),
+  /* ---- Allana (área, 16/12 na Reviza; 18/12 no Atenvo) ---- */
+  // Claude e ChatGPT: o balão com o brilho de quem faz sozinho · Automações: um passo puxa o outro
+  'al-claude': ic(<><path d="M21 12a8.5 8.5 0 0 1-12.2 7.7L3 21l1.4-5.2A8.5 8.5 0 1 1 21 12Z" /><path d="M12.5 8.2c.4 2.3 1.2 3.1 3.5 3.5-2.3.4-3.1 1.2-3.5 3.5-.4-2.3-1.2-3.1-3.5-3.5 2.3-.4 3.1-1.2 3.5-3.5Z" /></>),
+  'al-automacoes': ic(<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><path d="M6.5 10v4.5a3 3 0 0 0 3 3H14" /></>),
+  'al-visao': ic(<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>),
+  'al-numeros': ic(<><rect x="6" y="2.500" width="12" height="19" rx="2.500" /><path d="M11 18.500h2" /></>),
+  'al-respostas': ic(<><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="m10 7.500-2.500 2.500 2.500 2.500" /><path d="M16.500 12.500V12a2 2 0 0 0-2-2h-7" /></>),
+  'al-disparo': ic(<><path d="m21 3-7 18-4-7-7-4z" /><path d="M21 3 10 14" /></>),
+  'al-remarketing': ic(<><path d="M3 12a9 9 0 1 0 2.800-6.500L3 8" /><path d="M3 3v5h5" /></>),
+  'al-avisos': ic(<><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.300 20a2 2 0 0 0 3.400 0" /></>),
+  'al-inteligencia': ic(<><path d="M12 3l1.900 5.100L19 10l-5.100 1.900L12 17l-1.900-5.100L5 10l5.100-1.900z" /><path d="M19 16v4M17 18h4" /></>),
+  'al-agentes': ic(<><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 8V4M9 13v2M15 13v2M2 13v3M22 13v3" /></>),
+  'al-treinar': ic(<><path d="M12 6.500C10 5 7 4.500 3 5v14c4-.500 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.500-7 0-9 1.500z" /><path d="M12 6.500v14" /></>),
+  'al-testar': ic(<><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.800 3h10.400a2 2 0 0 0 1.800-3l-5-9V3" /></>),
+  'al-qualidade': ic(<><path d="M12 3 4.500 6v5.500c0 4.500 3.200 8.200 7.500 9.500 4.300-1.300 7.500-5 7.500-9.500V6z" /><path d="m9 12 2 2 4-4" /></>),
+  'al-saldo': ic(<><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6" /><path d="M16.500 14h.01" /></>),
+  'al-previsao': ic(<><path d="m3 17 6-6 4 4 8-8" /><path d="M15 7h6v6" /></>),
+  'al-relatorios': ic(<><path d="M4 20V10M10 20V4M16 20v-8M21 20H3" /></>),
 };

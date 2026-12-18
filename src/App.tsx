@@ -75,7 +75,7 @@ const PresenciaisV2 = lazy(() => import('@/v2/pages/Presenciais'));
 const ChatEquipeV2 = lazy(() => import('@/v2/pages/ChatEquipe'));
 const NovidadesV2 = lazy(() => import('@/v2/pages/Novidades'));
 const InicioV2 = lazy(() => import('@/v2/pages/Inicio'));
-const AllanaV2 = lazy(() => import('@/v2/pages/Allana'));
+const AreaAllanaV2 = lazy(() => import('@/v2/pages/AreaAllana'));
 const TarefasV2 = lazy(() => import('@/v2/pages/Tarefas'));
 const AgendaV2 = lazy(() => import('@/v2/pages/Agenda').then((m) => ({ default: () => <m.default /> })));
 const LigacoesV2 = lazy(() => import('@/v2/pages/Ligacoes'));
@@ -155,8 +155,8 @@ const routes: RouteObject[] = [
           { index: true, element: <Navigate to={isRevizaMode ? (lerCapsula() ? '/inicio' : DESTINO_PADRAO_V2) : '/whatsapp'} replace /> },
           // Início (formato cápsula, 14/12): atalhos do dia, a Allana e o que mudou
           { path: 'inicio', element: <Lz><InicioV2 /></Lz> },
-          // Allana (14/12): a atendente virtual nova — área desenhada + plano de integração (recurso 'allana')
-          { path: 'allana', element: <ComRecurso r="allana"><Lz><RequireRoleV2 role="admin"><AllanaV2 /></RequireRoleV2></Lz></ComRecurso> },
+          // ÁREA DA ALLANA (18/12, como na Reviza): a Visão geral do Atenvo + as telas dela num quadro (recurso 'allana', só o administrador)
+          { path: 'allana/*', element: <ComRecurso r="allana"><Lz><RequireRoleV2 role="admin"><AreaAllanaV2 /></RequireRoleV2></Lz></ComRecurso> },
           // Visibilidade (22/10, pedido do dono): só o admin vê a carteira de todos — as telas de
           // GESTÃO (visão da equipe inteira) ficam só para ele: Dashboard, Relatórios, Recuperação,
           // Disparo e Cobranças. As de trabalho (inbox, Kanban, Contatos…) mostram só os clientes de cada um.

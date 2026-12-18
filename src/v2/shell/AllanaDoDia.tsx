@@ -1,8 +1,11 @@
 /* O ÍCONE DA ALLANA NO ATENVO (dono 16/12: "tira esses lembretes que ficam aparecendo… deixar tudo pra Allana, no ícone").
    Parte 1: o dia da pessoa. Um número no ícone quando chega a hora. A única coisa que aparece sozinha é a
    notificação muda de cliente novo (AllanaPassagem, pedido do dono 16/12).
-   Parte 2: as perguntas (AllanaPerguntas), só para quem o servidor liberou (`perguntas`). As ações são a parte 3. */
-import { useEffect, useRef, useState } from 'react';
+   Parte 2: as perguntas (AllanaPerguntas), só para quem o servidor liberou (`perguntas`). As ações são a parte 3.
+   18/12 (dono: "eu quero a Allana da Reviza nessa parte aqui [a barra]… aí tu pode remover o balãozinho dela. Quando a
+   gente apertar ali na Allana vai aparecer o balão dela"): o balãozinho do canto saiu. Quem abre é a Allana grande da
+   barra (BotaoAreaAllana) e o balão sai dela, preso ao lado da barra (useAncora). O número vai para o ícone da barra. */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BalaoAllana } from '../components/MascoteAllana';
 import { CampoAllana, ConversaAllana, usePerguntasAllana } from './AllanaPerguntas';
@@ -16,7 +19,43 @@ const VAZIO: Record<Aba, string> = {
   novos: 'Nenhum cliente novo.', ligacoes: 'Nenhuma ligação marcada.', visitas: 'Nenhuma visita hoje.', esperando: 'Ninguém esperando resposta.',
 };
 
-export function AllanaDoDia({ alta }: { alta: boolean }) {
+/** o balão preso ao lado da Allana da barra: acompanha a barra abrindo e fechando; sem a barra à vista (celular), embaixo */
+function useAncora(raiz: RefObject<HTMLElement>, ligado: boolean, chave: unknown): CSSProperties | undefined {
+  const [pos, setPos] = useState<CSSProperties | undefined>();
+  useLayoutEffect(() => {
+    if (!ligado) return;
+    let raf = 0, ate = 0;
+    const medir = () => {
+      const a = document.querySelector('[data-allana-ancora]')?.getBoundingClientRect();
+      const b = document.getElementById('ba-barra')?.getBoundingClientRect();
+      const el = raiz.current;
+      if (!a || !a.width || !b || b.right <= 0 || window.innerWidth < 640) { setPos(undefined); return; }
+      const h = el?.offsetHeight ?? 0;
+      const meio = a.top + a.height / 2;
+      const top = Math.max(12, Math.min(meio - 46, window.innerHeight - h - 12));
+      setPos({ left: Math.round(b.right + 14), top: Math.round(top), '--seta': `${Math.round(meio - top)}px` } as CSSProperties);
+    };
+    const rodar = () => { medir(); raf = performance.now() < ate ? requestAnimationFrame(rodar) : 0; };
+    const acordar = (ms = 700) => { ate = Math.max(ate, performance.now() + ms); if (!raf) raf = requestAnimationFrame(rodar); };
+    acordar(400);
+    const barra = document.getElementById('ba-barra');
+    const ev = () => acordar();
+    const deBarra = ['pointerenter', 'pointerleave', 'transitionrun', 'transitionend', 'click', 'focusin'];
+    window.addEventListener('resize', ev); document.addEventListener('scroll', ev, true);
+    deBarra.forEach((t) => barra?.addEventListener(t, ev));
+    const ro = new ResizeObserver(ev);
+    if (barra) ro.observe(barra);
+    if (raiz.current) ro.observe(raiz.current);
+    return () => {
+      cancelAnimationFrame(raf); ro.disconnect();
+      window.removeEventListener('resize', ev); document.removeEventListener('scroll', ev, true);
+      deBarra.forEach((t) => barra?.removeEventListener(t, ev));
+    };
+  }, [ligado, chave]); // eslint-disable-line react-hooks/exhaustive-deps
+  return pos;
+}
+
+export function AllanaDoDia({ aberto, setAberto, aoContar }: { aberto: boolean; setAberto: (v: boolean) => void; aoContar: (n: number) => void }) {
   const navigate = useNavigate();
   const { data, isError, refetch } = useAllanaDia(true);
   const baixa = useBaixaLigacao();
@@ -24,7 +63,6 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const visto = useAvisoVisto();
   const perguntas = usePerguntasAllana();
   const conversando = perguntas.falas.length > 0;
-  const [aberto, setAberto] = useState(false);
   const [equipe, setEquipe] = useState(false);
   const [pessoa, setPessoa] = useState<string | null>(null); // Equipe: de quem é a lista aberta
   const [aba, setAba] = useState<Aba | null>(null); // null = a mais urgente
@@ -37,7 +75,8 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
     if (!aberto) return;
     setAgora(Date.now());
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
-    const fora = (e: MouseEvent) => { if (raiz.current && !raiz.current.contains(e.target as Node)) setAberto(false); };
+    // clicar na própria Allana da barra é ela que fecha (senão fecharia aqui e abriria de novo lá)
+    const fora = (e: MouseEvent) => { if (raiz.current && !raiz.current.contains(e.target as Node) && !(e.target as Element).closest?.('.baa-item')) setAberto(false); };
     document.addEventListener('keydown', esc); document.addEventListener('mousedown', fora);
     return () => { document.removeEventListener('keydown', esc); document.removeEventListener('mousedown', fora); };
   }, [aberto]);
@@ -70,6 +109,14 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   const trocar = (x: Aba) => { setAba(x); corpo.current?.scrollTo({ top: 0 }); };
   // a aba não muda sozinha enquanto a pessoa dá baixa, e reabre onde ela parou (para ir de cliente em cliente)
   const mostrar = (x: Aba) => { setAba(data ? x : null); setAberto(true); };
+  // abriu pela Allana da barra: a aba de onde parou, se ainda tem algo; senão a mais urgente
+  const antesAberto = useRef(aberto);
+  useEffect(() => {
+    if (aberto && !antesAberto.current) setAba(data ? (aba && total[aba] > 0 ? aba : urgente) : null);
+    antesAberto.current = aberto;
+  }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { aoContar(n); }, [n, aoContar]);
+  const pos = useAncora(raiz, true, aberto);
 
   const abrir = (conversa: string | null) => { if (!conversa) return; setAberto(false); navigate(`/whatsapp?conversa=${encodeURIComponent(conversa)}`); };
   const abrirNovo = (a: AvisoAllana) => { visto.mutate(a.id); abrir(a.conversa_id); };
@@ -89,7 +136,7 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
   };
 
   return (
-    <div ref={raiz} className="cp-allana-canto" data-alta={alta || undefined}>
+    <div ref={raiz} className="cp-allana-canto cp-allana-preso" data-solto={!pos || undefined} data-aberto={aberto || undefined} style={pos}>
       {!aberto && <AllanaPassagem avisos={avisos} abrirCliente={abrirNovo} abrirLista={() => { setEquipe(false); mostrar('novos'); }} />}
       {aberto && (
         <section className="cp-allana-pop cp-allana-chat cp-dia" role="dialog" aria-label="O seu dia com a Allana">
@@ -207,12 +254,6 @@ export function AllanaDoDia({ alta }: { alta: boolean }) {
           {data?.perguntas && <CampoAllana p={perguntas} sugerir={!conversando} />}
         </section>
       )}
-      <button type="button" className="cp-allana-flut" onClick={() => (aberto ? setAberto(false) : mostrar(aba && total[aba] > 0 ? aba : urgente))} aria-expanded={aberto}
-        aria-label={n > 0 ? `Allana: ${n} para agora` : 'Allana: ver o seu dia'}>
-        <BalaoAllana />
-        {n > 0 && <span className="cp-dia-n" aria-hidden>{n > 9 ? '9+' : n}</span>}
-        {!aberto && <span className="cp-allana-dica" aria-hidden><b>Allana</b><small>{n > 0 ? `${n} para agora` : 'o seu dia'}</small></span>}
-      </button>
     </div>
   );
 }

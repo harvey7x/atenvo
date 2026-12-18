@@ -399,3 +399,19 @@ html[data-capsula] .v2 .cap-barra[data-x="0"] .cap-sep::before { bottom: 7px; }
 .v2 .cp-novo-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .6); cursor: pointer; }
 .v2 .cp-novo-x:hover { color: #fff; background: rgba(255, 255, 255, .08); }
 .v2 .cp-novo button:focus-visible { outline: 2px solid var(--cap-acento); outline-offset: 2px; }
+
+/* ---- O BALÃO DA ALLANA SAI DA BARRA (dono 18/12: "remover o balãozinho dela… quando a gente apertar ali na Allana vai
+   aparecer o balão dela"): preso ao lado da Allana grande da barra (BotaoAreaAllana), com a pontinha apontando para ela.
+   Sem a barra à vista (celular), fica embaixo, acima da barra de abas. ---- */
+.v2 .cp-allana-canto.cp-allana-preso { right: auto; bottom: auto; z-index: 70; align-items: flex-start; transition: left .32s var(--cap-ease, cubic-bezier(.16, 1, .3, 1)); }
+.v2 .cp-allana-preso:not([data-aberto]) { margin-top: 30px; }
+.v2 .cp-allana-preso .cp-allana-pop { position: relative; transform-origin: 0 var(--seta, 40px); animation-name: cp-pop-sai-da-barra; }
+@keyframes cp-pop-sai-da-barra { from { opacity: 0; transform: translateX(-10px) scale(.94); } }
+.v2 .cp-allana-preso:not([data-solto]) .cp-allana-pop::before {
+  content: ''; position: absolute; left: -7px; top: calc(var(--seta, 40px) - 7px); width: 14px; height: 14px; transform: rotate(45deg);
+  background: #0f1019; border-left: 1px solid rgba(var(--cap-acento-rgb, 181, 226, 78), .22); border-bottom: 1px solid rgba(var(--cap-acento-rgb, 181, 226, 78), .22);
+}
+.v2 .cp-allana-preso .cp-allana-chat.cp-dia { max-height: min(680px, calc(100vh - 24px)); }
+.v2 .cp-allana-canto.cp-allana-preso[data-solto] { left: auto !important; top: auto !important; right: 14px; bottom: 86px; align-items: flex-end; }
+.v2 .cp-allana-preso[data-solto] .cp-allana-pop { transform-origin: bottom right; }
+@media (prefers-reduced-motion: reduce) { .v2 .cp-allana-canto.cp-allana-preso { transition: none; } }
