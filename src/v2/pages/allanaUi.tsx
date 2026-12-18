@@ -53,10 +53,11 @@ export function Icone({ nome, tamanho }: { nome: NomeIcone; tamanho?: number }) 
 }
 
 /* ---------------------------------------------------------------- clicável (Enter/espaço também) */
+/** sem aria-label: o leitor de tela lê o conteúdo do cartão (o número, a porcentagem e a variação); o rótulo fica na dica */
 export function clicavel(aoClicar: (() => void) | undefined, rotulo: string) {
   if (!aoClicar) return {};
   return {
-    role: 'button' as const, tabIndex: 0, title: rotulo, 'aria-label': rotulo,
+    role: 'button' as const, tabIndex: 0, title: rotulo,
     onClick: aoClicar,
     onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aoClicar(); } },
   };
@@ -113,11 +114,14 @@ export function Selo({ tom = 'neutro', children, semPonto, title }: { tom?: TomS
 }
 
 /* ---------------------------------------------------------------- variação contra o período anterior */
-export function Delta({ atual, anterior, menorMelhor }: { atual: number; anterior: number; menorMelhor?: boolean }) {
+/** `sem` = não dá para comparar (ex.: a Allana ainda não existia no período anterior): mostra o texto em cinza.
+ *  `neutro` = mostra a variação sem verde/vermelho (gasto total maior não é ruim por si só). */
+export function Delta({ atual, anterior, menorMelhor, sem, neutro }: { atual: number; anterior: number; menorMelhor?: boolean; sem?: string; neutro?: boolean }) {
+  if (sem) return <span className="al-delta" title="Sem comparação com o período anterior">{sem}</span>;
   const v = variacao(atual, anterior, menorMelhor);
   if (!v.chip) return <span className="al-delta" title="Comparado ao período anterior">{v.contexto}</span>;
   return (
-    <span className="al-delta" data-tom={v.tom} title={`Comparado ao período anterior (${v.contexto})`}>
+    <span className="al-delta" data-tom={neutro ? undefined : v.tom} title={`Comparado ao período anterior (${v.contexto})`}>
       <Icone nome={v.seta === 'up' ? 'sobe' : 'desce'} />
       <b className="al-num">{v.chip.replace(/^[+−]/, '')}</b>
       <span>vs. anterior</span>
@@ -164,11 +168,12 @@ export function marcasEixo(max: number, quantas = 4): number[] {
   for (let v = 0; v <= topo + passo / 1e6; v += passo) r.push(Math.round(v * 1e6) / 1e6);
   return r;
 }
-export type ItemBarra = { chave: string; valor: number; rotulo: string; dica?: string; cls?: string };
+/** extra = uma parte prevista em cima da real (listrada), na mesma barra (ex.: hoje = gasto até agora + o que falta) */
+export type ItemBarra = { chave: string; valor: number; rotulo: string; dica?: string; cls?: string; extra?: number };
 export function BarrasDia({ itens, rotulo, altura = 190, formatar = fmt, valores = 'auto', eixoFmt }: {
   itens: ItemBarra[]; rotulo: string; altura?: number; formatar?: (n: number) => string; valores?: 'auto' | 'sempre' | 'nunca'; eixoFmt?: (n: number) => string;
 }) {
-  const max = Math.max(0, ...itens.map((i) => i.valor));
+  const max = Math.max(0, ...itens.map((i) => i.valor + (i.extra ?? 0)));
   const marcas = marcasEixo(max);
   const topo = marcas[marcas.length - 1] || 1;
   const denso = itens.length > 16;
@@ -185,8 +190,9 @@ export function BarrasDia({ itens, rotulo, altura = 190, formatar = fmt, valores
         <div className="al-bc-cols">
           {itens.map((i, k) => (
             <div key={i.chave} className={'al-bc-col' + (i.cls ? ` ${i.cls}` : '')} title={i.dica ?? `${i.rotulo}: ${formatar(i.valor)}`}>
-              {mostraValor && i.valor > 0 && <span className="al-bc-v">{formatar(i.valor)}</span>}
-              <i style={{ height: `${i.valor > 0 ? Math.max(1.5, (i.valor / topo) * 100) : 0}%`, animationDelay: `${Math.min(k, 30) * 18}ms` }} />
+              {mostraValor && i.valor > 0 && <span className="al-bc-v">{formatar(i.valor + (i.extra ?? 0))}</span>}
+              {(i.extra ?? 0) > 0 && <i className="al-bc-extra" style={{ height: `${((i.extra ?? 0) / topo) * 100}%`, animationDelay: `${Math.min(k, 30) * 18}ms` }} />}
+              <i data-com-extra={(i.extra ?? 0) > 0 || undefined} style={{ height: `${i.valor > 0 ? Math.max(1.5, (i.valor / topo) * 100) : 0}%`, animationDelay: `${Math.min(k, 30) * 18}ms` }} />
             </div>
           ))}
         </div>

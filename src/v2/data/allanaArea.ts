@@ -11,10 +11,13 @@ export function useContaArea(ligado = true) {
     queryKey: ['allana-area-conta'],
     enabled: ligado,
     refetchInterval: 60_000,
+    // revisão 18/12: falha da consulta NÃO vira "sem conta" (era alarme vermelho falso): vira erro, com nova tentativa
+    retry: 2,
     queryFn: async (): Promise<ContaArea> => {
       if (!supabase) return { estado: 'ativa', saldo: 129.42, gasto_mes: 330.75 };
       const { data, error } = await supabase.functions.invoke('allana-ponte/conta', { method: 'GET' });
-      if (error || !data?.estado) return { estado: 'sem-conta' };
+      if (error) throw new Error('Não consegui conferir a Allana agora.');
+      if (!data?.estado) return { estado: 'sem-conta' };
       return data as ContaArea;
     },
   });

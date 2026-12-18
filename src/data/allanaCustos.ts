@@ -27,6 +27,9 @@ export interface Pessoa {
   numero?: string;
   pri?: string;
   ult?: string;
+  /** a última mensagem do período (qualquer lado) e a última mensagem dela */
+  ultMsg?: string;
+  ultDela?: string;
   tipos: string[];
   dela: number;
   cliente: number;
@@ -34,6 +37,11 @@ export interface Pessoa {
   etapa?: string;
   situacao?: string;
   equipe?: string;
+  /** o último repasse dela (histórico): para quem e quando */
+  repassadaPara?: string;
+  repassadaEm?: string;
+  /** a Allana está atendendo a conversa agora */
+  allanaAtiva: boolean;
   custo: number;
   cobrancas: number;
 }
@@ -55,9 +63,10 @@ export function normalizarPessoas(d: Cru | null | undefined, de: string, ate: st
     de: String(r.periodo?.de ?? de), ate: String(r.periodo?.ate ?? ate),
     pessoas: (Array.isArray(r.pessoas) ? r.pessoas : []).map((p: Cru): Pessoa => ({
       id: String(p.id), nome: txt(p.nome), tel: txt(p.tel), conversa: txt(p.conversa), numero: txt(p.numero),
-      pri: txt(p.pri), ult: txt(p.ult), tipos: Array.isArray(p.tipos) ? p.tipos.map(String) : [],
+      pri: txt(p.pri), ult: txt(p.ult), ultMsg: txt(p.ult_msg), ultDela: txt(p.ult_dela), tipos: Array.isArray(p.tipos) ? p.tipos.map(String) : [],
       dela: num(p.dela), cliente: num(p.cliente), equipeMsgs: num(p.equipe_msgs),
-      etapa: txt(p.etapa), situacao: txt(p.situacao), equipe: txt(p.equipe), custo: num(p.custo), cobrancas: num(p.cobrancas),
+      etapa: txt(p.etapa), situacao: txt(p.situacao), equipe: txt(p.equipe), repassadaPara: txt(p.repassada_para), repassadaEm: txt(p.repassada_em),
+      allanaAtiva: p.allana_ativa === true, custo: num(p.custo), cobrancas: num(p.cobrancas),
     })),
     custo: {
       total: num(c.total), comCliente: num(c.com_cliente), conversaSemCliente: num(c.conversa_sem_cliente),
@@ -70,10 +79,11 @@ export function normalizarPessoas(d: Cru | null | undefined, de: string, ate: st
 /** os filtros da lista; cada número do painel abre um deles */
 export type Filtro =
   | 'todos' | 'atendidos' | 'responderam' | 'qualificados' | 'repassados' | 'visita' | 'vieram' | 'faltaram' | 'ligacao'
-  | 'ligacao_feita' | 'fechou' | 'nao_elegivel' | 'chamados' | 'recuperados' | 'avancaram' | 'assumiu' | 'falha' | 'so_custo';
+  | 'ligacao_feita' | 'fechou' | 'nao_elegivel' | 'chamados' | 'recuperados' | 'avancaram' | 'assumiu' | 'falha' | 'so_custo'
+  | 'pararam' | 'sem_registro' | 'desmarcou' | 'nao_atendeu' | 'ligacao_atrasada';
 
 export const FILTROS: { k: Filtro; rotulo: string; tipos: string[] | null }[] = [
-  { k: 'todos', rotulo: 'Todos', tipos: null },
+  { k: 'todos', rotulo: 'Todos do período', tipos: null },
   { k: 'atendidos', rotulo: 'Atendidos', tipos: ['falou'] },
   { k: 'responderam', rotulo: 'Responderam', tipos: ['respondeu'] },
   { k: 'qualificados', rotulo: 'Qualificados', tipos: ['repassado', 'visita_marcada', 'ligacao_marcada'] },
@@ -81,8 +91,12 @@ export const FILTROS: { k: Filtro; rotulo: string; tipos: string[] | null }[] = 
   { k: 'visita', rotulo: 'Visita marcada', tipos: ['visita_marcada'] },
   { k: 'vieram', rotulo: 'Vieram', tipos: ['veio'] },
   { k: 'faltaram', rotulo: 'Faltaram', tipos: ['faltou'] },
+  { k: 'sem_registro', rotulo: 'Visita sem presença marcada', tipos: ['visita_sem_registro'] },
+  { k: 'desmarcou', rotulo: 'Desmarcaram a visita', tipos: ['visita_desmarcada'] },
   { k: 'ligacao', rotulo: 'Ligação marcada', tipos: ['ligacao_marcada'] },
   { k: 'ligacao_feita', rotulo: 'Ligação feita', tipos: ['ligacao_feita'] },
+  { k: 'nao_atendeu', rotulo: 'Não atenderam a ligação', tipos: ['ligacao_nao_atendeu'] },
+  { k: 'ligacao_atrasada', rotulo: 'Ligação passou da hora', tipos: ['ligacao_atrasada'] },
   { k: 'fechou', rotulo: 'Fecharam', tipos: ['fechou'] },
   { k: 'nao_elegivel', rotulo: 'Não elegíveis', tipos: ['nao_elegivel'] },
   { k: 'chamados', rotulo: 'Chamados de novo', tipos: ['retomada', 'followup'] },
@@ -90,6 +104,7 @@ export const FILTROS: { k: Filtro; rotulo: string; tipos: string[] | null }[] = 
   { k: 'avancaram', rotulo: 'Avançaram depois de chamados', tipos: ['retomada_avancou', 'followup_avancou'] },
   { k: 'assumiu', rotulo: 'Estavam esperando', tipos: ['assumiu'] },
   { k: 'falha', rotulo: 'Repasse por falha', tipos: ['repasse_falha'] },
+  { k: 'pararam', rotulo: 'Pararam de responder', tipos: ['parou'] },
   { k: 'so_custo', rotulo: 'Só custo no período', tipos: [] },
 ];
 export const rotuloFiltro = (k: Filtro) => FILTROS.find((f) => f.k === k)?.rotulo ?? k;
@@ -97,7 +112,8 @@ export const rotuloFiltro = (k: Filtro) => FILTROS.find((f) => f.k === k)?.rotul
 export function passaFiltro(p: Pessoa, k: Filtro): boolean {
   const f = FILTROS.find((x) => x.k === k);
   if (!f || f.tipos == null) return true;
-  if (k === 'so_custo') return p.tipos.length === 0 && p.custo > 0;
+  // o mesmo critério do selo "Só custo": nenhum acontecimento conhecido no período, mas com gasto
+  if (k === 'so_custo') return p.custo > 0 && !p.tipos.some((t) => TIPOS_MARCOS.has(t));
   return f.tipos.some((t) => p.tipos.includes(t));
 }
 
@@ -108,7 +124,13 @@ export function passaBusca(p: Pessoa, busca: string): boolean {
   if (!b) return true;
   const digitos = b.replace(/\D/g, '');
   const alvo = semAcento([p.nome, p.numero, p.equipe, p.etapa].filter(Boolean).join(' '));
-  if (digitos.length >= 2 && (p.tel ?? '').replace(/\D/g, '').includes(digitos)) return true;
+  // o telefone da lista guarda só o DDD e os 4 últimos: número colado inteiro compara os 4 últimos; pedaço curto, só o final
+  if (digitos.length >= 4) {
+    const tel = (p.tel ?? '').replace(/\D/g, '');
+    const fim = digitos.length >= 8 ? digitos.slice(-4) : digitos;
+    if (tel && tel.endsWith(fim)) return true;
+    if (/^[\d\s()+.-]+$/.test(b)) return false;   // só números e não bateu o final: não procura no nome
+  }
   return b.split(/\s+/).every((w) => alvo.includes(w));
 }
 
@@ -117,7 +139,7 @@ export function filtrarPessoas(ps: Pessoa[], filtro: Filtro, busca: string, orde
   const r = ps.filter((p) => passaFiltro(p, filtro) && passaBusca(p, busca));
   if (ordem === 'custo') r.sort((a, b) => b.custo - a.custo);
   else if (ordem === 'mensagens') r.sort((a, b) => (b.dela + b.cliente) - (a.dela + a.cliente));
-  else r.sort((a, b) => (b.ult ?? '').localeCompare(a.ult ?? ''));
+  else r.sort((a, b) => (b.ultMsg ?? b.ult ?? '').localeCompare(a.ultMsg ?? a.ult ?? ''));
   return r;
 }
 export const contarFiltro = (ps: Pessoa[], k: Filtro) => ps.reduce((n, p) => n + (passaFiltro(p, k) ? 1 : 0), 0);
@@ -127,12 +149,14 @@ const MARCOS: [string, string, 'bom' | 'ruim' | 'neutro'][] = [
   ['fechou', 'Fechou', 'bom'], ['veio', 'Veio à visita', 'bom'], ['faltou', 'Faltou à visita', 'ruim'],
   ['visita_marcada', 'Visita marcada', 'bom'], ['ligacao_feita', 'Ligação feita', 'bom'], ['ligacao_nao_atendeu', 'Não atendeu a ligação', 'ruim'],
   ['ligacao_marcada', 'Ligação marcada', 'bom'], ['repassado', 'Repassou à equipe', 'bom'], ['repasse_falha', 'Repasse por falha', 'ruim'],
-  ['nao_elegivel', 'Não elegível', 'neutro'], ['visita_desmarcada', 'Desmarcou a visita', 'ruim'],
+  ['visita_sem_registro', 'Visita sem presença marcada', 'ruim'], ['ligacao_atrasada', 'Ligação passou da hora', 'ruim'],
+  ['nao_elegivel', 'Não elegível', 'neutro'], ['visita_desmarcada', 'Desmarcou a visita', 'ruim'], ['parou', 'Parou de responder', 'ruim'],
   ['retomada_avancou', 'Avançou depois de chamado', 'bom'], ['followup_avancou', 'Avançou depois de chamado', 'bom'],
   ['retomada_respondeu', 'Voltou a responder', 'bom'], ['followup_respondeu', 'Voltou a responder', 'bom'],
   ['retomada', 'Chamado de novo', 'neutro'], ['followup', 'Chamado de novo', 'neutro'], ['assumiu', 'Estava esperando: ela assumiu', 'neutro'],
-  ['respondeu', 'Respondeu', 'neutro'], ['falou', 'Ela falou', 'neutro'],
+  ['lembrete_visita', 'Lembrete de visita', 'neutro'], ['respondeu', 'Respondeu', 'neutro'], ['falou', 'Ela falou', 'neutro'],
 ];
+const TIPOS_MARCOS = new Set(MARCOS.map(([t]) => t));
 export function marcos(p: Pessoa): { rotulo: string; tom: 'bom' | 'ruim' | 'neutro' }[] {
   const vistos = new Set<string>();
   const r: { rotulo: string; tom: 'bom' | 'ruim' | 'neutro' }[] = [];
@@ -187,7 +211,7 @@ export function normalizarPrevia(d: Cru | null | undefined): Previa {
 /* ---------------------------------------------------------------- saldo e consumo */
 export interface DiaGasto { dia: string; total: number; comCliente: number; clientes: number; motivos: Record<string, number>; recarga: number }
 export interface MotivoGasto { motivo: string; valor: number; cobrancas: number; clientesComGasto: number; acionados: number | null; responderam: number | null; porCliente: number | null }
-export interface FilaTipo { tipo: string; pendentes: number; enviadas7d: number }
+export interface FilaTipo { tipo: string; pendentes: number; enviadas7d: number; /** o 1º envio dentro dos 7 dias (AAAA-MM-DD) */ primeiroEnvio7d?: string }
 export interface Movimento { em: string; tipo: string; valor: number; nota?: string }
 export interface Gastos {
   geradoEm: string; hoje: string; desde: string; saldo: number | null; sincronizadoEm?: string; erro?: string;
@@ -210,7 +234,7 @@ export function normalizarGastos(d: Cru | null | undefined): Gastos {
     })),
     motivos: { hoje: motivosDe(m.hoje), '7': motivosDe(m['7']), '30': motivosDe(m['30']) },
     movimentos: (Array.isArray(r.movimentos) ? r.movimentos : []).map((x: Cru) => ({ em: String(x.em), tipo: String(x.tipo), valor: num(x.valor), nota: txt(x.nota) })),
-    fila: (Array.isArray(r.fila) ? r.fila : []).map((x: Cru) => ({ tipo: String(x.tipo), pendentes: num(x.pendentes), enviadas7d: num(x.enviadas_7d) })),
+    fila: (Array.isArray(r.fila) ? r.fila : []).map((x: Cru) => ({ tipo: String(x.tipo), pendentes: num(x.pendentes), enviadas7d: num(x.enviadas_7d), primeiroEnvio7d: txt(x.primeiro_envio_7d)?.slice(0, 10) })),
     filaDias: Array.isArray(r.fila_dias) ? r.fila_dias.map(num) : [1, 2, 3, 4, 5, 6],
   };
 }
@@ -235,34 +259,83 @@ const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 's�
 export const diaDaSemana = (dia: string) => SEMANA[dow(dia)];
 const media = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 
-export interface FilaPrevista { tipo: string; rotulo: string; pendentes: number; custoCliente: number; porDia: number; total: number; diasParaAcabar: number | null }
+export interface FilaPrevista {
+  tipo: string; rotulo: string; pendentes: number; custoCliente: number; porDia: number; total: number;
+  /** dias do CALENDÁRIO até a fila esvaziar (null = parada ou desligada) */
+  diasParaAcabar: number | null;
+  /** a fila não roda em nenhum dia da semana */
+  desligada: boolean;
+}
+export interface DiaFora { dia: string; motivo: string }
 export interface Previsao {
   semBase: boolean;
-  base: { dias: string[]; util: number; sab: number; dom: number; semAmostra: Classe[]; testes: number };
+  /** o saldo ainda não foi conferido: sem "dura até", sem "faltam" e sem alerta */
+  saldoDesconhecido: boolean;
+  base: { dias: string[]; util: number; sab: number; dom: number; semAmostra: Classe[]; testes: number; fora: DiaFora[] };
   fila: FilaPrevista[];
   gastoHoje: number;
   restanteHoje: number;
   proximos: { dia: string; previsto: number; saldoFim: number }[];
   acabaEm: { dia: string; emDias: number } | null;
-  fimDoMes: { dia: string; precisa: number; falta: number };
+  fimDoMes: { dia: string; precisa: number; falta: number | null };
   mes30: number;
+  /** quanto recarregar para mais 30 dias (de 50 em 50); null sem saldo conferido */
+  recarga30: number | null;
   tendencia: { pct: number; recente: number; antes: number } | null;
   frase: string;
 }
 
+/** o saldo no FIM de cada dia, de trás para frente a partir do saldo de agora (gasto e lançamentos do extrato) */
+export function saldoNoFimDoDia(g: Gastos, saldoAgora: number): Map<string, number> {
+  const movDia = new Map<string, number>();
+  for (const m of g.movimentos) {
+    if (m.tipo === 'taxa') continue;   // a taxa do Pix é paga junto com o Pix: não sai do saldo
+    const d = new Date(m.em).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    movDia.set(d, (movDia.get(d) ?? 0) + m.valor);
+  }
+  const r = new Map<string, number>();
+  let s = saldoAgora;
+  for (let i = g.dias.length - 1; i >= 0; i--) {
+    const d = g.dias[i];
+    r.set(d.dia, s);
+    s = s + d.total - (movDia.get(d.dia) ?? 0);   // o saldo no fim do dia anterior
+  }
+  return r;
+}
+
+const SALDO_ZERO = 1;   // R$ 1 ou menos no fim do dia = ficou sem saldo (parou de atender)
+
 /**
  * A previsão a partir do GASTO REAL:
- *  · base = média por dia útil, sábado e domingo dos últimos (até 14) dias completos com a Allana funcionando, sem a
- *    montagem/testes (gasto de uma vez só) e sem as chamadas da fila (essas entram à parte, porque a fila acaba);
- *  · fila = clientes que ainda vão ser chamados × custo real por cliente chamado nos últimos 7 dias, no ritmo dos
- *    últimos 7 dias, só nos dias em que a fila roda;
+ *  · base = média por dia útil, sábado e domingo dos últimos 7 dias completos com a Allana funcionando, sem a
+ *    montagem/testes (gasto de uma vez só) e sem as chamadas da fila (essas entram à parte, porque a fila acaba).
+ *    Ficam de fora os dias anormais: o 1º dia (começou no meio do dia), o dia em que o saldo zerou (ela ficou parada)
+ *    e o dia seguinte (ela responde de uma vez quem ficou esperando);
+ *  · fila = clientes que ainda vão ser chamados × custo real por cliente chamado nos últimos 7 dias, no ritmo desde o
+ *    1º envio da semana, só nos dias em que a fila roda;
  *  · hoje = o que falta do dia típico (o que já gastou hoje sai da conta).
+ * Saldo nulo (ainda não conferido) não vira zero: a previsão de gasto sai, o "dura até" não.
  */
 export function prever(g: Gastos, saldoAgora: number | null): Previsao {
   const hoje = g.hoje;
-  const saldo = Math.max(0, saldoAgora ?? g.saldo ?? 0);
+  const saldoBase = saldoAgora ?? g.saldo;
+  const saldoDesconhecido = saldoBase == null;
+  const saldo = Math.max(0, saldoBase ?? 0);
   const primeiroComCliente = g.dias.find((d) => d.comCliente > 0)?.dia;
-  const completos = g.dias.filter((d) => d.dia < hoje && primeiroComCliente && d.dia >= primeiroComCliente).slice(-14);
+  const todos = g.dias.filter((d) => d.dia < hoje && primeiroComCliente && d.dia >= primeiroComCliente);
+  // os dias anormais
+  const fimDia = saldoBase != null ? saldoNoFimDoDia(g, saldoBase) : null;
+  const zerou = new Set(todos.filter((d) => (fimDia?.get(d.dia) ?? Infinity) <= SALDO_ZERO).map((d) => d.dia));
+  const foraDe = (d: DiaGasto): string | null => {
+    if (todos.length >= 3 && d.dia === todos[0].dia) return 'o 1º dia, começou no meio do dia';
+    if (zerou.has(d.dia)) return 'ficou sem saldo e parou de atender';
+    if (zerou.has(somaDias(d.dia, -1))) return 'a volta depois de ficar sem saldo (respondeu quem esperava)';
+    return null;
+  };
+  const fora: DiaFora[] = [];
+  let completos = todos.filter((d) => { const m = foraDe(d); if (m) fora.push({ dia: d.dia, motivo: m }); return !m; });
+  if (!completos.length) { completos = todos; fora.length = 0; }   // sobrou nenhum: usa todos (melhor que nada)
+  completos = completos.slice(-7);
   const baseDia = (d: DiaGasto) => d.total - Object.entries(d.motivos).reduce((s, [m, v]) => s + (m === MOTIVO_TESTES || MOTIVOS_FILA.has(m) ? v : 0), 0);
   const porClasse: Record<Classe, number[]> = { util: [], sab: [], dom: [] };
   for (const d of completos) porClasse[classe(d.dia)].push(baseDia(d));
@@ -275,24 +348,33 @@ export function prever(g: Gastos, saldoAgora: number | null): Previsao {
   };
   const testes = completos.reduce((s, d) => s + (d.motivos[MOTIVO_TESTES] ?? 0), 0);
 
-  // a fila: custo real por cliente chamado (7 dias) e o ritmo de envio
+  // a fila: custo real por cliente chamado (7 dias) e o ritmo desde o 1º envio da semana
+  const rodaEm = (dia: string) => g.filaDias.includes(dow(dia));
   const m7 = new Map(g.motivos['7'].map((x) => [x.motivo, x]));
-  const diasFila = Array.from({ length: 7 }, (_, i) => somaDias(hoje, -i)).filter((d) => g.filaDias.includes(dow(d))).length || 1;
   const fila: FilaPrevista[] = g.fila.filter((f) => FILA_MOTIVO[f.tipo] && f.pendentes > 0).map((f) => {
     const mot = m7.get(FILA_MOTIVO[f.tipo].motivo);
     const clientes = mot ? (mot.acionados && mot.acionados > 0 ? mot.acionados : mot.clientesComGasto) : 0;
     const custoCliente = mot && clientes > 0 ? mot.valor / clientes : 0;
-    const porDia = f.enviadas7d / diasFila;
-    return {
-      tipo: f.tipo, rotulo: FILA_MOTIVO[f.tipo].rotulo, pendentes: f.pendentes, custoCliente, porDia,
-      total: f.pendentes * custoCliente, diasParaAcabar: porDia > 0 ? Math.ceil(f.pendentes / porDia) : null,
-    };
+    const desligada = !g.filaDias.length;
+    const janela = Array.from({ length: 7 }, (_, i) => somaDias(hoje, -i)).filter((d) => !f.primeiroEnvio7d || d >= f.primeiroEnvio7d);
+    const diasFila = janela.filter(rodaEm).length;
+    const porDia = desligada || !diasFila ? 0 : f.enviadas7d / diasFila;
+    // dias do calendário até esvaziar, andando dia a dia (domingo e dia sem fila não andam)
+    let diasParaAcabar: number | null = null;
+    if (porDia > 0) {
+      let resta = f.pendentes;
+      for (let i = 0; i <= 366 && resta > 0; i++) {
+        if (rodaEm(somaDias(hoje, i))) resta -= porDia;
+        if (resta <= 0) diasParaAcabar = i + 1;
+      }
+    }
+    return { tipo: f.tipo, rotulo: FILA_MOTIVO[f.tipo].rotulo, pendentes: f.pendentes, custoCliente, porDia, total: f.pendentes * custoCliente, diasParaAcabar, desligada };
   });
 
   // dia a dia, a partir de hoje
   const restaFila = new Map(fila.map((f) => [f.tipo, f.pendentes]));
   const filaNoDia = (dia: string) => {
-    if (!g.filaDias.includes(dow(dia))) return 0;
+    if (!rodaEm(dia)) return 0;
     let v = 0;
     for (const f of fila) {
       const n = Math.min(f.porDia, restaFila.get(f.tipo) ?? 0);
@@ -306,7 +388,7 @@ export function prever(g: Gastos, saldoAgora: number | null): Previsao {
   const restanteHoje = Math.max(0, tipicoHoje - gastoHoje);
   const proximos: Previsao['proximos'] = [];
   let s = saldo - restanteHoje;
-  let acabaEm: Previsao['acabaEm'] = s <= 0 ? { dia: hoje, emDias: 0 } : null;
+  let acabaEm: Previsao['acabaEm'] = !saldoDesconhecido && s <= 0 ? { dia: hoje, emDias: 0 } : null;
   const fimMes = (() => { const d = new Date(`${hoje}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); })();
   let precisaMes = restanteHoje;
   let mes30 = 0;
@@ -317,14 +399,14 @@ export function prever(g: Gastos, saldoAgora: number | null): Previsao {
     if (dia <= fimMes) precisaMes += v;
     s -= v;
     if (i <= 14) proximos.push({ dia, previsto: v, saldoFim: Math.max(0, s) });
-    if (!acabaEm && s <= 0) acabaEm = { dia, emDias: i };
-    if (i >= 30 && acabaEm && dia >= fimMes) break;
+    if (!saldoDesconhecido && !acabaEm && s <= 0) acabaEm = { dia, emDias: i };
+    if (i >= 30 && (acabaEm || saldoDesconhecido) && dia >= fimMes) break;
   }
 
-  // tendência: os 3 últimos dias completos contra os 3 de antes (só para mostrar, não entra na conta)
-  const b = completos.map(baseDia);
-  const tendencia = b.length >= 4 ? (() => {
-    const recente = media(b.slice(-3)); const antes = media(b.slice(-6, -3));
+  // tendência (só para mostrar): os 7 últimos dias completos contra os 7 de antes, semana contra semana
+  const b = todos.filter((d) => !zerou.has(d.dia)).map(baseDia);
+  const tendencia = b.length >= 14 ? (() => {
+    const recente = media(b.slice(-7)); const antes = media(b.slice(-14, -7));
     return antes > 0 ? { pct: Math.round(((recente - antes) / antes) * 100), recente, antes } : null;
   })() : null;
 
@@ -333,17 +415,20 @@ export function prever(g: Gastos, saldoAgora: number | null): Previsao {
   if (!semAmostra.includes('sab')) partes.push(`R$ ${m.sab.toFixed(2).replace('.', ',')} no sábado`);
   if (!semAmostra.includes('dom')) partes.push(`R$ ${m.dom.toFixed(2).replace('.', ',')} no domingo`);
   const filaN = fila.reduce((x, f) => x + f.pendentes, 0);
+  const foraTxt = fora.length ? ` Ficaram fora da conta: ${fora.map((x) => `${diaCurto(x.dia)} (${x.motivo})`).join('; ')}.` : '';
   const frase = semBase
     ? 'Ainda não há um dia completo de gasto para calcular a previsão.'
     : `Calculado com o gasto real de ${completos.length} ${completos.length === 1 ? 'dia' : 'dias'} (${diaCurto(completos[0].dia)} a ${diaCurto(completos[completos.length - 1].dia)}): ` +
       `${partes.join(', ')}${semAmostra.length ? ` (${semAmostra.map((c) => (c === 'sab' ? 'sábado' : c === 'dom' ? 'domingo' : 'dia útil')).join(' e ')} ainda sem dado: usei a média geral)` : ''}, ` +
-      `sem os gastos de montagem e testes${filaN ? `; mais a fila de ${filaN} clientes para chamar de novo, no custo real por cliente e no ritmo dos últimos 7 dias` : ''}.`;
+      `sem os gastos de montagem e testes${filaN ? `; mais a fila de ${filaN} clientes para chamar de novo, no custo real por cliente e no ritmo dos últimos dias` : ''}.${foraTxt}`;
 
   return {
-    semBase, base: { dias: completos.map((d) => d.dia), util: m.util, sab: m.sab, dom: m.dom, semAmostra, testes },
-    fila, gastoHoje, restanteHoje, proximos, acabaEm,
-    fimDoMes: { dia: fimMes, precisa: precisaMes, falta: Math.max(0, precisaMes - saldo) },
-    mes30, tendencia, frase,
+    semBase, saldoDesconhecido, base: { dias: completos.map((d) => d.dia), util: m.util, sab: m.sab, dom: m.dom, semAmostra, testes, fora },
+    fila, gastoHoje, restanteHoje, proximos, acabaEm: saldoDesconhecido ? null : acabaEm,
+    fimDoMes: { dia: fimMes, precisa: precisaMes, falta: saldoDesconhecido ? null : Math.max(0, precisaMes - saldo) },
+    mes30,
+    recarga30: saldoDesconhecido ? null : Math.max(0, Math.ceil((restanteHoje + mes30 - saldo) / 50) * 50),
+    tendencia, frase,
   };
 }
 
@@ -355,14 +440,41 @@ function erroAmigavel(msg: string): Error {
 export function usePessoasAllana(de: string, ate: string) {
   return useQuery({
     queryKey: ['allana-pessoas', de, ate],
-    staleTime: 60_000,
-    refetchInterval: 300_000,
+    // o extrato muda a cada 10 min (a ponte): sem busca à toa
+    staleTime: 300_000,
+    refetchInterval: 600_000,
     placeholderData: (anterior) => anterior,
     queryFn: async (): Promise<PessoasAllana> => {
       if (!WA_REAL) return demoPessoas(de, ate);
       const { data, error } = await supabase!.rpc('allana_pessoas', { p_de: de, p_ate: ate });
       if (error) throw erroAmigavel(error.message);
       return normalizarPessoas(data as Cru, de, ate);
+    },
+  });
+}
+
+/** o custo do período, leve (a Visão geral não precisa da lista inteira das pessoas) */
+export interface CustoDoPeriodo extends CustoPeriodo { de: string; ate: string; clientesComCusto: number }
+export function normalizarCustoPeriodo(d: Cru | null | undefined, de: string, ate: string): CustoDoPeriodo {
+  const c = (d ?? {}) as Cru;
+  return {
+    de: String(c.periodo?.de ?? de), ate: String(c.periodo?.ate ?? ate), clientesComCusto: num(c.clientes_com_custo),
+    total: num(c.total), comCliente: num(c.com_cliente), conversaSemCliente: num(c.conversa_sem_cliente),
+    outros: (Array.isArray(c.outros) ? c.outros : []).map((o: Cru) => ({ motivo: String(o.motivo), valor: num(o.valor) })),
+    sincronizadoEm: txt(c.sincronizado_em), desde: txt(c.desde),
+  };
+}
+export function useCustoPeriodoAllana(de: string, ate: string) {
+  return useQuery({
+    queryKey: ['allana-custo-periodo', de, ate],
+    staleTime: 300_000,
+    refetchInterval: 600_000,
+    placeholderData: (anterior) => anterior,
+    queryFn: async (): Promise<CustoDoPeriodo> => {
+      if (!WA_REAL) { const d = demoPessoas(de, ate); return { ...d.custo, de, ate, clientesComCusto: d.pessoas.filter((p) => p.custo > 0).length }; }
+      const { data, error } = await supabase!.rpc('allana_custo_periodo', { p_de: de, p_ate: ate });
+      if (error) throw erroAmigavel(error.message);
+      return normalizarCustoPeriodo(data as Cru, de, ate);
     },
   });
 }
@@ -384,8 +496,8 @@ export function useConversaPrevia(conversa: string | undefined) {
 export function useGastosAllana() {
   return useQuery({
     queryKey: ['allana-gastos'],
-    staleTime: 60_000,
-    refetchInterval: 180_000,
+    staleTime: 120_000,
+    refetchInterval: 600_000,
     queryFn: async (): Promise<Gastos> => {
       if (!WA_REAL) return demoGastos();
       const { data, error } = await supabase!.rpc('allana_gastos');
@@ -427,6 +539,7 @@ export function demoPessoas(de: string, ate: string): PessoasAllana {
       situacao: tipos.includes('fechou') ? 'ganho' : tipos.includes('nao_elegivel') ? 'perdido' : 'em_andamento',
       equipe: tipos.some((t) => ['repassado', 'visita_marcada', 'ligacao_marcada'].includes(t)) ? EQUIPE[i % 3] : undefined,
       custo: Math.round((0.04 + dela * 0.021 + (i % 5) * 0.013) * 10000) / 10000, cobrancas: Math.round(dela * 0.6),
+      ultMsg: `${dia}T1${(i % 9)}:5${i % 6}:00Z`, allanaAtiva: !tipos.some((t) => ['repassado', 'visita_marcada', 'ligacao_marcada'].includes(t)),
     };
   });
   const comCliente = pessoas.reduce((s, p) => s + p.custo, 0);

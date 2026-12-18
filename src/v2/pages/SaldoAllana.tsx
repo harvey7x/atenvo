@@ -3,7 +3,8 @@
    No visual da tela Saldo da Allana: o cartão do saldo com o botão Recarregar ao lado do consumo por dia em barras;
    gasto de hoje / 7 / 30 dias; em quê ela gastou (por motivo, com "reativou X clientes = R$ Y"); recargas e acertos.
    Tudo sai do EXTRATO do saldo (allana_gastos, copiado pela ponte a cada 10 min); a soma é feita no banco.
-   A recarga (Pix) continua na tela da Allana (menu Recarregar).
+   A recarga (Pix) continua na tela da Allana (menu Recarregar); o botão daqui faz o mesmo que o Recarregar do topo.
+   Revisão 18/12: o saldo é o mesmo do topo (ao vivo); a média usa só dias completos; a conferência fecha a conta.
    ============================================================================ */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -70,14 +71,29 @@ function Motivos({ g }: { g: Gastos }) {
 }
 
 const COL_MOV = '40px 130px minmax(90px, 1fr) 120px minmax(140px, 2fr)';
-export default function SaldoAllana() {
+const diaSP = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+/** a conferência do extrato: recargas + acertos − consumo desde o começo da série, contra o saldo do extrato */
+export function conferencia(g: Gastos) {
+  const movs = g.movimentos.filter((m) => !g.desde || diaSP(m.em) >= g.desde);
+  const soma = (tipo: string) => movs.filter((m) => m.tipo === tipo).reduce((s, m) => s + m.valor, 0);
+  const recargas = soma('recarga');
+  const acertos = soma('ajuste');
+  const taxas = Math.abs(soma('taxa'));
+  const consumo = g.dias.reduce((s, d) => s + d.total, 0);
+  const calculado = recargas + acertos - consumo;
+  return { recargas, acertos, taxas, consumo, calculado, diferenca: g.saldo == null ? null : g.saldo - calculado };
+}
+
+export default function SaldoAllana({ saldoAgora, aoRecarregar }: { saldoAgora?: number | null; aoRecarregar?: () => void } = {}) {
   const q = useGastosAllana();
   const qc = useQueryClient();
   const nav = useNavigate();
   const [atualizando, setAtualizando] = useState(false);
   const [aviso, setAviso] = useState('');
   const g = q.data;
-  const p = useMemo(() => (g ? prever(g, g.saldo) : null), [g]);
+  const saldo = saldoAgora ?? g?.saldo ?? null;
+  const p = useMemo(() => (g ? prever(g, saldoAgora ?? g.saldo) : null), [g, saldoAgora]);
   const atualizar = async () => {
     setAtualizando(true); setAviso('');
     try { await atualizarCustosAgora(); await qc.invalidateQueries({ queryKey: ['allana-gastos'] }); await qc.invalidateQueries({ queryKey: ['allana-pessoas'] }); }
@@ -98,10 +114,15 @@ export default function SaldoAllana() {
   const dias30 = g.dias.slice(-30);
   const totalSerie = g.dias.reduce((s, d) => s + d.total, 0);
   const recargas = g.movimentos;
-  const totalRecargas = recargas.filter((m) => m.tipo === 'recarga').reduce((s, m) => s + m.valor, 0);
-  const media7 = gastoUltimos(g, 7) / Math.max(1, Math.min(7, g.dias.length));
-  const serie7 = g.dias.slice(-7).map((d) => d.total);
-  const dura = p && !p.semBase ? (p.acabaEm ? (p.acabaEm.emDias === 0 ? 'O saldo não cobre o resto de hoje.' : `No ritmo real, dura até ${diaCurto(p.acabaEm.dia)} (${p.acabaEm.emDias} ${p.acabaEm.emDias === 1 ? 'dia' : 'dias'}).`) : 'No ritmo real, dura mais de 4 meses.') : 'Ainda sem um dia completo para calcular quanto dura.';
+  const conf = conferencia(g);
+  // a média e as mini barras só com dias COMPLETOS (hoje ainda está correndo e puxaria a média para baixo de manhã)
+  const completos7 = g.dias.filter((d) => d.dia < g.hoje).slice(-7);
+  const media7 = completos7.length ? completos7.reduce((s, d) => s + d.total, 0) / completos7.length : 0;
+  const serie7 = completos7.map((d) => d.total);
+  const dura = !p || p.semBase ? 'Ainda sem um dia completo para calcular quanto dura.'
+    : p.saldoDesconhecido ? 'Saldo ainda não conferido: a previsão aparece quando o extrato chegar.'
+      : p.acabaEm ? (p.acabaEm.emDias === 0 ? 'O saldo não cobre o resto de hoje.' : `No ritmo real, dura até ${diaCurto(p.acabaEm.dia)} (${p.acabaEm.emDias} ${p.acabaEm.emDias === 1 ? 'dia' : 'dias'}).`) : 'No ritmo real, dura mais de 4 meses.';
+  const difSaldo = saldoAgora != null && g.saldo != null && Math.abs(saldoAgora - g.saldo) >= 0.01;
 
   return (
     <div className="al-pagina">
@@ -113,12 +134,14 @@ export default function SaldoAllana() {
         <Cartao aria-label="Saldo disponível">
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 10 }}>
             <div className="al-kpi-rot"><Icone nome="carteira" /><span>Saldo disponível</span></div>
-            <div className="al-num" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.04em', lineHeight: 1.05 }}>{g.saldo == null ? '—' : brl(g.saldo)}</div>
+            <div className="al-num" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.04em', lineHeight: 1.05 }}>{saldo == null ? 'conferindo…' : brl(saldo)}</div>
+            {difSaldo && <div className="al-dica">saldo de agora; no extrato (conferido {haQuanto(g.sincronizadoEm)}) estava {brl(g.saldo!)}</div>}
             <div className="al-dica" style={{ fontSize: 13, color: 'var(--al-txt-2)' }}>{dura}</div>
-            {p && p.fimDoMes.falta > 0 && <div className="al-aviso" data-tom="alerta"><Icone nome="alerta" /><span>Para chegar a <b>{diaCurto(p.fimDoMes.dia)}</b>, faltam <b>{brl(p.fimDoMes.falta)}</b>.</span></div>}
+            {p && p.fimDoMes.falta != null && p.fimDoMes.falta > 0 && <div className="al-aviso" data-tom="alerta"><Icone nome="alerta" /><span>Para chegar a <b>{diaCurto(p.fimDoMes.dia)}</b>, faltam <b>{brl(p.fimDoMes.falta)}</b>.</span></div>}
+            {p && !p.semBase && p.recarga30 != null && <div className="al-dica" style={{ fontSize: 13 }}>Para mais 30 dias: recarregar <b>{brl(p.recarga30)}</b>{p.recarga30 === 0 ? ' (o saldo já cobre)' : ''}.</div>}
             <span style={{ flex: 1 }} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="al-btn al-pri al-grande" onClick={() => nav('/allana/recarga')}><Icone nome="recarga" />Recarregar</button>
+              {aoRecarregar && <button type="button" className="al-btn al-pri al-grande" onClick={aoRecarregar}><Icone nome="recarga" />Recarregar</button>}
               <button type="button" className="al-btn al-grande" onClick={() => nav('/allana/previsao')}><Icone nome="tendencia" />Ver a previsão</button>
             </div>
           </div>
@@ -134,14 +157,18 @@ export default function SaldoAllana() {
 
       <div className="al-grade al-g3">
         <Kpi icone="relogio" rotulo="Gasto hoje" valor={brl(gastoUltimos(g, 1))} sub={<>{fmt(g.dias[g.dias.length - 1]?.clientes ?? 0)} clientes com gasto</>} />
-        <Kpi icone="calendario" rotulo="Últimos 7 dias" valor={brl(gastoUltimos(g, 7))} serie={serie7} sub={<>média <b>{brl(media7)}</b> por dia</>} />
+        <Kpi icone="calendario" rotulo="Últimos 7 dias" valor={brl(gastoUltimos(g, 7))} serie={serie7} sub={<>média <b>{brl(media7)}</b> por dia ({completos7.length} {completos7.length === 1 ? 'dia completo' : 'dias completos'})</>} />
         <Kpi icone="moedas" rotulo="Últimos 30 dias" valor={brl(gastoUltimos(g, 30))} sub={<>desde {diaCurto(g.desde)}: {brl(totalSerie)}</>} />
       </div>
 
       <Motivos g={g} />
 
       <Cartao semPad titulo="Recargas e acertos" dica="Tudo o que entrou ou foi acertado no saldo"
-        rodape={<>Conferência: desde {diaCurto(g.desde)} saíram <b>{brl(totalSerie)}</b> em consumo e entraram <b>{brl(totalRecargas)}</b> em recargas.</>}>
+        rodape={<span style={conf.diferenca != null && Math.abs(conf.diferenca) > 0.05 ? { color: 'var(--al-warn)' } : undefined}>
+          <b>Conferência</b> desde {diaCurto(g.desde)}: recargas <b>{brl(conf.recargas)}</b> {conf.acertos < 0 ? '−' : '+'} acertos <b>{brl(Math.abs(conf.acertos))}</b> − consumo <b>{brl(conf.consumo)}</b> = <b>{brl(conf.calculado)}</b>.
+          {conf.diferenca != null && <> Saldo no extrato: <b>{brl(g.saldo!)}</b> · {Math.abs(conf.diferenca) <= 0.05 ? 'a conta fecha.' : <>diferença de <b>{brl(conf.diferenca)}</b> (saldo de antes de {diaCurto(g.desde)} ou lançamento fora do extrato).</>}</>}
+          {conf.taxas > 0 && <> As taxas do Pix ({brl(conf.taxas)}) são pagas junto com o Pix e não saem do saldo.</>}
+        </span>}>
         {!recargas.length ? <Vazio icone="carteira" texto="Nenhuma recarga registrada." /> : (
           <div className="al-tab-rolar" style={{ marginTop: 8 }}>
             <div className="al-tab" role="table" aria-label="Recargas e acertos">

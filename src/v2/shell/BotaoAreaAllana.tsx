@@ -40,12 +40,14 @@ export function BotaoAreaAllana({ allana, i, aoEscolher, aoPassar }: { allana: A
     const barra = document.getElementById('ba-barra');
     const ev = () => acordar();
     const deBarra = ['pointerenter', 'pointerleave', 'transitionrun', 'click', 'focusin'];
-    window.addEventListener('resize', ev); document.addEventListener('scroll', ev, true);
+    // só a rolagem do trilho da barra muda o lugar do ícone (rolar as listas da página não: era trabalho à toa)
+    const trilho = lugar.current?.closest('.cap-trilho');
+    window.addEventListener('resize', ev); trilho?.addEventListener('scroll', ev, { passive: true });
     deBarra.forEach((t) => barra?.addEventListener(t, ev));
     const ro = new ResizeObserver(ev); if (barra) ro.observe(barra);
     return () => {
       cancelAnimationFrame(raf); ro.disconnect();
-      window.removeEventListener('resize', ev); document.removeEventListener('scroll', ev, true);
+      window.removeEventListener('resize', ev); trilho?.removeEventListener('scroll', ev);
       deBarra.forEach((t) => barra?.removeEventListener(t, ev));
     };
   }, []);

@@ -125,7 +125,7 @@ const IconeLua = () => (
    Relacionamento fica fora (adiada); Facebook, Scripts e Maturação são
    órfãs do mockup e entram nos grupos pela função. Badges chegam com as
    páginas reais — por ora ficam zerados (nada de número inventado). */
-type ItemNav = { slug: string; rotulo: string; admin?: boolean; /** só aparece para quem tem a Fila da Iris liberada (fila_iris_config) */ fila?: boolean };
+type ItemNav = { slug: string; rotulo: string; admin?: boolean; /** item de administrador que o supervisor (gestor) também vê */ gestor?: boolean; /** só aparece para quem tem a Fila da Iris liberada (fila_iris_config) */ fila?: boolean };
 /* `fixo`: grupo preso ao pé da sidebar, sem rótulo, acima do usuário (como no Atenvo) */
 type GrupoNav = { rotulo: string; itens: ItemNav[]; fixo?: boolean };
 /* Menu do perfil GESTOR (o administrador Murilo — dono 30/10): sem Pendências */
@@ -322,9 +322,11 @@ const CFG_GRUPOS_ATENVO: GrupoNav[] = [
 const MOD_CONFIG: Modulo = { id: 'configuracoes', rotulo: 'Configurações', home: '/config', grupos: isRevizaMode ? CFG_GRUPOS : CFG_GRUPOS_ATENVO };
 const ehRotaConfig = (pathname: string) => ALFA && (/^\/config(\/|$)/.test(pathname) || (!isRevizaMode && /^\/(integracoes|ia)(\/|$)/.test(pathname)));
 // Reviza: Cobranças vem primeiro — é o início de quem tem os dois ambientes (o coração da Reviza)
-// ÁREA DA ALLANA no Atenvo (dono 18/12, "que nem tá na Reviza"): a terceira área, só do administrador (lib/areaAllana.ts)
+// ÁREA DA ALLANA no Atenvo (dono 18/12, "que nem tá na Reviza"): a terceira área, do administrador (lib/areaAllana.ts).
+// Revisão 18/12: o supervisor (gestor) também vê as telas do Atenvo (Visão geral, Pessoas, Saldo, Previsão: rota null);
+// as telas dela (quadro) seguem só do administrador.
 const TEM_ALLANA = !isRevizaMode && temRecurso('allana');
-const MOD_ALLANA: Modulo = { id: 'allana', rotulo: 'Allana', home: '/allana', grupos: GRUPOS_ALLANA.map((g) => ({ rotulo: g.rotulo, itens: g.itens.map((i) => ({ slug: i.slug, rotulo: i.rotulo, admin: true })) })) };
+const MOD_ALLANA: Modulo = { id: 'allana', rotulo: 'Allana', home: '/allana', grupos: GRUPOS_ALLANA.map((g) => ({ rotulo: g.rotulo, itens: g.itens.map((i) => ({ slug: i.slug, rotulo: i.rotulo, admin: true, gestor: i.rota == null })) })) };
 const MODULOS: Modulo[] = isRevizaMode ? [MOD_COBRANCAS, MOD_ATENDIMENTO, MOD_CONFIG] : [MOD_ATENDIMENTO, ...(TEM_ALLANA ? [MOD_ALLANA] : []), MOD_CONFIG];   // 28/11: no Atenvo, Atendimento + Configurações (a Cobrança fica para depois)
 /* o nome da página na trilha do topo ("Cobranças / Painel"): o do item do menu (o da instância ganha) */
 const TITULOS_PAGINA: Record<string, string> = {
@@ -1066,6 +1068,8 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const papel = currentOrg ? (PAPEL_ROTULO[currentOrg.role] ?? currentOrg.role) : '—';
   const org = currentOrg?.name ?? 'ALFA GROUP';
   const admin = !currentOrg || currentOrg.role === 'admin';
+  // supervisor no Atenvo: entra na área da Allana (só as telas do Atenvo)
+  const gestorAllana = !isRevizaMode && currentOrg?.role === 'gestor';
   // Reviza: papel real decide quem vê o Financeiro (comercial não vê; fora da instância, todos);
   // papel "cadastro" só vê a tela Novos
   // Avisos do administrativo: contador de não lidos no item do menu (reviza real; demo usa a persona)
@@ -1092,7 +1096,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   const filtrarItensNav = (itens: ItemNav[]) => itens
     // a IA agora é da Allana (lib/naAllana.ts)
     .filter((i) => !telaDaAllana('/' + i.slug))
-    .filter((i) => !i.admin || admin)
+    .filter((i) => !i.admin || admin || (!!i.gestor && gestorAllana))
     .filter((i) => !i.fila || acessoFila === true)
     .filter((i) => !(gestorBomDia && ESCONDIDO_DO_GESTOR.has(i.slug)))
     .filter((i) => areaLiberada(areasSessao, i.slug))
@@ -1139,7 +1143,7 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
     // Configurações é de todos (cada um vê nela o que é seu; o resto é só do administrador)
     // (se nesta instalação não sobra nada dela para a pessoa — ver config/recursos.ts —, o ambiente nem aparece)
     ? (ambientesSessao ? MODULOS.filter((m) => (m.id === 'configuracoes' ? m.grupos.some((g) => filtrarItensNav(g.itens).length > 0) : (ambientesSessao as string[]).includes(m.id))) : MODULOS.filter((m) => m.id === moduloAtivo))
-    : MODULOS.filter((m) => m.id !== 'allana' || admin);
+    : MODULOS.filter((m) => m.id !== 'allana' || admin || gestorAllana);
   // ambiente da rota que a pessoa NÃO tem → vai pro primeiro que ela tem (ex.: atendente que caiu em /cobrancas)
   const rotaInicio = CAPSULA && ehRotaInicio(location.pathname);
   const foraDoAmbiente = isRevizaMode && !!ambientesSessao && moduloAtivo !== 'configuracoes' && !(ambientesSessao as string[]).includes(moduloAtivo);
@@ -1352,11 +1356,11 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
   // entra na área dela. Quem não é administrador só abre o balão (a área é do administrador, como na Reviza).
   const allanaNoCanto = CAPSULA && (admin || !isRevizaMode) && !acessoCarregando && temRecurso('allana') && temAtendimentoAmb;
   const allanaNaBarra = allanaNoCanto && !isRevizaMode ? {
-    rota: admin && TEM_ALLANA ? '/allana' : null, n: allanaN, aberto: allanaAberto, ativo: moduloAtivo === 'allana',
+    rota: (admin || gestorAllana) && TEM_ALLANA ? '/allana' : null, n: allanaN, aberto: allanaAberto, ativo: moduloAtivo === 'allana',
     aoAbrir: () => {
       if (allanaAberto) { setAllanaAberto(false); return; }
       setAllanaAberto(true);
-      if (admin && TEM_ALLANA && moduloAtivo !== 'allana') navigate('/allana');
+      if ((admin || gestorAllana) && TEM_ALLANA && moduloAtivo !== 'allana') navigate('/allana');
     },
   } : null;
   const allanaAlta = /^\/(whatsapp|pos-venda|chat-equipe|cobrancas\/conversas)(\/|$)/.test(location.pathname);

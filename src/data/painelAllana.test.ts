@@ -43,8 +43,9 @@ describe('contas', () => {
     expect(comparecimento({ veio: 0, faltou: 0 })).toBeNull();
   });
   it('funil: cada passo contra o anterior; fecharam contra os qualificados', () => {
-    const p = passosFunil({ atendidos: 1120, responderam: 729, qualificados: 206, visitaMarcada: 38, vieram: 7, fecharam: 23 });
-    expect(p.map((x) => x.doAnterior)).toEqual([null, 65, 28, 18, 18, 11]);
+    // vieram conta só contra as visitas que JÁ aconteceram (visitaPassou), não contra as marcadas para depois
+    const p = passosFunil({ atendidos: 1120, responderam: 729, qualificados: 206, visitaMarcada: 50, visitaPassou: 38, vieram: 7, fecharam: 23, naoElegiveis: 0, conversando: 0, pararam: 0 });
+    expect(p.map((x) => x.doAnterior)).toEqual([null, 65, 28, 24, 18, 11]);
     expect(p[5].rotuloBase).toBe('dos qualificados');
     expect(p[2].doTotal).toBe(18);
   });
@@ -79,7 +80,7 @@ describe('demonstração', () => {
     expect(f.qualificados).toBeGreaterThanOrEqual(f.visitaMarcada);
     expect(f.visitaMarcada).toBeGreaterThanOrEqual(f.vieram);
     expect(f.qualificados).toBeGreaterThanOrEqual(f.fecharam);
-    expect(d.anterior).toEqual({ de: '2026-12-05', ate: '2026-12-11' });
+    expect(d.anterior).toMatchObject({ de: '2026-12-05', ate: '2026-12-11', completo: true });
     expect(d.totais.chamados_responderam).toBeLessThanOrEqual(d.totais.chamados);
   });
 });

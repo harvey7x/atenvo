@@ -1,8 +1,9 @@
 /* ============================================================================
    A LEITURA AUTOMÁTICA DOS NÚMEROS DA ALLANA (dono 18/12: "algo… inteligente").
-   Frases curtas calculadas dos próprios números do período — SEM IA e sem gastar nada: onde está a maior perda do
-   funil, quantos faltaram à visita, o dia com mais fechamentos, se o custo por fechamento subiu ou caiu, se o saldo
-   está acabando, ligações não atendidas, quem voltou depois de chamado e repasses por falha.
+   Frases curtas calculadas dos próprios números do período (contas simples, nada é gerado): quem parou de responder,
+   faltas e visitas sem presença marcada, ligações que passaram da hora, o dia com mais fechamentos, o custo por
+   fechamento (só com base suficiente e período anterior comparável), o saldo acabando, ligações não atendidas, quem
+   voltou depois de chamado e repasses por falha.
    Cada frase pode abrir a lista das pessoas (filtro) ou outra tela (ir). A ordem: o que pede ação primeiro.
    ============================================================================ */
 import { comparecimento, diaCurto, fmt, pct, type ResultadosAllana } from './painelAllana';
@@ -14,14 +15,14 @@ export interface Leitura { chave: string; tom: TomLeitura; icone: IconeLeitura; 
 
 export interface EntradaLeitura {
   r: ResultadosAllana;
-  /** gasto do período e do período anterior (extrato do saldo); null = sem dado */
-  custo?: { atual: number | null; anterior: number | null };
+  /** gasto do período e do período anterior (extrato do saldo); null = sem dado. comparavel = os dois lados com dias
+   *  inteiros e o anterior já com a Allana (senão não compara o custo por fechamento) */
+  custo?: { atual: number | null; anterior: number | null; comparavel?: boolean };
   /** previsão do saldo (pelo gasto real); só entra o aviso de saldo acabando */
   previsao?: Previsao | null;
 }
 
 const PESO: Record<TomLeitura, number> = { alerta: 0, ruim: 1, info: 2, bom: 3 };
-const minusc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 export function lerNumeros({ r, custo, previsao }: EntradaLeitura, max = 6): Leitura[] {
   const t = r.totais;
@@ -30,28 +31,24 @@ export function lerNumeros({ r, custo, previsao }: EntradaLeitura, max = 6): Lei
   const out: Leitura[] = [];
 
   // 1. o saldo acabando (pela previsão realista)
-  if (previsao && !previsao.semBase && previsao.acabaEm) {
+  if (previsao && !previsao.semBase && !previsao.saldoDesconhecido && previsao.acabaEm) {
     const { dia, emDias } = previsao.acabaEm;
-    const falta = previsao.fimDoMes.falta;
+    const falta = previsao.fimDoMes.falta ?? 0;
     const recarga = falta > 0 ? ` Para chegar a ${diaCurto(previsao.fimDoMes.dia)}, faltam ${brl(falta)}.` : '';
     if (emDias === 0) out.push({ chave: 'saldo', tom: 'alerta', icone: 'carteira', titulo: 'O saldo não cobre o resto de hoje', texto: `No ritmo real, a Allana para de atender ainda hoje.${recarga}`, ir: '/allana/previsao' });
     else if (emDias <= 3) out.push({ chave: 'saldo', tom: 'alerta', icone: 'carteira', titulo: `O saldo acaba em ${emDias} ${emDias === 1 ? 'dia' : 'dias'}`, texto: `No ritmo real, acaba ${diaDaSemana(dia)} (${diaCurto(dia)}).${recarga}`, ir: '/allana/previsao' });
     else if (emDias <= 7) out.push({ chave: 'saldo', tom: 'info', icone: 'carteira', titulo: `O saldo dura até ${diaCurto(dia)}`, texto: `${emDias} dias no ritmo real.${recarga}`, ir: '/allana/previsao' });
   }
 
-  // 2. a maior perda do funil (só onde a base tem gente suficiente para não enganar). Visita → vieram fica de fora:
-  //    visita marcada para depois ainda não aconteceu; o comparecimento (vieram ÷ com presença marcada) vem no item 3.
-  const trechos: { de: string; para: string; base: number; n: number; filtro: Filtro }[] = [
-    { de: 'Atendidos', para: 'Responderam', base: f.atendidos, n: f.responderam, filtro: 'atendidos' },
-    { de: 'Responderam', para: 'Qualificados', base: f.responderam, n: f.qualificados, filtro: 'responderam' },
-  ];
-  const perdas = trechos.filter((x) => x.base >= 5).map((x) => ({ ...x, perda: Math.round((1 - Math.min(x.n, x.base) / x.base) * 100) }));
-  const pior = perdas.sort((a, b) => b.perda - a.perda)[0];
-  if (pior && pior.perda > 0) {
+  // 2. quem parou de responder antes de terminar (a perda de verdade). Não elegível é a triagem funcionando e quem
+  //    ainda está conversando (mensagem nas últimas 24 h) não é perda: os dois ficam fora.
+  if (f.responderam >= 5 && f.pararam >= 5) {
+    const p = pct(f.pararam, f.responderam) ?? 0;
     out.push({
-      chave: 'funil', tom: pior.perda >= 60 ? 'ruim' : 'info', icone: 'funil',
-      titulo: `Maior perda: entre ${minusc(pior.de)} e ${minusc(pior.para)} (${pior.perda}%)`,
-      texto: `${fmt(pior.base - Math.min(pior.n, pior.base))} de ${fmt(pior.base)} clientes não passaram desse ponto.`, filtro: pior.filtro,
+      chave: 'funil', tom: p >= 30 ? 'ruim' : 'info', icone: 'funil',
+      titulo: `${fmt(f.pararam)} clientes pararam de responder antes de terminar o atendimento`,
+      texto: `De ${fmt(f.responderam)} que responderam: ${fmt(f.qualificados)} qualificados, ${fmt(f.naoElegiveis)} não elegíveis, ${fmt(f.conversando)} ainda conversando.`,
+      filtro: 'pararam',
     });
   }
 
@@ -72,7 +69,14 @@ export function lerNumeros({ r, custo, previsao }: EntradaLeitura, max = 6): Lei
     out.push({
       chave: 'sem-presenca', tom: 'alerta', icone: 'calendario',
       titulo: `${fmt(t.visita_sem_registro)} ${t.visita_sem_registro === 1 ? 'visita já passou' : 'visitas já passaram'} sem presença marcada`,
-      texto: 'Marque na Agenda se o cliente veio ou faltou; sem isso o comparecimento fica incompleto.', filtro: 'visita',
+      texto: 'Marque em Presenciais se o cliente veio ou faltou; sem isso o comparecimento fica incompleto.', ir: '/presenciais',
+    });
+  }
+  if (t.ligacao_atrasada > 0) {
+    out.push({
+      chave: 'ligacao-atrasada', tom: 'alerta', icone: 'telefone',
+      titulo: `${fmt(t.ligacao_atrasada)} ${t.ligacao_atrasada === 1 ? 'ligação passou' : 'ligações passaram'} da hora sem resultado`,
+      texto: 'A hora combinada com o cliente passou há mais de 30 minutos e ninguém marcou se ligou. Marque na tela Ligações.', ir: '/agenda',
     });
   }
 
@@ -90,9 +94,11 @@ export function lerNumeros({ r, custo, previsao }: EntradaLeitura, max = 6): Lei
   }
 
   // 5. custo por fechamento: subiu ou caiu
+  //    a variação só com base de verdade (5 fechamentos ou mais nos dois períodos) e com o anterior comparável
   if (custo?.atual != null && custo.atual > 0) {
     const agora = t.fechou > 0 ? custo.atual / t.fechou : null;
-    const antes = custo.anterior != null && custo.anterior > 0 && ta.fechou > 0 ? custo.anterior / ta.fechou : null;
+    const comparar = !!custo.comparavel && r.anterior.completo && t.fechou >= 5 && ta.fechou >= 5;
+    const antes = comparar && custo.anterior != null && custo.anterior > 0 ? custo.anterior / ta.fechou : null;
     if (agora != null && antes != null) {
       const v = Math.round(((agora - antes) / antes) * 100);
       out.push({
@@ -114,13 +120,14 @@ export function lerNumeros({ r, custo, previsao }: EntradaLeitura, max = 6): Lei
     out.push({ chave: 'ligacoes', tom: 'ruim', icone: 'telefone', titulo: `${100 - atendeu}% das ligações não foram atendidas`, texto: `${fmt(t.ligacao_nao_atendeu)} de ${fmt(comResultado)} ligações com resultado.`, filtro: 'ligacao' });
   }
 
-  // 7. quem voltou depois de chamado
+  // 7. quem respondeu depois de chamado (a taxa só com quem já teve as 24 h para responder)
   if (t.chamados > 0 && t.chamados_responderam > 0) {
-    const p = pct(t.chamados_responderam, t.chamados) ?? 0;
+    const p = pct(t.chamados_fim24_resp, t.chamados_fim24);
     out.push({
-      chave: 'recuperados', tom: p >= 30 ? 'bom' : 'info', icone: 'repete',
-      titulo: `Chamar de novo trouxe ${fmt(t.chamados_responderam)} ${t.chamados_responderam === 1 ? 'cliente' : 'clientes'} de volta`,
-      texto: `${p}% dos ${fmt(t.chamados)} chamados responderam; ${fmt(t.chamados_avancaram)} avançaram.`, filtro: 'recuperados',
+      chave: 'recuperados', tom: p != null && p >= 30 ? 'bom' : 'info', icone: 'repete',
+      titulo: `${fmt(t.chamados_responderam)} ${t.chamados_responderam === 1 ? 'cliente respondeu' : 'clientes responderam'} depois de chamados de novo`,
+      texto: `${p == null ? 'Ainda ninguém completou as 24 h para responder' : `${p}% dos ${fmt(t.chamados_fim24)} chamados há mais de 24 h responderam`}; ${fmt(t.chamados_avancaram)} avançaram (repassados, visita ou ligação).`,
+      filtro: 'recuperados',
     });
   }
 

@@ -12,14 +12,14 @@ function periodo(totais: Record<string, number>, funil: Record<string, number> =
 }
 
 describe('leitura automática', () => {
-  it('acha a maior perda do funil (só onde a base tem 5 clientes ou mais)', () => {
-    const r = periodo({ falou: 100 }, { atendidos: 100, responderam: 80, qualificados: 20, visita_marcada: 4, vieram: 0 });
+  it('a perda de verdade: quem parou de responder (não elegível e quem ainda conversa ficam fora)', () => {
+    const r = periodo({ falou: 100 }, { atendidos: 100, responderam: 80, qualificados: 20, visita_marcada: 4, vieram: 0, nao_elegiveis: 25, conversando: 10, pararam: 25 });
     const l = lerNumeros({ r });
     const funil = l.find((x) => x.chave === 'funil')!;
-    expect(funil.titulo).toBe('Maior perda: entre responderam e qualificados (75%)');
-    expect(funil.texto).toBe('60 de 80 clientes não passaram desse ponto.');
+    expect(funil.titulo).toBe('25 clientes pararam de responder antes de terminar o atendimento');
+    expect(funil.texto).toBe('De 80 que responderam: 20 qualificados, 25 não elegíveis, 10 ainda conversando.');
     expect(funil.tom).toBe('ruim');
-    expect(funil.filtro).toBe('responderam');
+    expect(funil.filtro).toBe('pararam');
   });
 
   it('comparecimento abaixo de 50% vira alerta de faltas; visita sem presença marcada pede ação', () => {
@@ -34,11 +34,13 @@ describe('leitura automática', () => {
 
   it('dia com mais fechamentos e custo por fechamento que caiu', () => {
     const dias = ['2026-12-16', '2026-12-17', '2026-12-18'].map((dia, i) => ({ dia, fechados: [1, 4, 2][i] }));
-    const r = periodo({ fechou: 7, falou: 50 }, {}, dias, { fechou: 4 });
-    const l = lerNumeros({ r, custo: { atual: 70, anterior: 60 } });
+    const r = periodo({ fechou: 7, falou: 50 }, {}, dias, { fechou: 5 });
+    // sem "comparavel" (o período inclui hoje) não compara: só diz quanto custou
+    expect(lerNumeros({ r, custo: { atual: 70, anterior: 75 } }).find((x) => x.chave === 'custo-fechamento')?.titulo).toMatch(/^Cada fechamento custou R\$\s10,00$/);
+    const l = lerNumeros({ r, custo: { atual: 70, anterior: 75, comparavel: true } });
     expect(l.find((x) => x.chave === 'melhor-dia')?.titulo).toBe('Dia com mais fechamentos: quinta, 17/dez');
     const c = l.find((x) => x.chave === 'custo-fechamento')!;
-    // agora 70/7 = R$ 10; antes 60/4 = R$ 15 → caiu 33%
+    // agora 70/7 = R$ 10; antes 75/5 = R$ 15 → caiu 33%
     expect(c.titulo).toBe('Custo por fechamento caiu 33%');
     expect(c.tom).toBe('bom');
   });

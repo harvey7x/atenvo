@@ -1,7 +1,11 @@
 /* CLIENTE NOVO (dono 16/12: "sem voz, só uma notificação em cima da Allana falando que tem cliente novo, senão atrapalha").
    Pequena, muda e só para o atendente da conversa. Um cliente: o clique abre a conversa. Vários: abre a lista no ícone.
-   Fechar só esconde a notificação neste aparelho; o cliente segue no número e na lista até a pessoa abrir ou responder. */
-import { useState } from 'react';
+   Fechar só esconde a notificação neste aparelho; o cliente segue no número e na lista até a pessoa abrir ou responder.
+   18/12 (revisão): ela some sozinha depois de alguns segundos (cobria o começo da tela); volta quando chega cliente novo.
+   O cliente continua no número do ícone e na lista. */
+import { useEffect, useState } from 'react';
+
+const SOME_MS = 9_000;
 import type { AvisoAllana } from '@/data/allanaDia';
 
 const CHAVE = 'atenvo.allana.avisos.fechados';
@@ -10,7 +14,15 @@ const ler = (): string[] => { try { const v = JSON.parse(localStorage.getItem(CH
 export function AllanaPassagem({ avisos, abrirCliente, abrirLista }: { avisos: AvisoAllana[]; abrirCliente: (a: AvisoAllana) => void; abrirLista: () => void }) {
   const [fechados, setFechados] = useState(ler);
   const novos = avisos.filter((a) => !fechados.includes(a.id));
-  if (!novos.length) return null;
+  // some sozinha: guarda quais clientes já foram mostrados nesta tela; cliente novo faz aparecer de novo
+  const chave = novos.map((a) => a.id).join(',');
+  const [sumiu, setSumiu] = useState('');
+  useEffect(() => {
+    if (!chave) return;
+    const t = window.setTimeout(() => setSumiu(chave), SOME_MS);
+    return () => window.clearTimeout(t);
+  }, [chave]);
+  if (!novos.length || sumiu === chave) return null;
   const ultimo = novos[novos.length - 1];
   const fechar = () => {
     const l = [...fechados, ...novos.map((a) => a.id)].slice(-200);

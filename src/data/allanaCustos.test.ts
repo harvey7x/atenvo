@@ -6,7 +6,7 @@ import {
 } from './allanaCustos';
 import { CHAVES_TOTAIS, type Totais } from './painelAllana';
 
-const p = (x: Partial<Pessoa>): Pessoa => ({ id: 'x', tipos: [], dela: 0, cliente: 0, equipeMsgs: 0, custo: 0, cobrancas: 0, ...x });
+const p = (x: Partial<Pessoa>): Pessoa => ({ id: 'x', tipos: [], dela: 0, cliente: 0, equipeMsgs: 0, custo: 0, cobrancas: 0, allanaAtiva: false, ...x });
 
 describe('pessoas', () => {
   it('normaliza a resposta crua sem quebrar com campo ausente', () => {
@@ -33,9 +33,20 @@ describe('pessoas', () => {
     expect(passaBusca(x, 'document')).toBe(true);
     expect(passaBusca(x, 'maria')).toBe(false);
     expect(passaBusca(x, '')).toBe(true);
+    // número colado inteiro compara os 4 últimos; número que não bate não cai no nome
+    expect(passaBusca(x, '(51) 99876-1234')).toBe(true);
+    expect(passaBusca(x, '5678')).toBe(false);
+  });
+  it('filtros novos: pararam, ligação atrasada; "só custo" não pega quem veio ou fechou', () => {
+    const ps = [p({ id: '1', tipos: ['falou', 'respondeu', 'parou'] }), p({ id: '2', tipos: ['ligacao_atrasada'] }),
+      p({ id: '3', tipos: ['veio'], custo: 0.3 }), p({ id: '4', tipos: [], custo: 0.2 })];
+    expect(contarFiltro(ps, 'pararam')).toBe(1);
+    expect(contarFiltro(ps, 'ligacao_atrasada')).toBe(1);
+    expect(contarFiltro(ps, 'so_custo')).toBe(1);
   });
   it('ordena por recente, custo ou mensagens', () => {
-    const ps = [p({ id: 'a', ult: '2026-12-18T10:00:00Z', custo: 1, dela: 1 }), p({ id: 'b', ult: '2026-12-18T12:00:00Z', custo: 0.1, dela: 9 }), p({ id: 'c', ult: '2026-12-17T12:00:00Z', custo: 3 })];
+    // recentes = a última mensagem da conversa (ultMsg); sem ela, o último evento
+    const ps = [p({ id: 'a', ult: '2026-12-18T13:00:00Z', ultMsg: '2026-12-18T10:00:00Z', custo: 1, dela: 1 }), p({ id: 'b', ult: '2026-12-18T12:00:00Z', custo: 0.1, dela: 9 }), p({ id: 'c', ult: '2026-12-17T12:00:00Z', custo: 3 })];
     expect(filtrarPessoas(ps, 'todos', '', 'recentes').map((x) => x.id)).toEqual(['b', 'a', 'c']);
     expect(filtrarPessoas(ps, 'todos', '', 'custo').map((x) => x.id)).toEqual(['c', 'a', 'b']);
     expect(filtrarPessoas(ps, 'todos', '', 'mensagens')[0].id).toBe('b');
@@ -68,19 +79,20 @@ describe('custo', () => {
   });
 });
 
-/* uma semana real resumida: seg a sex R$ 60 (R$ 10 de reativação), sábado R$ 30, sem domingo; hoje (sex) R$ 20 até agora */
+/* uma semana real resumida: seg a sex R$ 60 (R$ 10 de reativação), sábado R$ 30, sem domingo; hoje (sex) R$ 20 até agora.
+   11/12 é o 1º dia (começou no meio do dia: R$ 5) e fica fora da média */
 function semana(): Gastos {
-  const dias = ['2026-12-12', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'].map((dia) => {
+  const dias = ['2026-12-11', '2026-12-12', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'].map((dia) => {
     const sab = dia === '2026-12-12';
     const hoje = dia === '2026-12-18';
-    const total = hoje ? 20 : sab ? 30 : 60;
+    const total = dia === '2026-12-11' ? 5 : hoje ? 20 : sab ? 30 : 60;
     return { dia, total, comCliente: total, clientes: 100, recarga: 0,
       motivos: hoje ? { 'Clientes sem resposta que a IA assumiu': 20 } : sab ? { 'Clientes sem resposta que a IA assumiu': 30 }
         : { 'Clientes sem resposta que a IA assumiu': 50, 'Reativação de clientes parados': 10 } };
   });
-  (dias[1].motivos as Record<string, number>)['Montagem e testes do agente'] = 15; dias[1].total += 15;
+  (dias[2].motivos as Record<string, number>)['Montagem e testes do agente'] = 15; dias[2].total += 15;
   return normalizarGastos({
-    hoje: '2026-12-18', desde: '2026-12-12', saldo: 100,
+    hoje: '2026-12-18', desde: '2026-12-11', saldo: 100,
     dias: dias.map((d) => ({ dia: d.dia, total: d.total, com_cliente: d.comCliente, clientes: d.clientes, recarga: 0, motivos: d.motivos })),
     motivos: { '7': [{ motivo: 'Reativação de clientes parados', valor: 40, cobrancas: 100, clientes_com_gasto: 100, acionados: 100, responderam: 60 }] },
     fila: [{ tipo: 'retomada', pendentes: 30, enviadas_7d: 60 }, { tipo: 'assumir', pendentes: 0, enviadas_7d: 500 }],
@@ -98,6 +110,24 @@ describe('previsão', () => {
     expect(p.base.testes).toBe(15);
     expect(p.frase).toMatch(/gasto real de 5 dias/);
     expect(p.frase).toMatch(/domingo ainda sem dado/);
+    expect(p.base.fora.map((x) => x.dia)).toEqual(['2026-12-11']);   // o 1º dia, parcial
+  });
+  it('o dia em que o saldo zerou (e o seguinte) fica fora da média', () => {
+    const g = semana();
+    // saldo de agora 0,50: de trás para frente, 17/12 terminou com R$ 20,50 e 16/12 com 80,50… nenhum zerou
+    expect(prever(g, 0.5).base.fora.map((x) => x.dia)).toEqual(['2026-12-11']);
+    // com recarga de R$ 100 hoje (meio-dia) e saldo 80: 17/12 terminou em 0 → 17/12 fica fora da média
+    g.movimentos = [{ em: '2026-12-18T15:00:00Z', tipo: 'recarga', valor: 100 }];
+    const p = prever(g, 80);
+    expect(p.base.fora.map((x) => x.dia)).toContain('2026-12-17');
+    expect(p.base.dias).not.toContain('2026-12-17');
+  });
+  it('saldo nulo não vira zero: previsão sem "acaba hoje" e sem "falta recarregar"', () => {
+    const g = semana(); g.saldo = null;   // nem o saldo de agora nem o do extrato
+    const p = prever(g, null);
+    expect(p.saldoDesconhecido).toBe(true);
+    expect(p.fimDoMes.falta).toBeNull();
+    expect(p.acabaEm).toBeNull();
   });
   it('a fila: custo real por cliente × clientes esperando, no ritmo real, só até acabar', () => {
     const p = prever(semana(), 100);
@@ -105,7 +135,7 @@ describe('previsão', () => {
     expect(f.custoCliente).toBeCloseTo(0.4, 5);       // R$ 40 ÷ 100 clientes chamados
     expect(f.porDia).toBeCloseTo(10, 5);             // 60 em 6 dias de fila na semana
     expect(f.total).toBeCloseTo(12, 5);              // 30 × 0,40
-    expect(f.diasParaAcabar).toBe(3);
+    expect(f.diasParaAcabar).toBe(4);                // sex 20, sáb 10, dom não roda, seg 0: 4 dias do calendário
     expect(p.fila.find((x) => x.tipo === 'assumir')).toBeUndefined();
   });
   it('hoje conta só o que falta do dia típico; o saldo acaba no dia certo', () => {
@@ -121,7 +151,8 @@ describe('previsão', () => {
     const p = prever(semana(), 100);
     expect(p.fimDoMes.dia).toBe('2026-12-31');
     expect(p.fimDoMes.precisa).toBeGreaterThan(p.mes30 * 0.3);
-    expect(p.fimDoMes.falta).toBeCloseTo(p.fimDoMes.precisa - 100, 5);
+    expect(p.fimDoMes.falta!).toBeCloseTo(p.fimDoMes.precisa - 100, 5);
+    expect(p.recarga30!).toBeGreaterThan(0);
   });
   it('sem nenhum dia completo, não inventa número', () => {
     const g = semana();

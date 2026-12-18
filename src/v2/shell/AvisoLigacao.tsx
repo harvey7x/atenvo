@@ -1,7 +1,9 @@
 /* HORA DE LIGAR (dono 16/12: "quando a pessoa fica sem ligar… aparece um aviso ali no sistema falando para a pessoa ligar"). Fica no alto
    de qualquer tela, sem voz, só para quem é o dono da ligação, até ele marcar o resultado. Passou de 10 minutos, entra a frase do grupo
-   (texto do dono; é só o aviso, nada é enviado ao grupo). "Agora não" some por 10 minutos. Na tela Ligações não aparece: lá já está em destaque. */
-import { useEffect, useState } from 'react';
+   (texto do dono; é só o aviso, nada é enviado ao grupo). "Agora não" some por 10 minutos. Na tela Ligações não aparece: lá já está em destaque.
+   18/12 (revisão): a faixa fica no alto do CONTEÚDO (não mais por cima da busca, do saldo e do Recarregar) e o conteúdo
+   desce a altura dela enquanto ela aparece (--avl-h no <html>). Regras e botões iguais. */
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { diaSP, horaSP } from '@/data/agenda';
 import { aPartirDoInicio, AVISO_FORTE_MIN, AVISO_GRUPO, foneBR, janelaDoDia, LIGACOES_REAL, linkTel, minutosAte, noExpediente, paraAvisar, useLigacoes, useResultadoLigacao } from '@/data/ligacoes';
@@ -21,12 +23,39 @@ export function AvisoLigacao({ oculto }: { oculto: boolean }) {
 
   const lista = paraAvisar(aPartirDoInicio(data?.ligacoes ?? []), agora, adiadas);
   const l = lista[0];
-  if (oculto || !l || /^\/agenda\/?$/.test(pathname) || (LIGACOES_REAL && !noExpediente(agora))) return null;
+  const mostra = !(oculto || !l || /^\/agenda\/?$/.test(pathname) || (LIGACOES_REAL && !noExpediente(agora)));
+  const caixa = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!mostra) return;
+    const raiz = document.documentElement;
+    const palco = document.querySelector<HTMLElement>('.v2 .palco');
+    const pos = () => {
+      const r = palco?.getBoundingClientRect();
+      if (r && r.width) {
+        raiz.style.setProperty('--avl-top', `${Math.round(r.top + 6)}px`);
+        raiz.style.setProperty('--avl-x', `${Math.round(r.left + r.width / 2)}px`);
+        raiz.style.setProperty('--avl-max', `${Math.round(Math.max(280, Math.min(980, r.width - 24)))}px`);
+      }
+      const el = caixa.current;
+      if (el) raiz.style.setProperty('--avl-h', `${Math.ceil(el.getBoundingClientRect().height) + 12}px`);
+    };
+    pos();
+    raiz.setAttribute('data-avl', '');
+    const ro = new ResizeObserver(pos);
+    if (caixa.current) ro.observe(caixa.current);
+    if (palco) ro.observe(palco);
+    window.addEventListener('resize', pos);
+    return () => {
+      ro.disconnect(); window.removeEventListener('resize', pos); raiz.removeAttribute('data-avl');
+      for (const k of ['--avl-top', '--avl-x', '--avl-max', '--avl-h']) raiz.style.removeProperty(k);
+    };
+  }, [mostra]);
+  if (!mostra || !l) return null;
   const atraso = -minutosAte(l.quando, agora);
   const forte = atraso >= AVISO_FORTE_MIN;
   const dar = (resultado: 'realizada' | 'nao_atendeu') => marcar.mutate({ origem: l.origem, id: l.id, resultado });
   return (
-    <section className="avl" data-forte={forte || undefined} role="alert" aria-label="Hora de ligar">
+    <section ref={caixa} className="avl" data-forte={forte || undefined} role="alert" aria-label="Hora de ligar">
       <div className="avl-txt">
         <span>
           <b>{forte ? `Você ainda não ligou para ${l.cliente}` : `Está na hora de ligar para ${l.cliente}`}</b>
