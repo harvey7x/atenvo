@@ -1,7 +1,7 @@
 /* A ÁREA DA ALLANA DENTRO DO ATENVO (dono 18/12: "quero que tenha um local da Allana dentro do Atenvo, que nem tá na
    Reviza"). Mesmo desenho da Reviza (reviza-sist/wt-formato/src/v2/lib/areaAllana.ts): a barra, a logo e as cores são do
    Atenvo; o miolo são as telas de verdade da Allana, num quadro (pages/AreaAllana.tsx). Aqui fica o mapa:
-   endereço no Atenvo → tela na Allana. A "Visão geral" é do próprio Atenvo (pages/PainelAllana.tsx): rota null.
+   endereço no Atenvo → tela na Allana. Rota null = tela do próprio Atenvo (Visão geral, Saldo e consumo, Previsão).
    Sem planos: a empresa só coloca saldo. Os números que ela atende seguem na ponte (allana_ponte_config). */
 export type TelaAllana = { slug: string; rotulo: string; rota: string | null };
 export const GRUPOS_ALLANA: { rotulo: string; itens: TelaAllana[] }[] = [
@@ -23,8 +23,11 @@ export const GRUPOS_ALLANA: { rotulo: string; itens: TelaAllana[] }[] = [
     { slug: 'allana/qualidade', rotulo: 'Qualidade', rota: '/qualidade' },
   ] },
   { rotulo: 'Saldo e gastos', itens: [
-    { slug: 'allana/saldo', rotulo: 'Saldo e recarga', rota: '/saldo' },
-    { slug: 'allana/previsao', rotulo: 'Previsão de gastos', rota: '/previsao' },
+    // 18/12 (dono: "o saldo: preciso saber o consumo correto"; "a previsão: realista"): consumo e previsão são do Atenvo,
+    // pelo extrato real (pages/SaldoAllana, pages/PrevisaoAllana); a recarga (Pix) continua sendo a tela da Allana.
+    { slug: 'allana/saldo', rotulo: 'Saldo e consumo', rota: null },
+    { slug: 'allana/previsao', rotulo: 'Previsão de gastos', rota: null },
+    { slug: 'allana/recarga', rotulo: 'Recarregar', rota: '/saldo' },
     { slug: 'allana/relatorios', rotulo: 'Relatórios', rota: '/relatorios' },
   ] },
 ];

@@ -121,7 +121,7 @@ const ARVORE: Secao[] = [
   { rotulo: 'Atendimento automático', itens: ['allana/respostas', 'allana/disparo', 'allana/remarketing', 'allana/automacoes', 'allana/avisos'] },
   { rotulo: 'Inteligência', itens: ['allana/inteligencia', 'allana/agentes',
     { pasta: 'al-treinar', rotulo: 'Treinar', icone: icPasta.treinar, filhos: ['allana/treinar', 'allana/testar', 'allana/qualidade'] }] },
-  { rotulo: 'Saldo e gastos', itens: ['allana/saldo', 'allana/previsao', 'allana/relatorios'] },
+  { rotulo: 'Saldo e gastos', itens: ['allana/saldo', 'allana/previsao', 'allana/recarga', 'allana/relatorios'] },
 ];
 type Entrada = { tipo: 'item'; item: ItemBarra } | { tipo: 'pasta'; id: string; rotulo: string; icone: ReactNode; filhos: ItemBarra[] };
 /** monta as seções da barra a partir dos itens que a pessoa tem (os grupos de sempre) */

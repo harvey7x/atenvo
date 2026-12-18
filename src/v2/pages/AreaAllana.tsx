@@ -14,6 +14,8 @@ import { codigoDeEntrada, useContaArea } from '../data/allanaArea';
 import './area-allana.css';
 
 const PainelAllana = lazy(() => import('./PainelAllana'));
+const SaldoAllana = lazy(() => import('./SaldoAllana'));
+const PrevisaoAllana = lazy(() => import('./PrevisaoAllana'));
 const ORIGEM = new URL(URL_ALLANA).origin;
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -96,7 +98,7 @@ export default function AreaAllana() {
   }, [aberta, montar, tentativa]);
 
   const irRecarregar = () => {
-    if (aberta) { if (loc.pathname !== '/allana/saldo') nav('/allana/saldo'); window.setTimeout(() => mandar('recarregar'), 80); } else { recarregar.current = true; nav('/allana/saldo'); }
+    if (aberta) { if (loc.pathname !== '/allana/recarga') nav('/allana/recarga'); window.setTimeout(() => mandar('recarregar'), 80); } else { recarregar.current = true; nav('/allana/recarga'); }
   };
   const semSaldo = conta.data?.estado === 'sem-saldo';
 
@@ -114,7 +116,7 @@ export default function AreaAllana() {
       {naPropria && (
         <div className="aal-propria">
           <Suspense fallback={<div className="aal-abrindo" role="status"><div><AllanaCarregando /><span>Carregando o painel…</span></div></div>}>
-            <PainelAllana />
+            {tela?.slug === 'allana/saldo' ? <SaldoAllana /> : tela?.slug === 'allana/previsao' ? <PrevisaoAllana saldoAgora={saldo} /> : <PainelAllana />}
           </Suspense>
         </div>
       )}

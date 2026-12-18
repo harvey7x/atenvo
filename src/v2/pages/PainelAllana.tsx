@@ -6,13 +6,15 @@
    cartões do Painel; títulos de coluna centralizados; palavras simples.
    Cada número conta CLIENTES (o mesmo cliente uma vez no período). As definições ficam no rodapé da tela.
    ============================================================================ */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CardVidro, EstadoErro, Segmentado, Skeleton } from '../components';
 import { CartaoMetrica, CartaoMetricaFixo, GradeMetricas, TituloBloco, diaDoBalao, type IconeMetrica, type SeriesPoint } from '../components/CartaoMetrica';
 import {
   comparecimento, diaCurto, fmt, fmtPct, hojeSP, intervalo, passosFunil, pct, rotuloPeriodo, somaDias, useResultadosAllana, variacao,
   type ChaveDia, type ChaveTotal, type Escolha, type ResultadosAllana, type Totais,
 } from '@/data/painelAllana';
+import { usePessoasAllana, type Filtro } from '@/data/allanaCustos';
+import { BlocoCusto, ListaPessoas } from './PessoasAllana';
 import './painelAllana.css';
 
 const CHAVE_ESCOLHA = 'atenvo-allana-resultados-periodo';
@@ -95,18 +97,31 @@ function BarrasDia({ r, hoje }: { r: ResultadosAllana; hoje: string }) {
 }
 
 /* ---- três números grandes lado a lado ---- */
-function Trio({ itens }: { itens: { rotulo: string; valor: string; sub?: ReactNode }[] }) {
+type Abrir = (f: Filtro) => void;
+/** o que abre a lista de clientes ao clicar (ou Enter/espaço) */
+type PropsClique = { role?: 'button'; tabIndex?: number; className?: string; title?: string; 'aria-label'?: string; onClick?: () => void; onKeyDown?: (e: KeyboardEvent) => void };
+function clicavel(abrir: Abrir | undefined, f: Filtro | undefined, rotulo: string): PropsClique {
+  if (!abrir || !f) return {};
+  return {
+    role: 'button', tabIndex: 0, className: 'ac-clicavel', title: `Ver a lista: ${rotulo}`, 'aria-label': `Ver a lista de clientes: ${rotulo}`,
+    onClick: () => abrir(f),
+    onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(f); } },
+  };
+}
+
+function Trio({ itens, abrir }: { itens: { rotulo: string; valor: string; sub?: ReactNode; filtro?: Filtro }[]; abrir?: Abrir }) {
   return (
     <dl className="pa-trio">
-      {itens.map((x) => (
-        <div key={x.rotulo}><dt>{x.rotulo}</dt><dd className="num">{x.valor}</dd>{x.sub && <p>{x.sub}</p>}</div>
-      ))}
+      {itens.map((x) => {
+        const c = clicavel(abrir, x.filtro, x.rotulo);
+        return <div key={x.rotulo} {...c}><dt>{x.rotulo}</dt><dd className="num">{x.valor}</dd>{x.sub && <p>{x.sub}</p>}</div>;
+      })}
     </dl>
   );
 }
 
 /* ---- follow-up e retomadas ---- */
-function Recuperacao({ r }: { r: ResultadosAllana }) {
+function Recuperacao({ r, abrir }: { r: ResultadosAllana; abrir: Abrir }) {
   const t = r.totais;
   const linhas: [string, string, ChaveTotal, ChaveTotal, ChaveTotal][] = [
     ['Retomadas', 'ela chamou cliente parado (fila de retomada, recuperação por ligação, quem faltou, pós-visita)', 'retomada', 'retomada_respondeu', 'retomada_avancou'],
@@ -114,10 +129,10 @@ function Recuperacao({ r }: { r: ResultadosAllana }) {
   ];
   return (
     <CardVidro sobe atraso={0.06} className="pa-sec">
-      <Trio itens={[
-        { rotulo: 'Clientes chamados', valor: fmt(t.chamados), sub: <Comparacao atual={t.chamados} anterior={r.totaisAnterior.chamados} /> },
-        { rotulo: 'Responderam', valor: fmt(t.chamados_responderam), sub: <>{fmtPct(pct(t.chamados_responderam, t.chamados))} dos chamados</> },
-        { rotulo: 'Avançaram', valor: fmt(t.chamados_avancaram), sub: <>{fmtPct(pct(t.chamados_avancaram, t.chamados))} dos chamados</> },
+      <Trio abrir={abrir} itens={[
+        { rotulo: 'Clientes chamados', valor: fmt(t.chamados), sub: <Comparacao atual={t.chamados} anterior={r.totaisAnterior.chamados} />, filtro: 'chamados' },
+        { rotulo: 'Responderam', valor: fmt(t.chamados_responderam), sub: <>{fmtPct(pct(t.chamados_responderam, t.chamados))} dos chamados</>, filtro: 'recuperados' },
+        { rotulo: 'Avançaram', valor: fmt(t.chamados_avancaram), sub: <>{fmtPct(pct(t.chamados_avancaram, t.chamados))} dos chamados</>, filtro: 'avancaram' },
       ]} />
       <table className="pa-tab">
         <thead><tr><th className="pa-c1">Como ela chamou</th><th>Chamados</th><th>Responderam</th><th>Avançaram</th></tr></thead>
@@ -155,14 +170,14 @@ function Empilhada({ partes, rotulo }: { partes: { n: number; cls: string; rotul
   );
 }
 
-function Visitas({ r }: { r: ResultadosAllana }) {
+function Visitas({ r, abrir }: { r: ResultadosAllana; abrir: Abrir }) {
   const t = r.totais;
   return (
     <CardVidro sobe atraso={0.08} className="pa-sec pa-meio">
       <h3 className="pa-sec-tit">Visitas no escritório</h3>
-      <Trio itens={[
-        { rotulo: 'Marcadas', valor: fmt(t.visita_marcada), sub: <Comparacao atual={t.visita_marcada} anterior={r.totaisAnterior.visita_marcada} /> },
-        { rotulo: 'Vieram', valor: fmt(t.veio), sub: <Comparacao atual={t.veio} anterior={r.totaisAnterior.veio} /> },
+      <Trio abrir={abrir} itens={[
+        { rotulo: 'Marcadas', valor: fmt(t.visita_marcada), sub: <Comparacao atual={t.visita_marcada} anterior={r.totaisAnterior.visita_marcada} />, filtro: 'visita' },
+        { rotulo: 'Vieram', valor: fmt(t.veio), sub: <Comparacao atual={t.veio} anterior={r.totaisAnterior.veio} />, filtro: 'vieram' },
         { rotulo: 'Comparecimento', valor: fmtPct(comparecimento(t)), sub: 'dos que tiveram a presença marcada' },
       ]} />
       <Empilhada rotulo="Visitas do período" partes={[
@@ -179,14 +194,14 @@ function Visitas({ r }: { r: ResultadosAllana }) {
   );
 }
 
-function Ligacoes({ r }: { r: ResultadosAllana }) {
+function Ligacoes({ r, abrir }: { r: ResultadosAllana; abrir: Abrir }) {
   const t = r.totais;
   return (
     <CardVidro sobe atraso={0.1} className="pa-sec pa-meio">
       <h3 className="pa-sec-tit">Ligações</h3>
-      <Trio itens={[
-        { rotulo: 'Marcadas', valor: fmt(t.ligacao_marcada), sub: <Comparacao atual={t.ligacao_marcada} anterior={r.totaisAnterior.ligacao_marcada} /> },
-        { rotulo: 'Feitas', valor: fmt(t.ligacao_feita), sub: <Comparacao atual={t.ligacao_feita} anterior={r.totaisAnterior.ligacao_feita} /> },
+      <Trio abrir={abrir} itens={[
+        { rotulo: 'Marcadas', valor: fmt(t.ligacao_marcada), sub: <Comparacao atual={t.ligacao_marcada} anterior={r.totaisAnterior.ligacao_marcada} />, filtro: 'ligacao' },
+        { rotulo: 'Feitas', valor: fmt(t.ligacao_feita), sub: <Comparacao atual={t.ligacao_feita} anterior={r.totaisAnterior.ligacao_feita} />, filtro: 'ligacao_feita' },
         { rotulo: 'Atenderam', valor: fmtPct(pct(t.ligacao_feita, t.ligacao_feita + t.ligacao_nao_atendeu)), sub: 'das ligações com resultado' },
       ]} />
       <Empilhada rotulo="Resultado das ligações" partes={[
@@ -210,6 +225,9 @@ const DEFINICOES: [string, string][] = [
   ['Fecharam', 'card em Fechado no período, de cliente que ela repassou, marcou visita ou ligação antes do fechamento.'],
   ['Não elegíveis', 'clientes que ela marcou como "não elegível".'],
   ['Esperando, que ela assumiu', 'clientes que escreveram e estavam sem resposta da equipe; ela assumiu e respondeu.'],
+  ['Gasto no período', 'tudo o que saiu do saldo da Allana nos dias do período, pelo extrato dela (conversas com clientes, conferência de qualidade, a Allana respondendo a equipe, avisos falados, montagem e testes). O Atenvo copia o extrato a cada 10 minutos.'],
+  ['Custo de cada cliente', 'o que a conversa do cliente gastou do saldo nos dias do período. A soma dos clientes mais o "sem cliente" dá o gasto do período.'],
+  ['Custo por resultado', 'o gasto do período inteiro dividido pelo número de clientes com aquele resultado (ex.: custo por visita marcada = gasto ÷ visitas marcadas).'],
   ['Período anterior', 'o mesmo número de dias logo antes do período escolhido. A Allana começou em 15/12.'],
 ];
 
@@ -225,6 +243,13 @@ export default function PainelAllana() {
   useEffect(() => { try { localStorage.setItem(CHAVE_ESCOLHA, escolha); } catch { /* aba privada */ } }, [escolha]);
   const { de, ate } = intervalo(escolha, hoje, pers);
   const q = useResultadosAllana(de, ate);
+  const qp = usePessoasAllana(de, ate);
+  const [filtro, setFiltro] = useState<Filtro>('todos');
+  const listaRef = useRef<HTMLDivElement>(null);
+  const abrir = useCallback((f: Filtro) => {
+    setFiltro(f);
+    window.requestAnimationFrame(() => { listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); listaRef.current?.focus({ preventScroll: true }); });
+  }, []);
   const r = q.data;   // enquanto troca o período, fica o anterior na tela (os cartões avisam)
   const trocando = q.isFetching && !!q.data && (q.data.periodo.de !== de || q.data.periodo.ate !== ate);
 
@@ -238,10 +263,13 @@ export default function PainelAllana() {
   const rotPeriodo = r ? rotuloPeriodo(r.periodo.de, r.periodo.ate, hoje) : '';
   const rotAnterior = r ? rotuloPeriodo(r.anterior.de, r.anterior.ate, hoje) : '';
 
-  const cartao = (icone: IconeMetrica, titulo: string, data: SeriesPoint[], k: ChaveTotal, un: [string, string], numSub: ReactNode, menorMelhor = false) => r && (
-    <CartaoMetrica icone={icone} titulo={titulo} data={data} total={fmt(r.totais[k])} formatar={palavra(un[0], un[1])} {...comuns}
-      numSub={numSub} rodape={<Comparacao atual={r.totais[k]} anterior={r.totaisAnterior[k]} menorMelhor={menorMelhor} />} carregando={trocando} />
+  const cartao = (icone: IconeMetrica, titulo: string, data: SeriesPoint[], k: ChaveTotal, un: [string, string], numSub: ReactNode, f: Filtro, menorMelhor = false) => r && (
+    <div {...clicavel(abrir, f, titulo)}>
+      <CartaoMetrica icone={icone} titulo={titulo} data={data} total={fmt(r.totais[k])} formatar={palavra(un[0], un[1])} {...comuns}
+        numSub={numSub} rodape={<Comparacao atual={r.totais[k]} anterior={r.totaisAnterior[k]} menorMelhor={menorMelhor} />} carregando={trocando} />
+    </div>
   );
+  const fixo = (f: Filtro, titulo: string, el: ReactNode) => <div {...clicavel(abrir, f, titulo)}>{el}</div>;
   const t: Totais | undefined = r?.totais;
 
   return (
@@ -249,7 +277,7 @@ export default function PainelAllana() {
       <div className="ph sobe pa-ph">
         <div>
           <h2>Resultados da Allana</h2>
-          <p className="pa-sub">Quantos clientes ela atendeu, qualificou, levou ao escritório, repassou à equipe e recuperou.</p>
+          <p className="pa-sub">Quem ela atendeu, o que aconteceu com cada cliente e quanto custou. Clique em qualquer número para ver a lista das pessoas.</p>
         </div>
         <div className="acoes">
           <Segmentado<Escolha> rotulo="Período" valor={escolha} aoMudar={setEscolha}
@@ -280,16 +308,19 @@ export default function PainelAllana() {
 
           <div className="rvm-bloco">
             <GradeMetricas rotulo="Os números principais da Allana">
-              {cartao('balao', 'Atendidos', s.atendidos, 'falou', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.respondeu, t.falou))}</b> responderam</>)}
-              {cartao('certo', 'Qualificados', s.qualificados, 'qualificados', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.qualificados, t.falou))}</b> dos atendidos</>)}
-              {cartao('entra', 'Repassados à equipe', s.repassados, 'repassado', ['cliente', 'clientes'], <>{fmt(t.nao_elegivel)} não elegíveis</>)}
-              {cartao('trofeu', 'Fecharam', s.fechados, 'fechou', ['fechado', 'fechados'], <><b>{fmtPct(pct(t.fechou, t.qualificados))}</b> dos qualificados</>)}
-              {cartao('calendario', 'Visitas marcadas', s.visitas, 'visita_marcada', ['visita', 'visitas'], <>{fmt(t.visita_desmarcada)} desmarcaram</>)}
-              {cartao('pessoas', 'Vieram à visita', s.vieram, 'veio', ['cliente', 'clientes'], <><b>{fmtPct(comparecimento(t))}</b> compareceram</>)}
-              {cartao('telefone', 'Ligações marcadas', s.ligacoes, 'ligacao_marcada', ['ligação', 'ligações'], <>{fmt(t.ligacao_feita)} feitas</>)}
-              {cartao('repete', 'Recuperados', s.recuperados, 'chamados_responderam', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.chamados_responderam, t.chamados))}</b> de {fmt(t.chamados)} chamados</>)}
+              {cartao('balao', 'Atendidos', s.atendidos, 'falou', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.respondeu, t.falou))}</b> responderam</>, 'atendidos')}
+              {cartao('certo', 'Qualificados', s.qualificados, 'qualificados', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.qualificados, t.falou))}</b> dos atendidos</>, 'qualificados')}
+              {cartao('entra', 'Repassados à equipe', s.repassados, 'repassado', ['cliente', 'clientes'], <>{fmt(t.nao_elegivel)} não elegíveis</>, 'repassados')}
+              {cartao('trofeu', 'Fecharam', s.fechados, 'fechou', ['fechado', 'fechados'], <><b>{fmtPct(pct(t.fechou, t.qualificados))}</b> dos qualificados</>, 'fechou')}
+              {cartao('calendario', 'Visitas marcadas', s.visitas, 'visita_marcada', ['visita', 'visitas'], <>{fmt(t.visita_desmarcada)} desmarcaram</>, 'visita')}
+              {cartao('pessoas', 'Vieram à visita', s.vieram, 'veio', ['cliente', 'clientes'], <><b>{fmtPct(comparecimento(t))}</b> compareceram</>, 'vieram')}
+              {cartao('telefone', 'Ligações marcadas', s.ligacoes, 'ligacao_marcada', ['ligação', 'ligações'], <>{fmt(t.ligacao_feita)} feitas</>, 'ligacao')}
+              {cartao('repete', 'Recuperados', s.recuperados, 'chamados_responderam', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.chamados_responderam, t.chamados))}</b> de {fmt(t.chamados)} chamados</>, 'recuperados')}
             </GradeMetricas>
           </div>
+
+          <TituloBloco titulo="Quanto custou" sub={`Gasto real do saldo da Allana (${rotPeriodo}) e quanto saiu cada resultado. Clique para ver os clientes.`} />
+          <BlocoCusto dados={qp.data} totais={t} aoAbrir={abrir} />
 
           <TituloBloco titulo="Do primeiro contato ao fechamento" sub={`Os clientes que ela atendeu (${rotPeriodo}) e até onde cada um chegou no período.`} />
           <Funil r={r} />
@@ -300,20 +331,23 @@ export default function PainelAllana() {
             : <CardVidro sobe className="pa-sec"><p className="pa-vazio">Escolha 7 dias, 30 dias ou outras datas para ver as barras dia a dia.</p></CardVidro>}
 
           <TituloBloco titulo="Follow-up e retomadas" sub="Quando o cliente para de responder ou ficou parado, ela chama de novo." />
-          <Recuperacao r={r} />
+          <Recuperacao r={r} abrir={abrir} />
 
           <TituloBloco titulo="Visitas e ligações" sub="O que ela marcou e o que aconteceu." />
-          <div className="pa-dupla"><Visitas r={r} /><Ligacoes r={r} /></div>
+          <div className="pa-dupla"><Visitas r={r} abrir={abrir} /><Ligacoes r={r} abrir={abrir} /></div>
 
           <TituloBloco titulo="Outros números" />
           <GradeMetricas rotulo="Outros números" colunas={3}>
-            <CartaoMetricaFixo icone="fora" titulo="Não elegíveis" valor={fmt(t.nao_elegivel)}
-              detalhe={<span>{fmtPct(pct(t.nao_elegivel, t.falou))} dos atendidos</span>} rodape={<Comparacao atual={t.nao_elegivel} anterior={r.totaisAnterior.nao_elegivel} />} />
-            <CartaoMetricaFixo icone="relogio" titulo="Esperando, que ela assumiu" valor={fmt(t.assumiu)}
-              detalhe={<span>escreveram e estavam sem resposta</span>} rodape={<Comparacao atual={t.assumiu} anterior={r.totaisAnterior.assumiu} />} />
-            <CartaoMetricaFixo icone="alerta" titulo="Repasses por falha" valor={fmt(t.repasse_falha)}
-              detalhe={<span>ela não conseguiu responder</span>} rodape={<Comparacao atual={t.repasse_falha} anterior={r.totaisAnterior.repasse_falha} menorMelhor />} />
+            {fixo('nao_elegivel', 'Não elegíveis', <CartaoMetricaFixo icone="fora" titulo="Não elegíveis" valor={fmt(t.nao_elegivel)}
+              detalhe={<span>{fmtPct(pct(t.nao_elegivel, t.falou))} dos atendidos</span>} rodape={<Comparacao atual={t.nao_elegivel} anterior={r.totaisAnterior.nao_elegivel} />} />)}
+            {fixo('assumiu', 'Esperando, que ela assumiu', <CartaoMetricaFixo icone="relogio" titulo="Esperando, que ela assumiu" valor={fmt(t.assumiu)}
+              detalhe={<span>escreveram e estavam sem resposta</span>} rodape={<Comparacao atual={t.assumiu} anterior={r.totaisAnterior.assumiu} />} />)}
+            {fixo('falha', 'Repasses por falha', <CartaoMetricaFixo icone="alerta" titulo="Repasses por falha" valor={fmt(t.repasse_falha)}
+              detalhe={<span>ela não conseguiu responder</span>} rodape={<Comparacao atual={t.repasse_falha} anterior={r.totaisAnterior.repasse_falha} menorMelhor />} />)}
           </GradeMetricas>
+
+          <TituloBloco titulo="Pessoas que ela atendeu" sub={`Cada cliente do período (${rotPeriodo}): o que aconteceu, com quem está, as mensagens e o custo. Clique no cliente para ler a conversa.`} />
+          <ListaPessoas ref={listaRef} q={qp} filtro={filtro} setFiltro={setFiltro} />
 
           <details className="pa-def">
             <summary>Como cada número é contado</summary>
