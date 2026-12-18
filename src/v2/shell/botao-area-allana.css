@@ -1,10 +1,20 @@
 /* a Allana grande na barra (cópia da Reviza, 18/12) */
-html[data-capsula] .v2 .cap-i.baa-item { height: 66px; margin: 8px 0; }
-.v2 .baa-lugar { flex: none; width: 30px; height: 30px; margin: 0 -6px; }
-.v2 .baa-tx { display: grid; gap: 2px; margin-left: 16px; text-align: left; }
-.v2 .baa-tx b { color: #fff; font-size: 14px; font-weight: 600; }
+html[data-capsula] .v2 .cap-i.baa-item { height: 66px; margin: 8px 0; transition: color .18s ease, width .44s var(--mola-largura, ease), height .3s var(--cap-ease, ease), margin .3s var(--cap-ease, ease); }
+/* 18/12 (dono: "tá bugado essa parte"): o lugar tem a largura de um ícone (18px, como .cap-ico) e o rótulo começa onde
+   começam os outros; com a barra aberta o item fica com a altura dos outros e o ícone encolhe (data-x no .baa-solto) */
+html[data-capsula] .v2 .cap-barra[data-x="1"] .cap-i.baa-item { height: 46px; margin: 3px 0; }
+.v2 .baa-lugar { flex: none; width: 18px; height: 30px; }
+.v2 .baa-tx { display: grid; gap: 2px; text-align: left; line-height: 1.2; }
+.v2 .baa-tx b { color: #fff; font-size: 13.5px; font-weight: 600; }
 .v2 .baa-tx small { color: rgba(255, 255, 255, .6); font-size: 12px; }
-.baa-solto { position: fixed; left: 0; top: 0; z-index: 60; width: 0; height: 0; pointer-events: none; transition: opacity .15s; background: none !important; }
-.baa-q { position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; background: #17181c; border: 1px solid rgba(var(--cap-acento-rgb), .55); box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .6); transition: box-shadow .2s, border-color .2s; }
+.baa-solto { position: fixed; left: 0; top: 0; z-index: 41; width: 0; height: 0; pointer-events: none; transition: opacity .15s; background: none !important; }
+.baa-q { position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; background: #17181c; border: 1px solid rgba(var(--cap-acento-rgb), .55); box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .6); transition: box-shadow .2s, border-color .2s, left .3s cubic-bezier(.16, 1, .3, 1), top .3s cubic-bezier(.16, 1, .3, 1), width .3s cubic-bezier(.16, 1, .3, 1), height .3s cubic-bezier(.16, 1, .3, 1), border-radius .3s; }
+.baa-m { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center; transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+.baa-solto[data-x] .baa-q { left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 10px; box-shadow: none; }
+.baa-solto[data-x] .baa-m { transform: scale(.56); }
 .baa-q[data-aberto] { border-color: var(--cap-acento); box-shadow: 0 0 0 4px rgba(var(--cap-acento-rgb), .22), 0 8px 22px -8px rgba(0, 0, 0, .6); }
-.baa-n { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: var(--cap-acento); color: var(--cap-acento-tinta, #0C0C0F); font: 700 12px/1 var(--fonte, system-ui); box-shadow: 0 0 0 2px #17181c; }
+.baa-n { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: var(--cap-acento); color: var(--cap-acento-tinta, #0C0C0F); font: 700 12px/1 var(--fonte, system-ui); box-shadow: 0 0 0 2px #17181c; transition: transform .3s cubic-bezier(.16, 1, .3, 1), opacity .18s ease; }
+/* aberta, o número já está escrito no rótulo ("N para agora"): o selo sai para não encostar no nome */
+.baa-solto[data-x] .baa-n { opacity: 0; transform: scale(.4); }
+@media (prefers-reduced-motion: reduce) { .baa-q, .baa-m, .baa-n { transition: none; } }
+:root[data-perf="lite"] .baa-q, :root[data-perf="lite"] .baa-m { transition: none !important; }

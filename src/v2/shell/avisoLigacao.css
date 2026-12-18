@@ -1,31 +1,101 @@
-/* Hora de ligar (16/12): uma faixa no alto, no meio; não cobre o campo de mensagem nem o ícone da Allana.
-   18/12: presa no alto do CONTEÚDO (--avl-top/--avl-x/--avl-max, medidos do .palco em AvisoLigacao.tsx), não mais por cima
-   da barra de busca; enquanto ela aparece, a página desce a altura dela (--avl-h), então nada fica coberto. */
-.v2 .avl { --avl-cor: #1A8552; position: fixed; top: var(--avl-top, 8px); left: var(--avl-x, 50%); z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 12px 22px;
-  width: max-content; max-width: var(--avl-max, min(980px, calc(100vw - 32px))); padding: 9px 10px 9px 18px; border-radius: 18px; border: 1px solid var(--cap-fio, var(--linha));
-  background: var(--cap-cartao, var(--surface)); color: var(--txt); box-shadow: 0 18px 44px -16px rgba(12, 12, 15, .45); animation: avl-entra .35s cubic-bezier(.16, 1, .3, 1) both; }
-@keyframes avl-entra { from { opacity: 0; transform: translate(-50%, -14px); } }
-.v2 .avl[data-forte] { --avl-cor: #C43A32; background: #C43A32; border-color: #C43A32; color: #FFFFFF; }
-.v2 .avl-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.v2 .avl-txt b { font-size: 14.5px; font-weight: 650; overflow-wrap: anywhere; }
-.v2 .avl-txt > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; font-size: 13px; }
-.v2 .avl-txt :is(a, button) { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.v2 .avl-txt em { font-style: normal; font-size: 12.5px; line-height: 1.4; }
-.v2 .avl-ac { display: flex; align-items: center; gap: 6px; flex: none; }
-.v2 .avl-ac button { all: unset; box-sizing: border-box; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--cap-fio, var(--linha)); font-size: 13px; font-weight: 600; line-height: 34px; text-align: center; white-space: nowrap; cursor: pointer; }
-.v2 .avl-ac button.ok { background: var(--avl-cor); border-color: var(--avl-cor); color: #FFFFFF; }
-.v2 .avl-ac button.depois { border-color: transparent; font-weight: 500; }
-.v2 .avl[data-forte] .avl-ac button { border-color: rgba(255, 255, 255, .55); }
-.v2 .avl[data-forte] .avl-ac button.ok { background: #FFFFFF; border-color: #FFFFFF; color: #A32B24; }
-.v2 .avl[data-forte] .avl-ac button.depois { border-color: transparent; }
-.v2 .avl-ac button:disabled { opacity: .6; cursor: default; }
-.v2 .avl :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (max-width: 760px) {
-  .v2 .avl { flex-direction: column; align-items: stretch; width: calc(100vw - 20px); top: var(--avl-top, max(10px, env(safe-area-inset-top))); left: 50%; max-width: none; padding: 12px 14px; }
-  .v2 .avl-ac { display: grid; grid-template-columns: 1fr 1fr; }
-  .v2 .avl-ac button { height: 42px; line-height: 40px; padding: 0 8px; }
-  .v2 .avl-ac button.depois { grid-column: 1 / -1; height: 34px; line-height: 32px; }
+/* Hora de ligar — o cartão no desenho da Allana (18/12; cores e medidas de pages/allana-ui.css).
+   Mora dentro do .palco (portal em AvisoLigacao.tsx), no alto do conteúdo: a barra lateral e o topo ficam fora dele, então
+   nada fica coberto. Enquanto ele aparece, a página desce a altura dele (--avl-h). Vermelho só na faixa da beirada, no ícone
+   e no rótulo de cima; o cartão é a superfície do tema. Sem emoji, sem gradiente. */
+.v2 .avl {
+  --avl-card: #ffffff; --avl-line: rgba(12, 12, 15, .09); --avl-line-2: rgba(12, 12, 15, .14);
+  --avl-txt: #0c0c0f; --avl-txt-2: #505057; --avl-txt-3: #73737b;
+  --avl-cor: #a86605; --avl-cor-soft: rgba(196, 124, 10, .12);
+  --avl-pri: #0c0c0f; --avl-pri-txt: #ffffff; --avl-pill: #f2f3f7;
+  --avl-sombra: 0 1px 2px rgba(12, 12, 15, .04), 0 14px 34px -22px rgba(12, 12, 15, .32);
+  --avl-fonte: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  position: absolute; top: 0; left: 0; right: 0; z-index: 5; padding: 12px 24px 12px; pointer-events: none;
+  font-family: var(--avl-fonte); color: var(--avl-txt); letter-spacing: -.006em;
 }
-@media (prefers-reduced-motion: reduce) { .v2 .avl { animation: none; } }
-/* o conteúdo desce a altura da faixa enquanto ela aparece */
+.v2 .avl[data-forte] { --avl-cor: #cc3a30; --avl-cor-soft: rgba(204, 58, 48, .1); }
+html[data-tema="dark"] .v2 .avl {
+  --avl-card: #17171a; --avl-line: rgba(255, 255, 255, .1); --avl-line-2: rgba(255, 255, 255, .16);
+  --avl-txt: #ffffff; --avl-txt-2: #c9c9cf; --avl-txt-3: #8c8c94;
+  --avl-cor: #f0b458; --avl-cor-soft: rgba(240, 180, 88, .13);
+  --avl-pri: #ffffff; --avl-pri-txt: #000000; --avl-pill: #222227;
+  --avl-sombra: 0 18px 40px -24px rgba(0, 0, 0, .7);
+}
+html[data-tema="dark"] .v2 .avl[data-forte] { --avl-cor: #f2726a; --avl-cor-soft: rgba(242, 114, 106, .14); }
+.v2 .avl *, .v2 .avl *::before, .v2 .avl *::after { box-sizing: border-box; }
+
+.v2 .avl-cartao {
+  position: relative; display: flex; align-items: center; gap: 14px 18px; pointer-events: auto; overflow: hidden;
+  padding: 14px 14px 14px 20px; border-radius: 18px; background: var(--avl-card); border: 1px solid var(--avl-line);
+  box-shadow: var(--avl-sombra); animation: avl-entra .42s cubic-bezier(.16, 1, .3, 1) both;
+}
+/* a faixa de urgência na beirada */
+.v2 .avl-cartao::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--avl-cor); }
+@keyframes avl-entra { from { opacity: 0; transform: translateY(-8px); } }
+
+.v2 .avl-ico {
+  position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px;
+  background: var(--avl-cor-soft); color: var(--avl-cor);
+}
+/* um anel que pulsa devagar no ícone quando a ligação está atrasada */
+.v2 .avl[data-forte] .avl-ico::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 var(--avl-cor-soft); animation: avl-pulso 2.4s ease-out infinite; }
+@keyframes avl-pulso { 0% { box-shadow: 0 0 0 0 var(--avl-cor-soft); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
+
+.v2 .avl-corpo { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.v2 .avl-sobre { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--avl-cor); line-height: 1.3; }
+.v2 .avl-tit { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; color: var(--avl-txt-2); overflow-wrap: anywhere; }
+.v2 .avl-tit b { font-weight: 650; color: var(--avl-txt); }
+.v2 .avl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 2px; font-size: 13px; }
+.v2 .avl-hora {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px;
+  background: var(--avl-pill); border: 1px solid var(--avl-line); color: var(--avl-txt-3); font-size: 12px; white-space: nowrap;
+}
+.v2 .avl-hora b { color: var(--avl-txt); font-weight: 600; }
+.v2 .avl :is(.avl-fone, .avl-mais) { all: unset; cursor: pointer; border-radius: 6px; }
+.v2 .avl .avl-fone { font-size: 15px; font-weight: 650; color: var(--avl-txt); letter-spacing: .01em; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--avl-line-2); text-underline-offset: 4px; transition: text-decoration-color .15s ease; }
+.v2 .avl .avl-fone:hover { text-decoration-color: currentColor; }
+.v2 .avl .avl-mais { font-size: 12.5px; color: var(--avl-txt-3); transition: color .15s ease; }
+.v2 .avl .avl-mais:hover { color: var(--avl-txt); text-decoration: underline; text-underline-offset: 3px; }
+.v2 .avl .num { font-variant-numeric: tabular-nums; }
+.v2 .avl-resp, .v2 .avl-erro { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--avl-txt-2); }
+.v2 .avl-erro { color: var(--avl-cor); }
+
+.v2 .avl-ac { display: flex; align-items: center; gap: 6px; flex: none; }
+.v2 .avl .avl-bt {
+  all: unset; box-sizing: border-box; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--avl-line-2);
+  background: transparent; color: var(--avl-txt); font: 600 13px/34px var(--avl-fonte); text-align: center; white-space: nowrap; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, transform .12s ease;
+}
+.v2 .avl .avl-bt:hover:not(:disabled) { background: var(--avl-pill); }
+.v2 .avl .avl-bt:active:not(:disabled) { transform: scale(.98); }
+.v2 .avl .avl-bt.avl-ok { background: var(--avl-pri); border-color: var(--avl-pri); color: var(--avl-pri-txt); }
+.v2 .avl .avl-bt.avl-ok:hover:not(:disabled) { background: var(--avl-pri); opacity: .88; }
+.v2 .avl .avl-bt.avl-depois { border-color: transparent; color: var(--avl-txt-3); font-weight: 500; }
+.v2 .avl .avl-bt.avl-depois:hover { color: var(--avl-txt); }
+.v2 .avl .avl-bt:disabled { opacity: .55; cursor: default; }
+.v2 .avl :is(a, button):focus-visible { outline: 2px solid var(--avl-cor); outline-offset: 2px; }
+
+/* telas médias: os botões descem para baixo do texto */
+@media (max-width: 1100px) {
+  .v2 .avl-cartao { flex-wrap: wrap; align-items: flex-start; }
+  .v2 .avl-corpo { flex-basis: calc(100% - 62px); }
+  .v2 .avl-ac { width: 100%; padding-left: 62px; }
+}
+/* celular */
+@media (max-width: 760px) {
+  .v2 .avl { padding: 10px 10px 6px; }
+  .v2 .avl-cartao { padding: 14px 14px 14px 18px; gap: 12px; }
+  .v2 .avl-ico { width: 38px; height: 38px; border-radius: 12px; }
+  .v2 .avl-corpo { flex-basis: calc(100% - 50px); }
+  .v2 .avl-tit { font-size: 15px; }
+  .v2 .avl-ac { display: grid; grid-template-columns: 1fr 1fr; padding-left: 0; }
+  .v2 .avl .avl-bt { height: 42px; line-height: 40px; padding: 0 8px; }
+  .v2 .avl .avl-bt.avl-depois { grid-column: 1 / -1; height: 34px; line-height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2 .avl-cartao, .v2 .avl[data-forte] .avl-ico::after { animation: none; }
+}
+:root[data-perf="lite"] .v2 .avl-cartao, :root[data-perf="lite"] .v2 .avl[data-forte] .avl-ico::after { animation: none !important; }
+:root[data-perf="lite"] .v2 .avl-cartao { box-shadow: none; }
+
+/* o conteúdo desce a altura do cartão enquanto ele aparece */
 html[data-avl] .v2 .palco > .pagina { top: var(--avl-h, 0px); }

@@ -30,9 +30,13 @@ export function BotaoAreaAllana({ allana, i, aoEscolher, aoPassar }: { allana: A
       const r = l.getBoundingClientRect();
       const trilho = l.closest('.cap-trilho')?.getBoundingClientRect();
       const meio = r.top + r.height / 2;
-      const fora = !r.width || (trilho ? meio < trilho.top + 22 || meio > trilho.bottom - 22 : false);
+      const fora = !r.width || (trilho ? meio < trilho.top + 22 || meio > trilho.bottom - 22 : false)
+        // celular: a barra fechada sai para fora da tela; o ícone não fica aparecendo na beirada
+        || r.left + r.width / 2 < 8;
       f.style.transform = `translate(${Math.round(r.left + r.width / 2)}px, ${Math.round(meio)}px)`;
       f.style.opacity = fora ? '0' : '1';
+      // barra aberta: o ícone encolhe para o tamanho de um item (senão os 58px saem da barra e cobrem o rótulo)
+      f.toggleAttribute('data-x', l.closest('.cap-barra')?.getAttribute('data-x') === '1');
     };
     const rodar = () => { pos(); raf = performance.now() < ate ? requestAnimationFrame(rodar) : 0; };
     const acordar = (ms = 700) => { ate = Math.max(ate, performance.now() + ms); if (!raf) raf = requestAnimationFrame(rodar); };
@@ -45,8 +49,13 @@ export function BotaoAreaAllana({ allana, i, aoEscolher, aoPassar }: { allana: A
     window.addEventListener('resize', ev); trilho?.addEventListener('scroll', ev, { passive: true });
     deBarra.forEach((t) => barra?.addEventListener(t, ev));
     const ro = new ResizeObserver(ev); if (barra) ro.observe(barra);
+    // 18/12: o menu muda por dentro sem a barra mudar de tamanho (entrar na área da Allana troca os itens, pasta abre/fecha,
+    // a barra abre/fecha): sem isto o ícone ficava no lugar antigo, solto por cima de outro item
+    const mo = new MutationObserver(ev);
+    if (barra) mo.observe(barra, { attributes: true, attributeFilter: ['data-x', 'data-aberta', 'class'], childList: true, subtree: true });
+    const ro2 = new ResizeObserver(ev); if (trilho) { ro2.observe(trilho); Array.from(trilho.children).forEach((c) => ro2.observe(c)); }
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect();
+      cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); ro2.disconnect();
       window.removeEventListener('resize', ev); trilho?.removeEventListener('scroll', ev);
       deBarra.forEach((t) => barra?.removeEventListener(t, ev));
     };
@@ -63,7 +72,7 @@ export function BotaoAreaAllana({ allana, i, aoEscolher, aoPassar }: { allana: A
       </button>
       {createPortal(
         <span ref={solto} className="v2 baa-solto" aria-hidden>
-          <span className="baa-q" data-aberto={allana.aberto || undefined}><BalaoAllana tam={40} />{allana.n > 0 && <span className="baa-n">{n}</span>}</span>
+          <span className="baa-q" data-aberto={allana.aberto || undefined}><span className="baa-m"><BalaoAllana tam={40} /></span>{allana.n > 0 && <span className="baa-n">{n}</span>}</span>
         </span>, document.body)}
     </>
   );
