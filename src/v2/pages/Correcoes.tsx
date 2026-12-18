@@ -1,20 +1,22 @@
 /* CORREÇÕES (dono 17/12: "a pessoa vai escrever o que está acontecendo… vai ficar registrado e aí o Claude vai pegar e vai corrigir").
-   À esquerda, o registro (onde foi, o que aconteceu, o cliente e os prints — dá para colar); à direita, o que já foi registrado e a
-   resposta. Dados e regras: @/data/correcoes. */
+   À esquerda, o registro (onde foi, o que aconteceu — dá para falar em vez de digitar —, o cliente e os prints, que dá para colar);
+   à direita, o que já foi registrado. Dono 18/12: "não precisa ter isso, só dizer que foi resolvida" → sem texto de resposta,
+   só o selo Resolvida e quando. Dados e regras: @/data/correcoes. */
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useBuscaContatos } from '@/data/contatos';
 import { diaSP, horaSP, somaDias } from '@/data/agenda';
 import { foneBR } from '@/data/ligacoes';
 import {
-  CORRECOES_REAL, filtrar, MAX_PRINTS, MIN_TEXTO, recusaDoPrint, ROTULO_STATUS, ROTULO_TIPO, useApagarCorrecao, useCorrecoes, usePrints, useRegistrarCorrecao,
+  CORRECOES_REAL, filtrar, resolvida, MAX_PRINTS, MIN_TEXTO, recusaDoPrint, ROTULO_STATUS, ROTULO_TIPO, useApagarCorrecao, useCorrecoes, usePrints, useRegistrarCorrecao,
   type Correcao, type Filtro, type TipoCorrecao,
 } from '@/data/correcoes';
 import { BadgeStatus, BotaoMini, BotaoPrimario, BotaoSec, CardVidro, ConfirmDialogV2, EstadoErro, EstadoVazio, Segmentado, Skeleton, type TomStatus } from '../components';
 import './presenciais.css';
+import { Ditado } from './correcoes/Ditado';
 import './correcoes.css';
 
-const TOM: Record<Correcao['status'], TomStatus> = { aberta: 'atencao', corrigindo: 'neutro', corrigida: 'ok', sem_erro: 'neutro' };
+const TOM: Record<Correcao['status'], TomStatus> = { aberta: 'atencao', corrigindo: 'neutro', corrigida: 'ok', sem_erro: 'ok' };
 const EXEMPLO: Record<TipoCorrecao, string> = {
   ia: 'Ex.: a cliente disse que só pode depois das 15h e a Allana marcou a ligação para as 10h.',
   sistema: 'Ex.: cliquei em Ligação realizada e o aviso continuou na tela.',
@@ -106,7 +108,10 @@ function Formulario({ aoRegistrar }: { aoRegistrar: () => void }) {
       </div>
       <div className="campo">
         <label htmlFor="cor-texto">O que aconteceu</label>
-        <textarea id="cor-texto" className="inp" rows={6} maxLength={3000} value={texto} placeholder={EXEMPLO[tipo]} onChange={(e) => { setTexto(e.target.value); setFeito(false); if (erro) setErro(null); }} />
+        <div className="cor-escrita">
+          <textarea id="cor-texto" className="inp" rows={6} maxLength={3000} value={texto} placeholder={EXEMPLO[tipo]} onChange={(e) => { setTexto(e.target.value); setFeito(false); if (erro) setErro(null); }} />
+          <Ditado aoFalar={(f) => { setTexto((v) => `${v.trimEnd()}${v.trim() ? ' ' : ''}${f}`.slice(0, 3000)); setFeito(false); setErro(null); }} />
+        </div>
       </div>
       {cliente ? (
         <div className="campo"><span className="cor-rot">Cliente</span>
@@ -163,7 +168,7 @@ function Registro({ c, admin, aceso }: { c: Correcao; admin: boolean; aceso: boo
     <li ref={li} className="cor-item" data-aceso={aceso ? '' : undefined}>
       <div className="cor-item-cab">
         <BadgeStatus tom={TOM[c.status]}>{ROTULO_STATUS[c.status]}</BadgeStatus>
-        <span className="cor-meta">{[ROTULO_TIPO[c.tipo], admin ? c.autor : null, quando(c.criado_em)].filter(Boolean).join(' · ')}</span>
+        <span className="cor-meta">{[ROTULO_TIPO[c.tipo], admin ? c.autor : null, quando(c.criado_em)].filter(Boolean).join(' · ')}{c.respondida_em && resolvida(c) && <> · resolvida {quando(c.respondida_em)}</>}</span>
       </div>
       <p className="cor-texto">{c.texto}</p>
       {c.prints.length > 0 && (
@@ -172,7 +177,6 @@ function Registro({ c, admin, aceso }: { c: Correcao; admin: boolean; aceso: boo
           {prints.isError && <small className="cor-dica">Não deu para abrir o print agora.</small>}
         </div>
       )}
-      {c.resposta && <div className="cor-resp"><b>Resposta{c.respondida_em ? `, ${quando(c.respondida_em)}` : ''}</b><p>{c.resposta}</p></div>}
       {(c.cliente || (c.meu && c.status === 'aberta')) && (
         <div className="cor-item-pe">
           {c.cliente && (c.conversa_id

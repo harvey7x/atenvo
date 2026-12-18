@@ -20,7 +20,7 @@ export interface Correcao {
   prints: string[]; status: StatusCorrecao; resposta: string | null; respondida_em: string | null; criado_em: string;
 }
 export interface ListaCorrecoes { eh_admin: boolean; itens: Correcao[] }
-export const ROTULO_STATUS: Record<StatusCorrecao, string> = { aberta: 'Aberta', corrigindo: 'Corrigindo', corrigida: 'Corrigida', sem_erro: 'Não era erro' };
+export const ROTULO_STATUS: Record<StatusCorrecao, string> = { aberta: 'Aberta', corrigindo: 'Corrigindo', corrigida: 'Resolvida', sem_erro: 'Resolvida' };
 export const ROTULO_TIPO: Record<TipoCorrecao, string> = { ia: 'Allana', sistema: 'Sistema' };
 
 /* ---------------- contas (puras, testadas) ---------------- */
