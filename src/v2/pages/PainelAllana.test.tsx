@@ -1,28 +1,55 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { demoResultados } from '../../data/painelAllana';
+import { demoGastos, demoPessoas } from '../../data/allanaCustos';
 
-/* Monta a tela com os números de exemplo (a rota /allana é ligada por outra parte do sistema). */
+/* Monta as telas com os números de exemplo (a rota /allana é ligada por outra parte do sistema). */
 const DADOS = demoResultados('2026-12-12', '2026-12-18');
+const PESSOAS = demoPessoas('2026-12-12', '2026-12-18');
+const GASTOS = demoGastos();
+const pronto = <T,>(data: T) => ({ data, isError: false, isFetching: false, isPending: false, error: null, refetch: () => {} });
 vi.mock('@/data/painelAllana', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../data/painelAllana')>()),
-  useResultadosAllana: () => ({ data: DADOS, isError: false, isFetching: false, error: null, refetch: () => {} }),
+  useResultadosAllana: () => pronto(DADOS),
+}));
+vi.mock('@/data/allanaCustos', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../data/allanaCustos')>()),
+  usePessoasAllana: () => pronto(PESSOAS),
+  useGastosAllana: () => pronto(GASTOS),
+  useConversaPrevia: () => pronto(undefined),
+}));
+vi.mock('../lib/periodoAllana', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/periodoAllana')>()),
+  usePeriodoAllana: () => ({ hoje: '2026-12-18', escolha: '7', setEscolha: () => {}, pers: { de: '2026-12-12', ate: '2026-12-18' }, setPers: () => {}, de: '2026-12-12', ate: '2026-12-18' }),
 }));
 
 const { default: PainelAllana } = await import('./PainelAllana');
+const { default: PessoasAllana } = await import('./PessoasAllana');
+const html = (el: JSX.Element) => renderToString(<MemoryRouter>{el}</MemoryRouter>).split('<!-- -->').join('');
 
-describe('Resultados da Allana', () => {
-  it('mostra os cartões, o funil, as barras por dia, follow-up, visitas, ligações e as definições', () => {
-    const html = renderToString(<PainelAllana />).split('<!-- -->').join('');
-    for (const t of ['Resultados da Allana', 'Atendidos', 'Qualificados', 'Repassados à equipe', 'Fecharam', 'Visitas marcadas', 'Vieram à visita',
-      'Ligações marcadas', 'Recuperados', 'Do primeiro contato ao fechamento', 'Dia a dia', 'Follow-up e retomadas', 'Visitas no escritório',
-      'Comparecimento', 'Como cada número é contado']) {
-      expect(html).toContain(t);
+describe('Visão geral da Allana', () => {
+  it('mostra os números principais, o funil, a leitura automática, visitas, ligações, follow-up, custos e as definições', () => {
+    const h = html(<PainelAllana />);
+    for (const t of ['Atendidos', 'Visitas marcadas / vieram', 'Repassados à equipe', 'Fechados', 'Custo total', 'Custo por fechamento',
+      'Do primeiro contato ao fechamento', 'O que os números dizem', 'Visitas no escritório', 'Ligações', 'Follow-up e retomadas',
+      'Quanto custou', 'Quanto saiu cada resultado', 'Como cada número é contado', 'Ver as pessoas']) {
+      expect(h).toContain(t);
     }
-    // barras: uma coluna por dia em cada um dos 4 quadros; nenhum gráfico de linha
-    expect(html.match(/class="pa-dia-col/g)?.length).toBe(7 * 4);
-    expect(html).not.toMatch(/<polyline|stroke-dasharray/);
-    expect(html).toContain(DADOS.funil.atendidos.toLocaleString('pt-BR'));
+    // barras: uma coluna por dia no gráfico de cima; nenhum gráfico de linha
+    expect(h.match(/class="al-bc-col[ "]/g)?.length).toBe(7);
+    expect(h).not.toMatch(/<polyline|stroke-dasharray/);
+    expect(h).toContain(DADOS.totais.falou.toLocaleString('pt-BR'));
+    // a leitura automática tem pelo menos uma frase calculada
+    expect(h).toMatch(/class="al-lei"/);
+  });
+});
+
+describe('Pessoas atendidas', () => {
+  it('tabela com busca, grupos, filtros e uma linha por cliente (até 50 de cara)', () => {
+    const h = html(<PessoasAllana />);
+    for (const t of ['Pessoas atendidas', 'Buscar por nome', 'Todos os atendidos', 'Qualificados', 'Situação', 'Com quem está', 'Custo']) expect(h).toContain(t);
+    expect(h.match(/class="al-tl" role="row"/g)?.length).toBe(Math.min(50, PESSOAS.pessoas.length));
   });
 });

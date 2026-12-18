@@ -128,6 +128,7 @@ export const ICONES_ALFA: Record<string, ReactNode> = {
   'al-treinar': ic(<><path d="M12 6.500C10 5 7 4.500 3 5v14c4-.500 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.500-7 0-9 1.500z" /><path d="M12 6.500v14" /></>),
   'al-testar': ic(<><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.800 3h10.400a2 2 0 0 0 1.800-3l-5-9V3" /></>),
   'al-qualidade': ic(<><path d="M12 3 4.500 6v5.500c0 4.500 3.200 8.200 7.500 9.500 4.300-1.300 7.500-5 7.500-9.500V6z" /><path d="m9 12 2 2 4-4" /></>),
+  'al-pessoas': ic(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>),
   'al-saldo': ic(<><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6" /><path d="M16.500 14h.01" /></>),
   'al-previsao': ic(<><path d="m3 17 6-6 4 4 8-8" /><path d="M15 7h6v6" /></>),
   'al-relatorios': ic(<><path d="M4 20V10M10 20V4M16 20v-8M21 20H3" /></>),

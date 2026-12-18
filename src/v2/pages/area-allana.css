@@ -1,22 +1,20 @@
-/* a área da Allana (cópia da Reviza, 18/12): a faixa do saldo em cima; embaixo o painel do Atenvo (Visão geral) ou o quadro com as telas dela */
-.v2 .aal { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; width: 100%; min-width: 0; height: 100%; min-height: 0; color: var(--cap-txt); }
+/* a área da Allana (18/12): a faixa de cima (situação + saldo + Recarregar) no visual da Allana (allana-ui.css);
+   embaixo, as telas próprias (Visão geral, Pessoas, Saldo, Previsão) ou o quadro com as telas dela */
+.v2 .aal { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; width: 100%; min-width: 0; height: 100%; min-height: 0; color: var(--al-txt); }
 .v2 .aal-faixa { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; flex: none; }
-.v2 .aal-num, .v2 .aal-saldo { display: inline-flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 16px; border-radius: 999px; background: var(--cap-cartao); border: 1px solid var(--cap-fio); color: var(--cap-txt); font-size: 13px; text-decoration: none; }
-.v2 .aal-num i { width: 8px; height: 8px; border-radius: 99px; background: #2f9e62; }
-.v2 .aal-num[data-zero] i { background: var(--cap-mudo); }
-.v2 .aal-saldo { padding-right: 5px; }
-.v2 .aal-saldo span { color: var(--cap-txt-2); }
-.v2 .aal-saldo b { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.v2 .aal-rec { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--cap-acento); color: var(--cap-acento-tinta); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; text-decoration: none; white-space: nowrap; }
-.v2 .aal-rec:hover { filter: brightness(.95); }
-.v2 .aal :is(button, a):focus-visible { outline: 2px solid var(--cap-txt); outline-offset: 2px; }
+.v2 .aal-saldo {
+  display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 4px 0 16px; border-radius: 999px;
+  background: var(--al-card); border: 1px solid var(--al-line); box-shadow: var(--al-sombra); font-size: 12.5px;
+}
+.v2 .aal-saldo > span { color: var(--al-txt-3); font-weight: 500; }
+.v2 .aal-saldo > b { font-size: 15px; font-weight: 600; letter-spacing: -.02em; color: var(--al-txt); }
+.v2 .aal-saldo[data-zero] > b { color: var(--al-err); }
 .v2 .aal-miolo { position: relative; flex: 1; min-height: 0; }
 .v2 .aal-miolo[hidden] { display: none; }
 .v2 .aal-miolo iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; }
 .v2 .aal-miolo iframe[data-aberta] { opacity: 1; transition: opacity .25s; }
-.v2 .aal-abrindo { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--cap-txt-2); font-size: 14px; }
+.v2 .aal-abrindo { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--al-txt-2); font-size: 14px; }
 .v2 .aal-abrindo > div { display: grid; gap: 12px; justify-items: center; }
-.v2 .aal-abrindo b { color: var(--cap-txt); font-size: 18px; }
-
-.v2 .aal-propria { position: relative; flex: 1; min-height: 0; overflow: auto; }
+.v2 .aal-abrindo b { color: var(--al-txt); font-size: 18px; }
+.v2 .aal-propria { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 0 2px; }
 @media (prefers-reduced-motion: reduce) { .v2 .aal * { transition: none !important; } }

@@ -1,0 +1,468 @@
+/* ============================================================================
+   O VISUAL DA ALLANA DENTRO DO ATENVO (dono 18/12: "seguir o mesmo design da Allana… o sistema ficava bem
+   profissional"). Copiado do painel da própria Allana (~/Atenvo/allana-ia: styles/tokens.css, pro.css, light.css,
+   branco.css, pages/pages.css, components/charts/charts.css): Inter, cartões brancos de cantos bem redondos com fio fino
+   e sombra macia, rótulo cinza 12px com ícone, número grande e fino (peso 350), pílulas, barras em azul da Allana,
+   etiquetas suaves com ponto, tabela com cabeçalho cinza-claro.
+   TUDO escopado em .v2 .aal (a área da Allana): nada vaza para o resto do Atenvo. Prefixo das classes: al-.
+   Claro = html sem data-tema="dark"; escuro = html[data-tema="dark"] (os mesmos valores do tema escuro da Allana).
+   Modo leve (html[data-perf="lite"]) e "reduzir movimento": sem animação e sem sombra pesada.
+   Regras do dono: gráfico SEMPRE em barras; títulos de coluna centralizados; sem emoji e sem gradiente roxo.
+   ============================================================================ */
+
+/* ---------- 1. as cores e medidas da Allana ---------- */
+.v2 .aal {
+  --al-card: #ffffff; --al-card-2: #f6f7fa; --al-card-3: #eef0f5;
+  --al-line: rgba(12, 12, 15, .075); --al-line-2: rgba(12, 12, 15, .12); --al-line-3: rgba(12, 12, 15, .22);
+  --al-txt: #0c0c0f; --al-txt-2: #505057; --al-txt-3: #73737b;
+  --al-ok: #12845a; --al-ok-soft: rgba(18, 132, 90, .11);
+  --al-err: #cc3a30; --al-err-soft: rgba(204, 58, 48, .1);
+  --al-warn: #a86605; --al-warn-soft: rgba(196, 124, 10, .13);
+  --al-acc: #4b55d6; --al-acc-ink: #3c46c4; --al-acc-soft: rgba(201, 214, 255, .45); --al-acc-line: #b6c6ff;
+  --al-mist: #c9d6ff; --al-mist-strong: #b6c6ff;
+  --al-bar: linear-gradient(180deg, #8f9bf0, #4b55d6); --al-bar-hoje: #4b55d6; --al-bar-fraca: #d7dbe6;
+  --al-fn: linear-gradient(90deg, rgba(201, 214, 255, .5), #4b55d6);
+  --al-fn-ok: linear-gradient(90deg, rgba(143, 214, 176, .45), #12845a);
+  --al-fn-err: linear-gradient(90deg, rgba(204, 58, 48, .35), #cc3a30);
+  --al-trilho: rgba(12, 12, 15, .045);
+  --al-r: 24px; --al-r-sm: 12px;
+  --al-sombra: 0 1px 2px rgba(12, 12, 15, .03), 0 12px 32px -24px rgba(12, 12, 15, .18);
+  --al-pri: #c9d6ff; --al-pri-hover: #b6c6ff; --al-pri-txt: #0c0c0f; --al-pri-sombra: 0 6px 16px -8px rgba(60, 70, 196, .55);
+  --al-seg: #eef0f5; --al-seg-on: #0c0c0f; --al-seg-on-txt: #ffffff;
+  --al-hero-fio: #c9d6ff; --al-hero-anel: 0 0 0 5px rgba(201, 214, 255, .22), 0 16px 40px -26px rgba(60, 70, 196, .35);
+  --al-fonte: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  --al-ease: cubic-bezier(.22, .8, .26, 1);
+  font-family: var(--al-fonte); font-size: 13px; line-height: 1.5; letter-spacing: -.006em; color: var(--al-txt);
+  font-feature-settings: 'cv11', 'ss01';
+}
+html[data-tema="dark"] .v2 .aal {
+  --al-card: #17171a; --al-card-2: #1c1c20; --al-card-3: #26262b;
+  --al-line: rgba(255, 255, 255, .1); --al-line-2: rgba(255, 255, 255, .15); --al-line-3: rgba(255, 255, 255, .26);
+  --al-txt: #ffffff; --al-txt-2: #c9c9cf; --al-txt-3: #8c8c94;
+  --al-ok: #4fce8f; --al-ok-soft: rgba(79, 206, 143, .13);
+  --al-err: #f2726a; --al-err-soft: rgba(242, 114, 106, .13);
+  --al-warn: #f0b458; --al-warn-soft: rgba(240, 180, 88, .13);
+  --al-acc: #a9b8ff; --al-acc-ink: #c9d6ff; --al-acc-soft: rgba(169, 184, 255, .13); --al-acc-line: rgba(169, 184, 255, .36);
+  --al-bar: linear-gradient(180deg, #ffffff, #c9d6ff); --al-bar-hoje: #ffffff; --al-bar-fraca: rgba(255, 255, 255, .22);
+  --al-fn: linear-gradient(90deg, rgba(201, 214, 255, .5), #a9b8ff);
+  --al-fn-ok: linear-gradient(90deg, rgba(79, 206, 143, .35), #4fce8f);
+  --al-fn-err: linear-gradient(90deg, rgba(242, 114, 106, .3), #f2726a);
+  --al-trilho: rgba(244, 246, 251, .05);
+  --al-r: 16px; --al-r-sm: 10px;
+  --al-sombra: none;
+  --al-pri: #ffffff; --al-pri-hover: #e9ecf5; --al-pri-txt: #000000; --al-pri-sombra: 0 0 0 1px rgba(255, 255, 255, .2), 0 10px 30px -10px rgba(255, 255, 255, .35);
+  --al-seg: #101012; --al-seg-on: #26262b; --al-seg-on-txt: #ffffff;
+  --al-hero-fio: rgba(255, 255, 255, .1); --al-hero-anel: none;
+}
+.v2 .aal *, .v2 .aal *::before, .v2 .aal *::after { box-sizing: border-box; }
+.v2 .aal .al-num, .v2 .aal .num { font-variant-numeric: tabular-nums; }
+.v2 .aal :is(button, a, [role="button"], input, select, summary):focus-visible { outline: 2px solid var(--al-acc); outline-offset: 2px; }
+
+/* ---------- 2. a página e o cabeçalho (page-head da Allana) ---------- */
+.v2 .al-pagina { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-bottom: 32px; container-type: inline-size; container-name: alpag; }
+.v2 .al-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 4px 0 14px; border-bottom: 1px solid var(--al-line); }
+.v2 .al-cab-tx { min-width: 0; max-width: 680px; }
+.v2 .al-cab h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; color: var(--al-txt); }
+.v2 .al-cab p { margin: 4px 0 0; font-size: 13px; color: var(--al-txt-2); line-height: 1.5; }
+.v2 .al-cab-acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.v2 .al-sobrelinha {
+  display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 0 10px; border-radius: 999px;
+  background: var(--al-card); border: 1px solid var(--al-line); color: var(--al-txt-2);
+  font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+}
+.v2 .al-sobrelinha i { width: 6px; height: 6px; border-radius: 99px; background: var(--al-acc); flex: none; }
+.v2 .al-sobrelinha[data-tom="ok"] i { background: var(--al-ok); box-shadow: 0 0 0 3px var(--al-ok-soft); }
+.v2 .al-sobrelinha[data-tom="err"] i { background: var(--al-err); box-shadow: 0 0 0 3px var(--al-err-soft); }
+.v2 .al-sobrelinha[data-tom="mudo"] i { background: var(--al-txt-3); }
+
+/* ---------- 3. cartões ---------- */
+.v2 .al-cartao { container: alcard / inline-size; position: relative; min-width: 0; background: var(--al-card); border: 1px solid var(--al-line); border-radius: var(--al-r); box-shadow: var(--al-sombra); padding: 18px 20px; }
+.v2 .al-cartao.al-sem-pad { padding: 0; overflow: hidden; }
+.v2 .al-cartao.al-hero { border: 2px solid var(--al-hero-fio); box-shadow: var(--al-hero-anel); padding: 20px 22px 18px; }
+.v2 .al-cartao-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.v2 .al-cartao-cab h2, .v2 .al-cartao-cab h3 { margin: 0; font-size: 14.5px; font-weight: 550; letter-spacing: -.02em; line-height: 1.5; color: var(--al-txt); }
+.v2 .al-dica { font-size: 12px; font-weight: 500; color: var(--al-txt-3); line-height: 1.5; }
+.v2 .al-cartao-rodape { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--al-line); font-size: 11.5px; line-height: 1.55; color: var(--al-txt-3); }
+.v2 .al-cartao-rodape b { color: var(--al-txt-2); font-weight: 600; }
+.v2 .al-grade { display: grid; gap: 16px; min-width: 0; }
+.v2 .al-g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.v2 .al-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.v2 .al-g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.v2 .al-g-60 { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.v2 .al-g-40 { grid-template-columns: minmax(0, .8fr) minmax(0, 1.6fr); }
+@container alpag (max-width: 1020px) { .v2 .al-g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .v2 .al-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container alpag (max-width: 760px) { .v2 :is(.al-g2, .al-g3, .al-g-60, .al-g-40) { grid-template-columns: minmax(0, 1fr); } }
+@container alpag (max-width: 520px) { .v2 .al-g4 { grid-template-columns: minmax(0, 1fr); } }
+.v2 .al-secao { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 2px -4px; }
+.v2 .al-secao h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.015em; color: var(--al-txt); }
+.v2 .al-secao span { font-size: 12px; color: var(--al-txt-3); }
+
+/* ---------- 4. o seletor em pílula (Seg da Allana) e botões ---------- */
+.v2 .al-seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--al-seg); border: 1px solid transparent; }
+html[data-tema="dark"] .v2 .al-seg { border-color: var(--al-line); }
+.v2 .al-seg button {
+  height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--al-txt-2);
+  font: inherit; font-size: 12.5px; font-weight: 450; letter-spacing: 0; cursor: pointer; white-space: nowrap;
+  transition: background-color .18s var(--al-ease), color .18s var(--al-ease);
+}
+.v2 .al-seg button:hover { color: var(--al-txt); }
+.v2 .al-seg button[aria-pressed="true"] { background: var(--al-seg-on); color: var(--al-seg-on-txt); font-weight: 500; }
+html[data-tema="dark"] .v2 .al-seg button[aria-pressed="true"] { box-shadow: 0 0 0 1px rgba(255, 255, 255, .15), 0 2px 6px rgba(0, 0, 0, .3); }
+.v2 .al-seg.al-seg-p button { height: 24px; padding: 0 10px; font-size: 12px; }
+
+.v2 .al-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 13px;
+  border-radius: 999px; border: 1px solid var(--al-line-2); background: var(--al-card); color: var(--al-txt);
+  font: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0; cursor: pointer; white-space: nowrap; text-decoration: none;
+  transition: background-color .15s var(--al-ease), border-color .15s var(--al-ease), transform .15s var(--al-ease);
+}
+.v2 .al-btn:hover:not(:disabled) { background: var(--al-card-2); border-color: var(--al-line-3); }
+.v2 .al-btn:active:not(:disabled) { transform: scale(.98); }
+.v2 .al-btn:disabled { opacity: .55; cursor: default; }
+.v2 .al-btn svg { width: 15px; height: 15px; flex: none; }
+.v2 .al-btn.al-pri { background: var(--al-pri); color: var(--al-pri-txt); border-color: transparent; font-weight: 600; box-shadow: var(--al-pri-sombra); }
+.v2 .al-btn.al-pri:hover:not(:disabled) { background: var(--al-pri-hover); border-color: transparent; }
+.v2 .al-btn.al-grande { height: 38px; padding: 0 18px; font-size: 13.5px; }
+.v2 .al-link { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 500; color: var(--al-acc); cursor: pointer; }
+.v2 .al-link:hover { text-decoration: underline; }
+
+/* campos */
+.v2 .al-campo {
+  height: 34px; padding: 0 11px; border-radius: var(--al-r-sm); border: 1px solid var(--al-line-2); background: var(--al-card);
+  color: var(--al-txt); font: inherit; font-size: 13px; letter-spacing: 0; min-width: 0;
+}
+.v2 .al-campo:focus { outline: none; border-color: var(--al-acc-line); box-shadow: 0 0 0 3px var(--al-acc-soft); }
+.v2 .al-campo::placeholder { color: var(--al-txt-3); }
+.v2 .al-busca { position: relative; flex: 1 1 280px; max-width: 420px; display: flex; }
+.v2 .al-busca svg { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--al-txt-3); pointer-events: none; }
+.v2 .al-busca .al-campo { width: 100%; padding-left: 34px; }
+.v2 .al-datas { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--al-txt-3); }
+.v2 .al-datas label { display: inline-flex; align-items: center; gap: 6px; }
+.v2 .al-datas .al-campo { height: 32px; width: 138px; padding: 0 8px; }
+
+/* ---------- 5. etiquetas (Badge da Allana) ---------- */
+.v2 .al-selo {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0; white-space: nowrap; line-height: 1;
+  color: var(--al-txt-2); background: var(--al-card-3); border: 1px solid transparent;
+}
+.v2 .al-selo::before { content: ''; width: 5px; height: 5px; border-radius: 99px; background: currentColor; opacity: .85; flex: none; }
+.v2 .al-selo.al-sem-ponto::before { display: none; }
+.v2 .al-selo[data-tom="bom"] { color: var(--al-ok); background: var(--al-ok-soft); }
+.v2 .al-selo[data-tom="ruim"] { color: var(--al-err); background: var(--al-err-soft); }
+.v2 .al-selo[data-tom="alerta"] { color: var(--al-warn); background: var(--al-warn-soft); }
+.v2 .al-selo[data-tom="info"] { color: var(--al-acc); background: var(--al-acc-soft); }
+.v2 .al-selo[data-tom="contorno"] { background: transparent; border-color: var(--al-line-2); color: var(--al-txt-2); }
+
+/* ---------- 6. números principais (cartão kpi da Allana) ---------- */
+.v2 .al-kpi { display: flex; flex-direction: column; gap: 10px; padding: 20px 20px 16px; text-align: left; }
+.v2 .al-kpi.al-clica { cursor: pointer; transition: border-color .18s var(--al-ease), transform .18s var(--al-ease), box-shadow .18s var(--al-ease); }
+.v2 .al-kpi.al-clica:hover { border-color: var(--al-acc-line); transform: translateY(-1px); }
+.v2 .al-kpi-rot { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--al-txt-3); min-width: 0; }
+.v2 .al-kpi-rot svg { width: 15px; height: 15px; flex: none; }
+.v2 .al-kpi-rot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .al-kpi-val { display: flex; align-items: baseline; gap: 6px; font-size: 26px; font-weight: 350; letter-spacing: -.05em; line-height: 1; color: var(--al-txt); white-space: nowrap; }
+.v2 .al-kpi-val small { font-size: 15px; font-weight: 400; letter-spacing: -.02em; color: var(--al-txt-3); }
+.v2 .al-kpi-sub { font-size: 12px; color: var(--al-txt-2); line-height: 1.4; min-height: 17px; }
+.v2 .al-kpi-sub b { font-weight: 600; color: var(--al-txt); }
+.v2 .al-kpi-pe { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; min-height: 26px; margin-top: auto; }
+.v2 .al-kpi.al-grande .al-kpi-val { font-size: 32px; }
+
+/* variação contra o período anterior (Delta da Allana) */
+.v2 .al-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 500; white-space: nowrap; color: var(--al-txt-3); }
+.v2 .al-delta svg { width: 13px; height: 13px; }
+.v2 .al-delta[data-tom="bom"] b { color: var(--al-ok); }
+.v2 .al-delta[data-tom="ruim"] b { color: var(--al-err); }
+.v2 .al-delta[data-tom="bom"] svg { color: var(--al-ok); }
+.v2 .al-delta[data-tom="ruim"] svg { color: var(--al-err); }
+.v2 .al-delta b { font-weight: 500; }
+.v2 .al-delta span { margin-left: 4px; color: var(--al-txt-3); }
+
+/* mini barras no pé do cartão */
+.v2 .al-mini { display: flex; align-items: flex-end; gap: 2px; height: 26px; flex: none; }
+.v2 .al-mini i { display: block; width: 3px; min-height: 2px; border-radius: 2px; background: var(--al-acc); opacity: .38; }
+.v2 .al-mini i:last-child { opacity: 1; }
+
+/* ---------- 7. o cartão de cima (hero da Allana) ---------- */
+.v2 .al-hero-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.v2 .al-hero-h { margin: 14px 0 0; font-size: 23.5px; font-weight: 550; letter-spacing: -.03em; line-height: 1.15; color: var(--al-txt); max-width: 920px; text-wrap: balance; }
+.v2 .al-hero-h span { color: var(--al-txt-3); }
+.v2 .al-hero-h .al-hero-n { color: var(--al-txt-3); font-weight: 450; }
+.v2 .al-hero-acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.v2 .al-hero-grafico { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--al-line); }
+.v2 .al-hero-stat { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.v2 .al-hero-num { font-size: 32px; font-weight: 350; letter-spacing: -.06em; line-height: .9; color: var(--al-txt); }
+.v2 .al-hero-stat .al-col { display: flex; flex-direction: column; gap: 4px; }
+.v2 .al-hero-stat .al-grow { flex: 1; }
+
+/* ---------- 8. gráfico de barras (BarChart da Allana) ---------- */
+.v2 .al-bc { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 8px; }
+.v2 .al-bc-eixo { position: relative; }
+.v2 .al-bc-eixo span { position: absolute; right: 0; transform: translateY(50%); font-size: 11px; color: var(--al-txt-3); line-height: 1; font-variant-numeric: tabular-nums; }
+.v2 .al-bc-area { position: relative; border-bottom: 1px solid var(--al-line-2); }
+.v2 .al-bc-linha { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--al-line); pointer-events: none; }
+.v2 .al-bc-cols { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-around; gap: 4px; padding: 0 4px; }
+.v2 .al-bc-col { position: relative; flex: 1 1 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+.v2 .al-bc-col i {
+  display: block; width: 100%; max-width: 34px; border-radius: 6px 6px 0 0; background: var(--al-bar); min-height: 0;
+  transform-origin: bottom; animation: al-sobe .55s var(--al-ease) both;
+}
+.v2 .al-bc-col.al-hoje i { background: var(--al-bar-hoje); }
+.v2 .al-bc-col.al-fraca i { background: var(--al-bar-fraca); }
+.v2 .al-bc-col.al-prev i { background: repeating-linear-gradient(135deg, var(--al-acc-soft) 0 5px, transparent 5px 9px); border: 1px solid var(--al-acc-line); border-bottom: 0; }
+.v2 .al-bc-col.al-zero i { background: var(--al-err-soft); border: 1px solid var(--al-err); border-bottom: 0; }
+.v2 .al-bc-col:hover i { filter: brightness(1.08); }
+.v2 .al-bc-v { margin-bottom: 4px; font-size: 10.5px; font-weight: 500; color: var(--al-txt-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v2 .al-bc-x { display: flex; justify-content: space-around; gap: 4px; padding: 6px 4px 0; grid-column: 2; }
+.v2 .al-bc-x span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 11px; color: var(--al-txt-3); white-space: nowrap; overflow: hidden; }
+.v2 .al-bc-x span.al-hoje { color: var(--al-txt); font-weight: 600; }
+.v2 .al-legenda { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--al-txt-2); }
+.v2 .al-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.v2 .al-legenda i { width: 9px; height: 9px; border-radius: 3px; background: var(--al-bar); }
+.v2 .al-legenda i.al-l-hoje { background: var(--al-bar-hoje); }
+.v2 .al-legenda i.al-l-prev { background: repeating-linear-gradient(135deg, var(--al-acc-soft) 0 3px, transparent 3px 5px); border: 1px solid var(--al-acc-line); }
+.v2 .al-legenda i.al-l-zero { background: var(--al-err-soft); border: 1px solid var(--al-err); }
+@keyframes al-sobe { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* ---------- 9. funil (Funnel da Allana) ---------- */
+.v2 .al-fn { display: flex; flex-direction: column; gap: 12px; }
+.v2 .al-fn-l { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; }
+.v2 .al-fn-l.al-clica { cursor: pointer; border-radius: 8px; }
+.v2 .al-fn-l.al-clica:hover .al-fn-rot { color: var(--al-txt); }
+.v2 .al-fn-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+.v2 .al-fn-rot { font-size: 12.5px; color: var(--al-txt-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .al-fn-rot small { margin-left: 6px; font-size: 11.5px; color: var(--al-txt-3); }
+.v2 .al-fn-dir { display: inline-flex; align-items: baseline; gap: 8px; flex: none; }
+.v2 .al-fn-dir span { font-size: 11.5px; color: var(--al-txt-3); }
+.v2 .al-fn-dir span.al-perda { color: var(--al-err); font-weight: 500; }
+.v2 .al-fn-dir b { font-size: 13px; font-weight: 600; color: var(--al-txt); min-width: 36px; text-align: right; }
+.v2 .al-fn-trilho { height: 12px; border-radius: 6px; background: var(--al-trilho); overflow: hidden; }
+.v2 .al-fn-trilho i { display: block; height: 100%; border-radius: 6px; background: var(--al-fn); transform-origin: left; animation: al-abre .55s var(--al-ease) both; }
+.v2 .al-fn-trilho i[data-tom="bom"] { background: var(--al-fn-ok); }
+.v2 .al-fn-trilho i[data-tom="ruim"] { background: var(--al-fn-err); }
+@keyframes al-abre { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* barra deitada simples (motivos de gasto, ligações) */
+.v2 .al-hbar { height: 8px; border-radius: 4px; background: var(--al-trilho); overflow: hidden; min-width: 40px; }
+.v2 .al-hbar i { display: block; height: 100%; border-radius: 4px; background: var(--al-fn); }
+.v2 .al-hbar i[data-tom="bom"] { background: var(--al-fn-ok); }
+.v2 .al-hbar i[data-tom="ruim"] { background: var(--al-fn-err); }
+
+/* barra empilhada (vieram / faltaram / sem presença) */
+.v2 .al-emp { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--al-trilho); gap: 2px; }
+.v2 .al-emp i { display: block; height: 100%; }
+.v2 .al-emp i[data-tom="bom"] { background: var(--al-ok); }
+.v2 .al-emp i[data-tom="ruim"] { background: var(--al-err); }
+.v2 .al-emp i[data-tom="mudo"] { background: var(--al-line-3); }
+.v2 .al-emp-leg { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--al-txt-2); }
+.v2 .al-emp-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.v2 .al-emp-leg i { width: 8px; height: 8px; border-radius: 2px; }
+.v2 .al-emp-leg i[data-tom="bom"] { background: var(--al-ok); }
+.v2 .al-emp-leg i[data-tom="ruim"] { background: var(--al-err); }
+.v2 .al-emp-leg i[data-tom="mudo"] { background: var(--al-line-3); }
+.v2 .al-emp-leg b { color: var(--al-txt); font-weight: 600; }
+
+/* ---------- 10. caixas internas (hc-box da Allana: "Saúde e custos") ---------- */
+.v2 .al-caixa { background: var(--al-card-2); border: 1px solid var(--al-line); border-radius: 12px; min-width: 0; overflow: hidden; }
+.v2 .al-caixa > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 38px; padding: 0 14px; border-bottom: 1px solid var(--al-line); font-size: 12.5px; }
+.v2 .al-caixa > header b { font-weight: 550; color: var(--al-txt); }
+.v2 .al-caixa > header span { color: var(--al-txt-3); font-size: 12px; }
+.v2 .al-linha {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--al-line);
+  background: none; font: inherit; color: var(--al-txt); text-align: left;
+}
+.v2 .al-linha:last-child { border-bottom: 0; }
+.v2 button.al-linha { cursor: pointer; transition: background-color .15s var(--al-ease); }
+.v2 button.al-linha:hover:not(:disabled) { background: var(--al-card-3); }
+.v2 button.al-linha:disabled { cursor: default; }
+.v2 .al-linha .al-l-nome { flex: 1; min-width: 0; font-size: 13px; color: var(--al-txt-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .al-linha .al-l-nome small { display: block; font-size: 11.5px; color: var(--al-txt-3); white-space: normal; line-height: 1.35; }
+.v2 .al-linha b { font-size: 13.5px; font-weight: 600; color: var(--al-txt); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v2 .al-linha em { font-style: normal; font-size: 11.5px; color: var(--al-txt-3); white-space: nowrap; }
+.v2 .al-caixa .al-pad { padding: 12px 14px; }
+
+/* números em linha dentro de um cartão */
+.v2 .al-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.v2 .al-trio > * {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--al-card-2); border: 1px solid var(--al-line);
+  text-align: left; font: inherit; color: inherit; min-width: 0;
+}
+.v2 .al-trio > button { cursor: pointer; transition: border-color .15s var(--al-ease); }
+.v2 .al-trio > button:hover { border-color: var(--al-acc-line); }
+.v2 .al-trio > * { padding: 11px 12px; gap: 5px; overflow: hidden; }
+.v2 .al-trio > * > span:first-child { font-size: 12px; font-weight: 500; color: var(--al-txt-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .al-trio > * > b { font-size: 21px; font-weight: 350; letter-spacing: -.045em; line-height: 1; color: var(--al-txt); font-variant-numeric: tabular-nums; }
+.v2 .al-trio > * > small { font-size: 11px; color: var(--al-txt-3); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- 11. a leitura automática (Fila de ação da Allana) ---------- */
+.v2 .al-leitura { display: flex; flex-direction: column; }
+.v2 .al-lei {
+  display: grid; grid-template-columns: 22px 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%;
+  padding: 11px 6px; border: 0; border-bottom: 1px solid var(--al-line); background: none; font: inherit; color: inherit; text-align: left; border-radius: 0;
+}
+.v2 .al-lei:last-child { border-bottom: 0; }
+.v2 button.al-lei { cursor: pointer; transition: background-color .15s var(--al-ease); }
+.v2 button.al-lei:hover { background: var(--al-card-2); }
+.v2 .al-lei-n { font-size: 11px; color: var(--al-txt-3); font-variant-numeric: tabular-nums; }
+.v2 .al-lei-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 99px; border: 1px solid var(--al-line); background: var(--al-card); color: var(--al-txt-2); }
+.v2 .al-lei-ic svg { width: 15px; height: 15px; }
+.v2 .al-lei[data-tom="bom"] .al-lei-ic { color: var(--al-ok); }
+.v2 .al-lei[data-tom="ruim"] .al-lei-ic { color: var(--al-err); }
+.v2 .al-lei[data-tom="alerta"] .al-lei-ic { color: var(--al-warn); }
+.v2 .al-lei[data-tom="info"] .al-lei-ic { color: var(--al-acc); }
+.v2 .al-lei-tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.v2 .al-lei-tx b { font-size: 13px; font-weight: 550; color: var(--al-txt); }
+.v2 .al-lei-tx span { font-size: 12px; color: var(--al-txt-3); line-height: 1.45; }
+.v2 .al-lei-ir { width: 15px; height: 15px; color: var(--al-txt-3); opacity: 0; transition: opacity .15s, transform .15s; }
+.v2 button.al-lei:hover .al-lei-ir { opacity: 1; transform: translateX(2px); }
+
+/* aviso em caixa (o "i" da Allana) */
+.v2 .al-aviso { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--al-card-2); border: 1px solid var(--al-line); font-size: 12.5px; color: var(--al-txt-2); line-height: 1.55; }
+.v2 .al-aviso svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--al-acc); }
+.v2 .al-aviso[data-tom="alerta"] { background: var(--al-warn-soft); border-color: transparent; }
+.v2 .al-aviso[data-tom="alerta"] svg { color: var(--al-warn); }
+.v2 .al-aviso[data-tom="ruim"] { background: var(--al-err-soft); border-color: transparent; }
+.v2 .al-aviso[data-tom="ruim"] svg { color: var(--al-err); }
+.v2 .al-aviso b { color: var(--al-txt); font-weight: 600; }
+
+/* ---------- 12. tabela (a das telas Contatos / Saldo da Allana), feita de linhas em grade ---------- */
+.v2 .al-tab { display: flex; flex-direction: column; min-width: 0; }
+.v2 .al-tl { display: grid; align-items: center; gap: 12px; padding: 0 16px; min-height: 46px; border-bottom: 1px solid var(--al-line); font-size: 13px; color: var(--al-txt); }
+.v2 .al-tl > * { min-width: 0; text-align: center; }
+.v2 .al-tl > :first-child { text-align: left; }
+.v2 .al-tcab { min-height: 36px; background: var(--al-card-2); border-bottom-color: var(--al-line-2); font-size: 12px; font-weight: 500; color: var(--al-txt-3); }
+.v2 .al-tcab > * { text-align: center; }
+.v2 .al-tcab > :first-child { text-align: left; }
+.v2 .al-tl.al-tpe { background: var(--al-card-2); border-bottom: 0; font-weight: 600; }
+.v2 button.al-tl { width: 100%; border-left: 0; border-right: 0; border-top: 0; background: none; font: inherit; color: inherit; cursor: pointer; transition: background-color .14s var(--al-ease); }
+.v2 button.al-tl:hover { background: var(--al-card-2); }
+.v2 button.al-tl[aria-pressed="true"] { background: var(--al-acc-soft); }
+.v2 .al-tl .al-t-sub { display: block; font-size: 11.5px; color: var(--al-txt-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .al-tl .al-t-forte { font-weight: 600; }
+.v2 .al-tl .al-t-mudo { color: var(--al-txt-3); }
+.v2 .al-tab-rolar { overflow-x: auto; }
+.v2 .al-tab-rolar > .al-tab { min-width: 760px; }
+
+/* contato: iniciais + nome + telefone */
+.v2 .al-pessoa { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.v2 .al-ini {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .01em; color: var(--al-acc-ink); background: var(--al-acc-soft);
+  box-shadow: inset 0 0 0 1px var(--al-line);
+}
+.v2 .al-ini.al-ini-g { width: 40px; height: 40px; font-size: 13px; }
+.v2 .al-pessoa-tx { display: flex; flex-direction: column; min-width: 0; }
+.v2 .al-pessoa-tx b { font-size: 13px; font-weight: 650; color: var(--al-txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .al-pessoa-tx small { font-size: 11.5px; color: var(--al-txt-3); font-variant-numeric: tabular-nums; }
+.v2 .al-selos { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
+
+/* barra de ferramentas da tabela e chips de filtro */
+.v2 .al-ferr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 16px 12px; }
+.v2 .al-ferr .al-grow { flex: 1; }
+.v2 .al-ferr-n { font-size: 12px; color: var(--al-txt-3); white-space: nowrap; }
+.v2 .al-ferr-n b { color: var(--al-txt); font-weight: 600; }
+.v2 .al-ordem { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--al-txt-3); }
+.v2 .al-ordem select.al-campo { height: 32px; padding: 0 28px 0 10px; border-radius: 999px; cursor: pointer; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) 14px, calc(100% - 11px) 14px; background-size: 4px 4px; background-repeat: no-repeat; }
+.v2 .al-chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 14px; }
+.v2 .al-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid var(--al-line-2); background: var(--al-card); color: var(--al-txt-2);
+  font: inherit; font-size: 12.5px; font-weight: 450; letter-spacing: 0; cursor: pointer; white-space: nowrap;
+  transition: background-color .15s var(--al-ease), border-color .15s var(--al-ease), color .15s var(--al-ease);
+}
+.v2 .al-chip:hover { border-color: var(--al-line-3); color: var(--al-txt); }
+.v2 .al-chip span { font-size: 11.5px; color: var(--al-txt-3); font-variant-numeric: tabular-nums; }
+.v2 .al-chip[aria-pressed="true"] { background: var(--al-seg-on); border-color: var(--al-seg-on); color: var(--al-seg-on-txt); }
+.v2 .al-chip[aria-pressed="true"] span { color: inherit; opacity: .7; }
+.v2 .al-chip:disabled { opacity: .45; cursor: default; }
+
+/* grupos no topo da tela Pessoas (ct-groups da Allana) */
+.v2 .al-grupos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+@container alpag (max-width: 900px) { .v2 .al-grupos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.v2 .al-grupo {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--al-line);
+  background: var(--al-card); color: var(--al-txt-2); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+  transition: border-color .15s var(--al-ease), background-color .15s var(--al-ease);
+}
+.v2 .al-grupo b { font-size: 18px; font-weight: 500; letter-spacing: -.02em; color: var(--al-txt); font-variant-numeric: tabular-nums; }
+.v2 .al-grupo:hover { border-color: var(--al-line-3); }
+.v2 .al-grupo[aria-pressed="true"] { border-color: var(--al-acc-line); background: var(--al-acc-soft); color: var(--al-txt); }
+
+/* ---------- 13. o painel lateral com a conversa ---------- */
+.v2 .al-divide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.v2 .al-divide.al-com-lado { grid-template-columns: minmax(0, 1fr) 400px; }
+@container alpag (max-width: 1000px) { .v2 .al-divide.al-com-lado { grid-template-columns: minmax(0, 1fr); } }
+.v2 .al-lado { position: sticky; top: 8px; display: flex; flex-direction: column; max-height: calc(100vh - 150px); padding: 0; overflow: hidden; animation: al-entra-lado .28s var(--al-ease) both; }
+@keyframes al-entra-lado { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+.v2 .al-lado-cab { display: flex; align-items: flex-start; gap: 12px; padding: 16px 16px 14px; border-bottom: 1px solid var(--al-line); }
+.v2 .al-lado-cab .al-pessoa-tx b { font-size: 15px; }
+.v2 .al-lado-cab .al-selos { justify-content: flex-start; margin-top: 6px; }
+.v2 .al-fechar { display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; flex: none; border: 1px solid var(--al-line-2); border-radius: 99px; background: var(--al-card); color: var(--al-txt-2); cursor: pointer; }
+.v2 .al-fechar:hover { background: var(--al-card-2); color: var(--al-txt); }
+.v2 .al-fechar svg { width: 15px; height: 15px; }
+.v2 .al-lado-corpo { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.v2 .al-lado-pe { padding: 12px 16px; border-top: 1px solid var(--al-line); display: flex; gap: 8px; }
+.v2 .al-lado-pe .al-btn { flex: 1; }
+.v2 .al-lado h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--al-txt-3); text-transform: uppercase; letter-spacing: .06em; }
+.v2 .al-fatos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.v2 .al-fatos div { padding: 9px 10px; border-radius: 10px; background: var(--al-card-2); border: 1px solid var(--al-line); text-align: center; }
+.v2 .al-fatos dt { font-size: 11px; color: var(--al-txt-3); }
+.v2 .al-fatos dd { margin: 2px 0 0; font-size: 16px; font-weight: 500; color: var(--al-txt); font-variant-numeric: tabular-nums; }
+.v2 .al-msgs { display: flex; flex-direction: column; gap: 8px; }
+.v2 .al-msg { max-width: 88%; padding: 8px 11px; border-radius: 14px; background: var(--al-card-2); border: 1px solid var(--al-line); align-self: flex-start; }
+.v2 .al-msg p { margin: 2px 0 0; font-size: 12.5px; color: var(--al-txt); line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.v2 .al-msg span { font-size: 10.5px; color: var(--al-txt-3); }
+.v2 .al-msg.al-m-allana { align-self: flex-end; background: var(--al-acc-soft); border-color: transparent; border-bottom-right-radius: 4px; }
+.v2 .al-msg.al-m-cliente { border-bottom-left-radius: 4px; }
+.v2 .al-msg.al-m-equipe { align-self: flex-end; background: var(--al-ok-soft); border-color: transparent; border-bottom-right-radius: 4px; }
+.v2 .al-msg.al-m-nota, .v2 .al-msg.al-m-robo { align-self: center; background: transparent; border-style: dashed; }
+.v2 .al-mini-tab .al-tl { min-height: 34px; padding: 0 10px; font-size: 12px; gap: 8px; grid-template-columns: 54px minmax(0, 1fr) 80px; }
+.v2 .al-mini-tab { border: 1px solid var(--al-line); border-radius: 12px; overflow: hidden; }
+.v2 .al-mini-tab .al-tl:last-child { border-bottom: 0; }
+.v2 .al-mini-tab .al-tl > :nth-child(2) { text-align: left; }
+
+/* ---------- 14. a definição de cada número ---------- */
+.v2 .al-def { border-radius: var(--al-r); border: 1px solid var(--al-line); background: var(--al-card); box-shadow: var(--al-sombra); }
+.v2 .al-def summary { list-style: none; cursor: pointer; padding: 14px 20px; font-size: 13px; font-weight: 550; color: var(--al-txt-2); display: flex; align-items: center; gap: 8px; }
+.v2 .al-def summary::-webkit-details-marker { display: none; }
+.v2 .al-def summary svg { width: 15px; height: 15px; transition: transform .2s var(--al-ease); }
+.v2 .al-def[open] summary svg { transform: rotate(90deg); }
+.v2 .al-def-corpo { padding: 0 20px 16px; }
+.v2 .al-def-corpo p { margin: 0 0 10px; font-size: 12.5px; color: var(--al-txt-2); }
+.v2 .al-def dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+@container alpag (max-width: 760px) { .v2 .al-def dl { grid-template-columns: minmax(0, 1fr); } }
+.v2 .al-def dt { font-size: 12.5px; font-weight: 600; color: var(--al-txt); }
+.v2 .al-def dd { margin: 1px 0 0; font-size: 12px; color: var(--al-txt-3); line-height: 1.5; }
+
+/* ---------- 15. vazio, erro e carregando ---------- */
+.v2 .al-vazio { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; text-align: center; color: var(--al-txt-3); font-size: 13px; }
+.v2 .al-vazio b { color: var(--al-txt); font-size: 14px; font-weight: 550; }
+.v2 .al-vazio svg { width: 22px; height: 22px; color: var(--al-txt-3); margin-bottom: 4px; }
+.v2 .al-esq { display: block; border-radius: 14px; background: linear-gradient(90deg, var(--al-card-3) 25%, var(--al-card-2) 50%, var(--al-card-3) 75%); background-size: 200% 100%; animation: al-brilho 1.4s linear infinite; }
+@keyframes al-brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.v2 .al-atualizando { font-size: 12px; color: var(--al-txt-3); }
+.v2 .al-atualizando i { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 99px; background: var(--al-acc); animation: al-pisca 1s ease-in-out infinite; vertical-align: 1px; }
+@keyframes al-pisca { 50% { opacity: .25; } }
+.v2 .al-carregando-tudo { opacity: .55; transition: opacity .2s; }
+
+/* ---------- 16. movimento: só onde a máquina aguenta ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .v2 .aal *, .v2 .aal *::before, .v2 .aal *::after { animation: none !important; transition: none !important; }
+}
+html:root[data-perf="lite"] .v2 .aal *, html:root[data-perf="lite"] .v2 .aal *::before, html:root[data-perf="lite"] .v2 .aal *::after { animation: none !important; transition: none !important; }
+html:root[data-perf="lite"] .v2 .aal { --al-sombra: none; --al-hero-anel: none; --al-pri-sombra: none; }
+
+/* dentro dos números em linha, a variação fica só com a seta e a porcentagem */
+.v2 .al-trio .al-delta span { display: none; }
+.v2 .al-trio .al-delta { font-size: 11px; }
+
+/* cartão estreito (um terço da tela): os três números viram linhas — rótulo à esquerda, número à direita */
+@container alcard (max-width: 420px) {
+  .v2 .al-trio { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .v2 .al-trio > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 1px; padding: 9px 12px; }
+  .v2 .al-trio > * > span:first-child { grid-column: 1; grid-row: 1; font-size: 12.5px; color: var(--al-txt-2); }
+  .v2 .al-trio > * > b { grid-column: 2; grid-row: 1 / span 2; font-size: 20px; }
+  .v2 .al-trio > * > :is(small, .al-delta) { grid-column: 1; grid-row: 2; }
+}

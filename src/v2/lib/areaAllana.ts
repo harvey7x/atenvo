@@ -1,12 +1,14 @@
 /* A ÁREA DA ALLANA DENTRO DO ATENVO (dono 18/12: "quero que tenha um local da Allana dentro do Atenvo, que nem tá na
    Reviza"). Mesmo desenho da Reviza (reviza-sist/wt-formato/src/v2/lib/areaAllana.ts): a barra, a logo e as cores são do
    Atenvo; o miolo são as telas de verdade da Allana, num quadro (pages/AreaAllana.tsx). Aqui fica o mapa:
-   endereço no Atenvo → tela na Allana. Rota null = tela do próprio Atenvo (Visão geral, Saldo e consumo, Previsão).
+   endereço no Atenvo → tela na Allana. Rota null = tela do próprio Atenvo (Visão geral, Pessoas, Saldo e consumo, Previsão).
    Sem planos: a empresa só coloca saldo. Os números que ela atende seguem na ponte (allana_ponte_config). */
 export type TelaAllana = { slug: string; rotulo: string; rota: string | null };
 export const GRUPOS_ALLANA: { rotulo: string; itens: TelaAllana[] }[] = [
   { rotulo: 'Allana', itens: [
     { slug: 'allana', rotulo: 'Visão geral', rota: null },
+    // 18/12: a lista das pessoas virou tela própria (os números da Visão geral abrem aqui, com o filtro)
+    { slug: 'allana/pessoas', rotulo: 'Pessoas atendidas', rota: null },
   ] },
   { rotulo: 'Atendimento automático', itens: [
     { slug: 'allana/respostas', rotulo: 'Respostas automáticas', rota: '/fluxos' },

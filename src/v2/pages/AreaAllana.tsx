@@ -11,11 +11,13 @@ import { lerCor } from '../lib/capsulaAlfa';
 import { useAuth } from '@/context/AuthContext';
 import { enderecoDaTela, enderecoLaFora, telaDoEndereco, URL_ALLANA } from '../lib/areaAllana';
 import { codigoDeEntrada, useContaArea } from '../data/allanaArea';
+import './allana-ui.css';
 import './area-allana.css';
 
 const PainelAllana = lazy(() => import('./PainelAllana'));
 const SaldoAllana = lazy(() => import('./SaldoAllana'));
 const PrevisaoAllana = lazy(() => import('./PrevisaoAllana'));
+const PessoasAllana = lazy(() => import('./PessoasAllana'));
 const ORIGEM = new URL(URL_ALLANA).origin;
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -105,18 +107,18 @@ export default function AreaAllana() {
   return (
     <div className="aal">
       <div className="aal-faixa">
-        <span className="aal-num" data-zero={semSaldo || conta.data?.estado === 'sem-conta' || undefined}>
-          <i aria-hidden />{conta.isPending ? 'Conferindo a Allana…' : conta.data?.estado === 'ativa' ? 'A Allana está atendendo' : semSaldo ? 'O saldo acabou: ela parou de atender' : 'A Allana não respondeu agora'}
+        <span className="al-sobrelinha" data-tom={conta.isPending ? 'mudo' : conta.data?.estado === 'ativa' ? 'ok' : 'err'}>
+          <i aria-hidden />{conta.isPending ? 'Conferindo a Allana…' : conta.data?.estado === 'ativa' ? 'Allana · atendendo agora' : semSaldo ? 'Saldo acabou · ela parou de atender' : 'A Allana não respondeu agora'}
         </span>
-        <div className="aal-saldo">
-          <span>Saldo</span><b className="num">{saldo == null ? '—' : brl(saldo)}</b>
-          <button type="button" className="aal-rec" onClick={irRecarregar}>Recarregar</button>
+        <div className="aal-saldo" data-zero={semSaldo || undefined}>
+          <span>Saldo</span><b className="al-num">{saldo == null ? '—' : brl(saldo)}</b>
+          <button type="button" className="al-btn al-pri" onClick={irRecarregar}>Recarregar</button>
         </div>
       </div>
       {naPropria && (
         <div className="aal-propria">
-          <Suspense fallback={<div className="aal-abrindo" role="status"><div><AllanaCarregando /><span>Carregando o painel…</span></div></div>}>
-            {tela?.slug === 'allana/saldo' ? <SaldoAllana /> : tela?.slug === 'allana/previsao' ? <PrevisaoAllana saldoAgora={saldo} /> : <PainelAllana />}
+          <Suspense fallback={<div className="aal-abrindo" role="status"><div><AllanaCarregando /><span>Carregando…</span></div></div>}>
+            {tela?.slug === 'allana/saldo' ? <SaldoAllana /> : tela?.slug === 'allana/previsao' ? <PrevisaoAllana saldoAgora={saldo} /> : tela?.slug === 'allana/pessoas' ? <PessoasAllana /> : <PainelAllana />}
           </Suspense>
         </div>
       )}
@@ -125,7 +127,7 @@ export default function AreaAllana() {
           {!aberta && (
             <div className="aal-abrindo" role="status" aria-live="polite">
               {demorou
-                ? <div><b>A Allana não abriu</b><span>Confira a internet e tente de novo.</span><button type="button" className="aal-rec" onClick={() => { setDemorou(false); setTentativa((t) => t + 1); }}>Tentar de novo</button></div>
+                ? <div><b>A Allana não abriu</b><span>Confira a internet e tente de novo.</span><button type="button" className="al-btn al-pri" onClick={() => { setDemorou(false); setTentativa((t) => t + 1); }}>Tentar de novo</button></div>
                 : <div><AllanaCarregando /><span>Abrindo a Allana…</span></div>}
             </div>
           )}

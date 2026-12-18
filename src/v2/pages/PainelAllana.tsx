@@ -1,361 +1,306 @@
 /* ============================================================================
-   RESULTADOS DA ALLANA (dono 18/12): "um dashboard da Allana em que a gente consiga ver a conversão dela, quantos clientes
-   ela marcou, quantos clientes vieram, quantos clientes ela repassou, quantos clientes ela conseguiu por follow-up…
-   de um modo bem completo, que a gente consiga visualizar e ver realmente como ela está se sobressaindo."
-   Só leitura: allana_resultados (src/data/painelAllana.ts). Gráficos SEMPRE em barras (regra do dono), como os
-   cartões do Painel; títulos de coluna centralizados; palavras simples.
-   Cada número conta CLIENTES (o mesmo cliente uma vez no período). As definições ficam no rodapé da tela.
+   VISÃO GERAL DA ALLANA (dono 18/12: "um dashboard da Allana em que a gente consiga ver a conversão dela, quantos
+   clientes ela marcou, quantos vieram, quantos repassou, quantos conseguiu por follow-up…"; e depois: "preciso de
+   algo melhor, mais organizado, design bonito, funcional e inteligente… seguir o mesmo design da Allana").
+   No visual do painel da Allana (allanaUi.tsx + allana-ui.css): o cartão de cima com o período, a frase do período e
+   as barras por dia; seis números principais com variação; o funil em barras; a leitura automática (calculada, sem IA);
+   visitas, ligações, follow-up e custos. Cada número abre a lista real das pessoas (tela Pessoas, mesmo período).
+   Só leitura: allana_resultados, allana_pessoas, allana_gastos. Só admin/supervisor (a rota e as funções já barram).
    ============================================================================ */
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CardVidro, EstadoErro, Segmentado, Skeleton } from '../components';
-import { CartaoMetrica, CartaoMetricaFixo, GradeMetricas, TituloBloco, diaDoBalao, type IconeMetrica, type SeriesPoint } from '../components/CartaoMetrica';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  comparecimento, diaCurto, fmt, fmtPct, hojeSP, intervalo, passosFunil, pct, rotuloPeriodo, somaDias, useResultadosAllana, variacao,
-  type ChaveDia, type ChaveTotal, type Escolha, type ResultadosAllana, type Totais,
+  comparecimento, diaCurto, fmt, fmtPct, passosFunil, pct, rotuloPeriodo, useResultadosAllana,
+  type ChaveDia, type ResultadosAllana,
 } from '@/data/painelAllana';
-import { usePessoasAllana, type Filtro } from '@/data/allanaCustos';
-import { BlocoCusto, ListaPessoas } from './PessoasAllana';
-import './painelAllana.css';
+import { brl, brlFino, custoPorResultado, haQuanto, prever, useGastosAllana, usePessoasAllana, type Filtro, type Gastos } from '@/data/allanaCustos';
+import { frasePrincipal, lerNumeros, type Leitura } from '@/data/leituraAllana';
+import { OPCOES_PERIODO, usePeriodoAllana } from '../lib/periodoAllana';
+import {
+  Atualizando, BarrasDia, Cartao, Carregando, Delta, Empilhada, Erro, Funil, Icone, Kpi, Secao, Seg, Selo, Vazio,
+} from './allanaUi';
 
-const CHAVE_ESCOLHA = 'atenvo-allana-resultados-periodo';
-const palavra = (um: string, varios: string) => (v: number) => `${fmt(v)} ${v === 1 ? um : varios}`;
+/* ---------------------------------------------------------------- contas da tela */
+const somaGasto = (g: Gastos | undefined, de: string, ate: string): number | null => {
+  if (!g || !g.dias.length || !de) return null;
+  return g.dias.filter((d) => d.dia >= de && d.dia <= ate).reduce((s, d) => s + d.total, 0);
+};
+const quandoHoje = (hoje: string) => new Date(`${hoje}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', timeZone: 'UTC' });
 
-/* ---- a comparação com o período anterior, no pé de cada cartão ---- */
-function Comparacao({ atual, anterior, menorMelhor }: { atual: number; anterior: number; menorMelhor?: boolean }) {
-  const v = variacao(atual, anterior, menorMelhor);
-  return (
-    <span className="pa-comp">
-      {v.chip && <span className={`rvm-var rvm-t-${v.tom}`}>{v.seta === 'up' ? '↑' : '↓'} {v.chip}</span>}
-      <span className="pa-comp-tx">{v.contexto}</span>
-    </span>
-  );
-}
-
-/* ---- o funil em barras deitadas: cada passo dentro do anterior ---- */
-function Funil({ r }: { r: ResultadosAllana }) {
-  const passos = passosFunil(r.funil);
-  const topo = Math.max(1, r.funil.atendidos);
-  return (
-    <CardVidro sobe atraso={0.08} className="pa-sec">
-      <div className="pa-funil" role="table" aria-label="Funil da Allana">
-        <div className="pa-funil-l pa-funil-cab" role="row">
-          <span role="columnheader">Passo</span><span role="columnheader" aria-hidden /><span role="columnheader">Clientes</span><span role="columnheader">Conversão</span>
-        </div>
-        {passos.map((p, i) => (
-          <div key={p.chave} className="pa-funil-l" role="row">
-            <div className="pa-funil-rot" role="rowheader"><span>{p.rotulo}</span><small>{p.sub}</small></div>
-            <div className="pa-funil-barra" role="cell" aria-label={`${fmt(p.n)} clientes`}>
-              <i className={p.chave === 'fecharam' ? 'fim' : ''} style={{ width: `${Math.max(p.n > 0 ? 1.5 : 0, (p.n / topo) * 100)}%` }} />
-            </div>
-            <div className="pa-funil-n num" role="cell">{fmt(p.n)}</div>
-            <div className="pa-funil-p" role="cell">
-              {i === 0 ? <span className="pa-mudo">—</span> : <><b className="num">{fmtPct(p.doAnterior)}</b><small>{p.rotuloBase}</small></>}
-            </div>
-          </div>
-        ))}
-      </div>
-      <p className="pa-nota">
-        De cada 100 clientes que ela atendeu, <b>{fmtPct(pct(r.funil.qualificados, r.funil.atendidos))}</b> ficaram qualificados
-        e <b>{fmtPct(pct(r.funil.fecharam, r.funil.atendidos))}</b> fecharam.
-      </p>
-    </CardVidro>
-  );
-}
-
-/* ---- barras por dia: um quadro por indicador, cada um na sua escala ---- */
-const QUADROS_DIA: { chave: ChaveDia; titulo: string }[] = [
-  { chave: 'atendidos', titulo: 'Atendidos' },
-  { chave: 'visitas_marcadas', titulo: 'Visitas marcadas' },
-  { chave: 'vieram', titulo: 'Vieram à visita' },
-  { chave: 'repassados', titulo: 'Repassados à equipe' },
+type Indicador = ChaveDia | 'gasto';
+const INDICADORES: { valor: Indicador; rotulo: string; titulo: string }[] = [
+  { valor: 'atendidos', rotulo: 'Atendidos', titulo: 'Clientes atendidos' },
+  { valor: 'qualificados', rotulo: 'Qualificados', titulo: 'Qualificados' },
+  { valor: 'visitas_marcadas', rotulo: 'Visitas', titulo: 'Visitas marcadas' },
+  { valor: 'fechados', rotulo: 'Fechados', titulo: 'Fechamentos' },
+  { valor: 'gasto', rotulo: 'Gasto', titulo: 'Gasto do saldo' },
 ];
-function BarrasDia({ r, hoje }: { r: ResultadosAllana; hoje: string }) {
-  const n = r.porDia.length;
-  const passo = n > 16 ? Math.ceil(n / 8) : 1;   // 30 dias: um rótulo a cada poucos dias
+const TOTAL_DO_INDICADOR: Record<ChaveDia, keyof ResultadosAllana['totais']> = {
+  atendidos: 'falou', qualificados: 'qualificados', repassados: 'repassado', visitas_marcadas: 'visita_marcada', vieram: 'veio', faltaram: 'faltou',
+  ligacoes_marcadas: 'ligacao_marcada', fechados: 'fechou', chamados: 'chamados', recuperados: 'chamados_responderam',
+};
+
+/* ---------------------------------------------------------------- a leitura automática */
+function LeituraLista({ itens, abrir, ir }: { itens: Leitura[]; abrir: (f: Filtro) => void; ir: (rota: string) => void }) {
+  if (!itens.length) return <Vazio icone="info" titulo="Nada a apontar" texto="Quando os números do período mostrarem algo importante, aparece aqui." />;
   return (
-    <div className="pa-dias">
-      {QUADROS_DIA.map((q, qi) => {
-        const max = Math.max(0, ...r.porDia.map((d) => d[q.chave]));
-        return (
-          <CardVidro key={q.chave} sobe atraso={0.06 * qi} className="pa-dia-q">
-            <div className="pa-dia-cab"><h3>{q.titulo}</h3><span>maior dia <b className="num">{fmt(max)}</b></span></div>
-            <div className={'pa-dia-barras' + (n > 16 ? ' denso' : '')} role="img"
-              aria-label={`${q.titulo} por dia: ${r.porDia.map((d) => `${diaCurto(d.dia)} ${d[q.chave]}`).join(', ')}`}>
-              {r.porDia.map((d, i) => (
-                <div key={d.dia} className={'pa-dia-col' + (d.dia === hoje ? ' hoje' : '')} title={`${diaDoBalao(d.dia, hoje)}: ${fmt(d[q.chave])}`}>
-                  <span className="pa-dia-v num">{n <= 16 && d[q.chave] > 0 ? fmt(d[q.chave]) : ''}</span>
-                  <i style={{ height: `${d[q.chave] > 0 ? Math.max(3, (d[q.chave] / Math.max(1, max)) * 100) : 0}%` }} />
-                  <span className="pa-dia-d">{i % passo === 0 || i === n - 1 ? diaCurto(d.dia).replace(/\/.*/, '') : ''}</span>
-                </div>
-              ))}
-            </div>
-          </CardVidro>
+    <div className="al-leitura">
+      {itens.map((x, i) => {
+        const acao = x.ir ? () => ir(x.ir!) : x.filtro ? () => abrir(x.filtro!) : undefined;
+        const corpo = (
+          <>
+            <span className="al-lei-n">{String(i + 1).padStart(2, '0')}</span>
+            <span className="al-lei-ic"><Icone nome={x.icone} /></span>
+            <span className="al-lei-tx"><b>{x.titulo}</b><span>{x.texto}</span></span>
+            {acao ? <span className="al-lei-ir"><Icone nome="seta" /></span> : <span />}
+          </>
         );
+        return acao
+          ? <button key={x.chave} type="button" className="al-lei" data-tom={x.tom} onClick={acao} title={x.ir ? 'Abrir a previsão' : 'Ver as pessoas'}>{corpo}</button>
+          : <div key={x.chave} className="al-lei" data-tom={x.tom}>{corpo}</div>;
       })}
     </div>
   );
 }
 
-/* ---- três números grandes lado a lado ---- */
-type Abrir = (f: Filtro) => void;
-/** o que abre a lista de clientes ao clicar (ou Enter/espaço) */
-type PropsClique = { role?: 'button'; tabIndex?: number; className?: string; title?: string; 'aria-label'?: string; onClick?: () => void; onKeyDown?: (e: KeyboardEvent) => void };
-function clicavel(abrir: Abrir | undefined, f: Filtro | undefined, rotulo: string): PropsClique {
-  if (!abrir || !f) return {};
-  return {
-    role: 'button', tabIndex: 0, className: 'ac-clicavel', title: `Ver a lista: ${rotulo}`, 'aria-label': `Ver a lista de clientes: ${rotulo}`,
-    onClick: () => abrir(f),
-    onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(f); } },
-  };
-}
-
-function Trio({ itens, abrir }: { itens: { rotulo: string; valor: string; sub?: ReactNode; filtro?: Filtro }[]; abrir?: Abrir }) {
-  return (
-    <dl className="pa-trio">
-      {itens.map((x) => {
-        const c = clicavel(abrir, x.filtro, x.rotulo);
-        return <div key={x.rotulo} {...c}><dt>{x.rotulo}</dt><dd className="num">{x.valor}</dd>{x.sub && <p>{x.sub}</p>}</div>;
-      })}
-    </dl>
-  );
-}
-
-/* ---- follow-up e retomadas ---- */
-function Recuperacao({ r, abrir }: { r: ResultadosAllana; abrir: Abrir }) {
-  const t = r.totais;
-  const linhas: [string, string, ChaveTotal, ChaveTotal, ChaveTotal][] = [
-    ['Retomadas', 'ela chamou cliente parado (fila de retomada, recuperação por ligação, quem faltou, pós-visita)', 'retomada', 'retomada_respondeu', 'retomada_avancou'],
-    ['Follow-up', 'o cliente parou de responder e ela mandou outra mensagem', 'followup', 'followup_respondeu', 'followup_avancou'],
-  ];
-  return (
-    <CardVidro sobe atraso={0.06} className="pa-sec">
-      <Trio abrir={abrir} itens={[
-        { rotulo: 'Clientes chamados', valor: fmt(t.chamados), sub: <Comparacao atual={t.chamados} anterior={r.totaisAnterior.chamados} />, filtro: 'chamados' },
-        { rotulo: 'Responderam', valor: fmt(t.chamados_responderam), sub: <>{fmtPct(pct(t.chamados_responderam, t.chamados))} dos chamados</>, filtro: 'recuperados' },
-        { rotulo: 'Avançaram', valor: fmt(t.chamados_avancaram), sub: <>{fmtPct(pct(t.chamados_avancaram, t.chamados))} dos chamados</>, filtro: 'avancaram' },
-      ]} />
-      <table className="pa-tab">
-        <thead><tr><th className="pa-c1">Como ela chamou</th><th>Chamados</th><th>Responderam</th><th>Avançaram</th></tr></thead>
-        <tbody>
-          {linhas.map(([rot, sub, kc, kr, ka]) => (
-            <tr key={rot}>
-              <td className="pa-c1"><span>{rot}</span><small>{sub}</small></td>
-              <td className="num">{fmt(t[kc])}</td>
-              <td><span className="num">{fmt(t[kr])}</span> <small className="pa-mudo">{fmtPct(pct(t[kr], t[kc]))}</small></td>
-              <td><span className="num">{fmt(t[ka])}</span> <small className="pa-mudo">{fmtPct(pct(t[ka], t[kc]))}</small></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="pa-nota">
-        <b>Respondeu</b> = o cliente escreveu em até 24 h depois da mensagem dela. <b>Avançou</b> = em até 7 dias depois ela repassou o cliente
-        com o atendimento feito, marcou visita ou marcou ligação. O mesmo cliente chamado das duas formas conta uma vez no total.
-      </p>
-    </CardVidro>
-  );
-}
-
-/* ---- a barra empilhada (vieram / faltaram / sem presença marcada) ---- */
-function Empilhada({ partes, rotulo }: { partes: { n: number; cls: string; rotulo: string }[]; rotulo: string }) {
-  const total = partes.reduce((s, p) => s + p.n, 0);
-  return (
-    <div className="pa-emp">
-      <div className="pa-emp-barra" role="img" aria-label={`${rotulo}: ${partes.map((p) => `${p.rotulo} ${p.n}`).join(', ')}`}>
-        {total === 0 ? <i className="vazio" style={{ width: '100%' }} /> : partes.filter((p) => p.n > 0).map((p) => <i key={p.cls} className={p.cls} style={{ width: `${(p.n / total) * 100}%` }} />)}
-      </div>
-      <ul className="pa-emp-leg">
-        {partes.map((p) => <li key={p.cls}><i className={p.cls} aria-hidden />{p.rotulo} <b className="num">{fmt(p.n)}</b></li>)}
-      </ul>
-    </div>
-  );
-}
-
-function Visitas({ r, abrir }: { r: ResultadosAllana; abrir: Abrir }) {
-  const t = r.totais;
-  return (
-    <CardVidro sobe atraso={0.08} className="pa-sec pa-meio">
-      <h3 className="pa-sec-tit">Visitas no escritório</h3>
-      <Trio abrir={abrir} itens={[
-        { rotulo: 'Marcadas', valor: fmt(t.visita_marcada), sub: <Comparacao atual={t.visita_marcada} anterior={r.totaisAnterior.visita_marcada} />, filtro: 'visita' },
-        { rotulo: 'Vieram', valor: fmt(t.veio), sub: <Comparacao atual={t.veio} anterior={r.totaisAnterior.veio} />, filtro: 'vieram' },
-        { rotulo: 'Comparecimento', valor: fmtPct(comparecimento(t)), sub: 'dos que tiveram a presença marcada' },
-      ]} />
-      <Empilhada rotulo="Visitas do período" partes={[
-        { n: t.veio, cls: 'ok', rotulo: 'Vieram' },
-        { n: t.faltou, cls: 'ruim', rotulo: 'Faltaram' },
-        { n: t.visita_sem_registro, cls: 'neutro', rotulo: 'Sem presença marcada' },
-      ]} />
-      <dl className="pa-lista">
-        <div><dt>Desmarcaram</dt><dd className="num">{fmt(t.visita_desmarcada)}</dd></div>
-        <div><dt>Pedidos de confirmação e lembretes</dt><dd className="num">{fmt(t.lembrete_visita)}</dd></div>
-      </dl>
-      <p className="pa-nota"><b>Marcadas</b> pelo dia em que ela marcou; <b>vieram</b> e <b>faltaram</b> pelo dia da visita. "Sem presença marcada" = a visita já passou e ninguém marcou se o cliente veio.</p>
-    </CardVidro>
-  );
-}
-
-function Ligacoes({ r, abrir }: { r: ResultadosAllana; abrir: Abrir }) {
-  const t = r.totais;
-  return (
-    <CardVidro sobe atraso={0.1} className="pa-sec pa-meio">
-      <h3 className="pa-sec-tit">Ligações</h3>
-      <Trio abrir={abrir} itens={[
-        { rotulo: 'Marcadas', valor: fmt(t.ligacao_marcada), sub: <Comparacao atual={t.ligacao_marcada} anterior={r.totaisAnterior.ligacao_marcada} />, filtro: 'ligacao' },
-        { rotulo: 'Feitas', valor: fmt(t.ligacao_feita), sub: <Comparacao atual={t.ligacao_feita} anterior={r.totaisAnterior.ligacao_feita} />, filtro: 'ligacao_feita' },
-        { rotulo: 'Atenderam', valor: fmtPct(pct(t.ligacao_feita, t.ligacao_feita + t.ligacao_nao_atendeu)), sub: 'das ligações com resultado' },
-      ]} />
-      <Empilhada rotulo="Resultado das ligações" partes={[
-        { n: t.ligacao_feita, cls: 'ok', rotulo: 'Feitas' },
-        { n: t.ligacao_nao_atendeu, cls: 'ruim', rotulo: 'Não atendeu' },
-      ]} />
-      <p className="pa-nota"><b>Marcadas</b> pelo dia em que ela combinou com o cliente; <b>feitas</b> e <b>não atendeu</b> pelo dia em que a equipe deu o resultado na tela Ligações.</p>
-    </CardVidro>
-  );
-}
-
-/* ---- como cada número é contado ---- */
+/* ---------------------------------------------------------------- como cada número é contado */
 const DEFINICOES: [string, string][] = [
   ['Atendidos', 'clientes com quem a Allana falou no período (pelo menos uma mensagem dela).'],
   ['Responderam', 'o cliente escreveu depois da primeira mensagem dela no período.'],
   ['Qualificados', 'ela terminou o trabalho com o cliente: repassou à equipe com o atendimento feito, marcou visita ou marcou ligação.'],
   ['Repassados à equipe', 'ela passou o cliente para um atendente (desde 16/12, só com a documentação completa ou quando o cliente pede uma pessoa). Não entram os que a equipe pegou por conta própria nem as falhas.'],
-  ['Visitas marcadas', 'visitas no escritório que ela marcou ou remarcou com o cliente.'],
+  ['Visitas marcadas', 'visitas no escritório que ela marcou ou remarcou com o cliente, pelo dia em que marcou.'],
   ['Vieram / faltaram', 'a presença que a equipe marcou nas visitas que ela marcou, pelo dia da visita.'],
   ['Ligações marcadas', 'ligações que ela combinou com o cliente (dia e hora).'],
   ['Fecharam', 'card em Fechado no período, de cliente que ela repassou, marcou visita ou ligação antes do fechamento.'],
-  ['Não elegíveis', 'clientes que ela marcou como "não elegível".'],
-  ['Esperando, que ela assumiu', 'clientes que escreveram e estavam sem resposta da equipe; ela assumiu e respondeu.'],
-  ['Gasto no período', 'tudo o que saiu do saldo da Allana nos dias do período, pelo extrato dela (conversas com clientes, conferência de qualidade, a Allana respondendo a equipe, avisos falados, montagem e testes). O Atenvo copia o extrato a cada 10 minutos.'],
-  ['Custo de cada cliente', 'o que a conversa do cliente gastou do saldo nos dias do período. A soma dos clientes mais o "sem cliente" dá o gasto do período.'],
-  ['Custo por resultado', 'o gasto do período inteiro dividido pelo número de clientes com aquele resultado (ex.: custo por visita marcada = gasto ÷ visitas marcadas).'],
+  ['Chamados de novo', 'clientes parados que ela chamou (retomada, recuperação por ligação, quem faltou, pós-visita) ou que pararam de responder e ela mandou outra mensagem (follow-up). Respondeu = escreveu em até 24 h; avançou = em até 7 dias foi repassado, marcou visita ou ligação.'],
+  ['Gasto no período', 'tudo o que saiu do saldo da Allana nos dias do período, pelo extrato dela. O Atenvo copia o extrato a cada 10 minutos.'],
+  ['Custo por resultado', 'o gasto do período inteiro dividido pelo número de clientes com aquele resultado (ex.: custo por fechamento = gasto ÷ fechamentos).'],
+  ['Leitura automática', 'frases calculadas na hora com os números da tela (sem IA e sem custo): a maior perda do funil, faltas, o melhor dia, o custo por fechamento e o saldo.'],
   ['Período anterior', 'o mesmo número de dias logo antes do período escolhido. A Allana começou em 15/12.'],
 ];
 
-/* ---- o seletor do período ---- */
-function lerEscolha(): Escolha {
-  try { const v = localStorage.getItem(CHAVE_ESCOLHA); return v === 'hoje' || v === '7' || v === '30' || v === 'personalizado' ? v : '7'; } catch { return '7'; }
-}
-
 export default function PainelAllana() {
-  const hoje = hojeSP();
-  const [escolha, setEscolha] = useState<Escolha>(lerEscolha);
-  const [pers, setPers] = useState(() => ({ de: somaDias(hoje, -13), ate: hoje }));
-  useEffect(() => { try { localStorage.setItem(CHAVE_ESCOLHA, escolha); } catch { /* aba privada */ } }, [escolha]);
-  const { de, ate } = intervalo(escolha, hoje, pers);
-  const q = useResultadosAllana(de, ate);
-  const qp = usePessoasAllana(de, ate);
-  const [filtro, setFiltro] = useState<Filtro>('todos');
-  const listaRef = useRef<HTMLDivElement>(null);
-  const abrir = useCallback((f: Filtro) => {
-    setFiltro(f);
-    window.requestAnimationFrame(() => { listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); listaRef.current?.focus({ preventScroll: true }); });
-  }, []);
-  const r = q.data;   // enquanto troca o período, fica o anterior na tela (os cartões avisam)
-  const trocando = q.isFetching && !!q.data && (q.data.periodo.de !== de || q.data.periodo.ate !== ate);
+  const nav = useNavigate();
+  const per = usePeriodoAllana();
+  const q = useResultadosAllana(per.de, per.ate);
+  const qp = usePessoasAllana(per.de, per.ate);
+  const qg = useGastosAllana();
+  const [ind, setInd] = useState<Indicador>('atendidos');
+  const abrir = (f: Filtro) => nav(`/allana/pessoas?filtro=${f}`);
 
-  const serie = (k: ChaveDia): SeriesPoint[] => (r?.porDia ?? []).map((d) => ({ date: d.dia, value: d[k] }));
-  const s = useMemo(() => ({
-    atendidos: serie('atendidos'), qualificados: serie('qualificados'), repassados: serie('repassados'), fechados: serie('fechados'),
-    visitas: serie('visitas_marcadas'), vieram: serie('vieram'), ligacoes: serie('ligacoes_marcadas'), recuperados: serie('recuperados'),
-  }), [r]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = q.data;   // enquanto troca o período, fica o anterior na tela
+  const g = qg.data;
+  const trocando = q.isFetching && !!r && (r.periodo.de !== per.de || r.periodo.ate !== per.ate);
 
-  const comuns = { formatarData: (d: string) => diaDoBalao(d, hoje), variacao: false as const, tom: 'neutro' as const };
-  const rotPeriodo = r ? rotuloPeriodo(r.periodo.de, r.periodo.ate, hoje) : '';
-  const rotAnterior = r ? rotuloPeriodo(r.anterior.de, r.anterior.ate, hoje) : '';
+  const custoAtual = qp.data && qp.data.de === r?.periodo.de && qp.data.ate === r?.periodo.ate ? qp.data.custo.total : somaGasto(g, r?.periodo.de ?? '', r?.periodo.ate ?? '');
+  const custoAnterior = r ? somaGasto(g, r.anterior.de, r.anterior.ate) : null;
+  const previsao = useMemo(() => (g ? prever(g, g.saldo) : null), [g]);
+  const leitura = useMemo(() => (r ? lerNumeros({ r, custo: { atual: custoAtual, anterior: custoAnterior }, previsao }) : []), [r, custoAtual, custoAnterior, previsao]);
 
-  const cartao = (icone: IconeMetrica, titulo: string, data: SeriesPoint[], k: ChaveTotal, un: [string, string], numSub: ReactNode, f: Filtro, menorMelhor = false) => r && (
-    <div {...clicavel(abrir, f, titulo)}>
-      <CartaoMetrica icone={icone} titulo={titulo} data={data} total={fmt(r.totais[k])} formatar={palavra(un[0], un[1])} {...comuns}
-        numSub={numSub} rodape={<Comparacao atual={r.totais[k]} anterior={r.totaisAnterior[k]} menorMelhor={menorMelhor} />} carregando={trocando} />
-    </div>
-  );
-  const fixo = (f: Filtro, titulo: string, el: ReactNode) => <div {...clicavel(abrir, f, titulo)}>{el}</div>;
-  const t: Totais | undefined = r?.totais;
+  if (q.isError && !r) return <div className="al-pagina"><Erro texto={q.error instanceof Error ? q.error.message : 'Não foi possível carregar os resultados da Allana.'} aoTentar={() => void q.refetch()} /></div>;
+  if (!r) return <Carregando blocos={[340, 150, 300]} />;
+
+  const t = r.totais;
+  const ta = r.totaisAnterior;
+  const rotPeriodo = rotuloPeriodo(r.periodo.de, r.periodo.ate, per.hoje);
+  const rotAnterior = rotuloPeriodo(r.anterior.de, r.anterior.ate, per.hoje);
+  const frase = frasePrincipal(r, custoAtual);
+  const serie = (k: ChaveDia) => r.porDia.map((d) => d[k]);
+  const porFech = custoAtual != null && t.fechou > 0 ? custoAtual / t.fechou : null;
+  const porFechAnt = custoAnterior != null && custoAnterior > 0 && ta.fechou > 0 ? custoAnterior / ta.fechou : null;
+
+  // o gráfico do cartão de cima
+  const indAtual = INDICADORES.find((x) => x.valor === ind)!;
+  const itensGrafico = r.porDia.map((d) => {
+    const v = ind === 'gasto' ? (g?.dias.find((x) => x.dia === d.dia)?.total ?? 0) : d[ind];
+    const fmtV = ind === 'gasto' ? brl(v) : fmt(v);
+    return { chave: d.dia, valor: v, rotulo: diaCurto(d.dia), dica: `${diaCurto(d.dia)}${d.dia === per.hoje ? ' (hoje)' : ''}: ${fmtV}`, cls: d.dia === per.hoje ? 'al-hoje' : undefined };
+  });
+  const totalInd = ind === 'gasto' ? (custoAtual ?? 0) : t[TOTAL_DO_INDICADOR[ind]];
+  const totalIndAnt = ind === 'gasto' ? (custoAnterior ?? 0) : ta[TOTAL_DO_INDICADOR[ind]];
+
+  const funil = passosFunil(r.funil);
+  const filtroFunil: Record<string, Filtro> = { atendidos: 'atendidos', responderam: 'responderam', qualificados: 'qualificados', visitaMarcada: 'visita', vieram: 'vieram', fecharam: 'fechou' };
+  const comp = comparecimento(t);
+  const atendeu = pct(t.ligacao_feita, t.ligacao_feita + t.ligacao_nao_atendeu);
+  const resultados = custoAtual != null ? custoPorResultado(custoAtual, t) : [];
+  const pessoasComCusto = qp.data ? qp.data.pessoas.filter((p) => p.custo > 0).length : 0;
+  const semCliente = qp.data ? qp.data.custo.outros.reduce((s, o) => s + o.valor, 0) + qp.data.custo.conversaSemCliente : null;
 
   return (
-    <div className="pa-pagina" data-painel-allana>
-      <div className="ph sobe pa-ph">
-        <div>
-          <h2>Resultados da Allana</h2>
-          <p className="pa-sub">Quem ela atendeu, o que aconteceu com cada cliente e quanto custou. Clique em qualquer número para ver a lista das pessoas.</p>
+    <div className={'al-pagina' + (trocando ? ' al-carregando-tudo' : '')} data-painel-allana>
+      {/* ---- o cartão de cima: período, a frase e as barras ---- */}
+      <Cartao hero aria-label="Resultados da Allana">
+        <div className="al-hero-topo">
+          <span className="al-sobrelinha"><i />{quandoHoje(per.hoje)} · resultados da Allana</span>
+          <div className="al-cab-acoes">
+            {per.escolha === 'personalizado' && (
+              <div className="al-datas">
+                <label>De <input className="al-campo al-num" type="date" value={per.pers.de} max={per.hoje} onChange={(e) => e.target.value && per.setPers((p) => ({ ...p, de: e.target.value }))} /></label>
+                <label>até <input className="al-campo al-num" type="date" value={per.pers.ate} max={per.hoje} onChange={(e) => e.target.value && per.setPers((p) => ({ ...p, ate: e.target.value }))} /></label>
+              </div>
+            )}
+            <Seg rotulo="Período" valor={per.escolha} aoMudar={per.setEscolha} opcoes={OPCOES_PERIODO} />
+          </div>
         </div>
-        <div className="acoes">
-          <Segmentado<Escolha> rotulo="Período" valor={escolha} aoMudar={setEscolha}
-            opcoes={[{ valor: 'hoje', rotulo: 'Hoje' }, { valor: '7', rotulo: '7 dias' }, { valor: '30', rotulo: '30 dias' }, { valor: 'personalizado', rotulo: 'Escolher datas' }]} />
-          {escolha === 'personalizado' && (
-            <div className="pa-datas">
-              <label>De <input className="inp num" type="date" value={pers.de} max={hoje} onChange={(e) => e.target.value && setPers((p) => ({ ...p, de: e.target.value }))} /></label>
-              <label>até <input className="inp num" type="date" value={pers.ate} max={hoje} onChange={(e) => e.target.value && setPers((p) => ({ ...p, ate: e.target.value }))} /></label>
+        <h1 className="al-hero-h">{frase.forte} {frase.fraca && <span>{frase.fraca}</span>}</h1>
+        <div className="al-hero-acoes">
+          <button type="button" className="al-btn al-pri" onClick={() => nav('/allana/pessoas')}><Icone nome="pessoas" />Ver as pessoas</button>
+          <button type="button" className="al-btn" onClick={() => nav('/allana/saldo')}><Icone nome="carteira" />Saldo e consumo</button>
+          <span className="al-dica">{rotPeriodo.replace(/^./, (c) => c.toUpperCase())}{r.periodo.dias > 1 ? ` (${r.periodo.dias} dias)` : ''} · comparado com {rotAnterior}</span>
+          <Atualizando ativo={q.isFetching} />
+        </div>
+        <div className="al-hero-grafico">
+          <div className="al-hero-stat">
+            <div className="al-hero-num al-num">{ind === 'gasto' ? brl(totalInd) : fmt(totalInd)}</div>
+            <div className="al-col">
+              <span className="al-dica">{indAtual.titulo} · {rotPeriodo}</span>
+              <Delta atual={totalInd} anterior={totalIndAnt} menorMelhor={ind === 'gasto'} />
             </div>
-          )}
+            <span className="al-grow" />
+            <Seg pequeno rotulo="O que mostrar nas barras" valor={ind} aoMudar={setInd} opcoes={INDICADORES.map(({ valor, rotulo }) => ({ valor, rotulo }))} />
+          </div>
+          {r.periodo.dias > 1
+            ? <BarrasDia rotulo={`${indAtual.titulo} por dia`} itens={itensGrafico} altura={190} formatar={ind === 'gasto' ? (n) => brl(n).replace('R$', '').trim() : fmt} />
+            : <Vazio icone="calendario" texto="Escolha 7 dias, 30 dias ou outras datas para ver as barras dia a dia." />}
         </div>
+      </Cartao>
+
+      {/* ---- os números principais ---- */}
+      <div className="al-grade al-g3">
+        <Kpi icone="conversa" rotulo="Atendidos" valor={fmt(t.falou)} serie={serie('atendidos')} aoClicar={() => abrir('atendidos')}
+          sub={<><b>{fmtPct(pct(t.respondeu, t.falou))}</b> responderam</>} pe={<Delta atual={t.falou} anterior={ta.falou} />} />
+        <Kpi icone="calendario" rotulo="Visitas marcadas / vieram" valor={fmt(t.visita_marcada)} sufixo={`/ ${fmt(t.veio)}`} serie={serie('visitas_marcadas')} aoClicar={() => abrir('visita')}
+          sub={<><b>{fmtPct(comp)}</b> de comparecimento · {fmt(t.faltou)} faltaram</>} pe={<Delta atual={t.visita_marcada} anterior={ta.visita_marcada} />} />
+        <Kpi icone="repassa" rotulo="Repassados à equipe" valor={fmt(t.repassado)} serie={serie('repassados')} aoClicar={() => abrir('repassados')}
+          sub={<>{fmt(t.qualificados)} qualificados · {fmt(t.nao_elegivel)} não elegíveis</>} pe={<Delta atual={t.repassado} anterior={ta.repassado} />} />
+        <Kpi icone="trofeu" rotulo="Fechados" valor={fmt(t.fechou)} serie={serie('fechados')} aoClicar={() => abrir('fechou')}
+          sub={<><b>{fmtPct(pct(t.fechou, t.qualificados))}</b> dos qualificados</>} pe={<Delta atual={t.fechou} anterior={ta.fechou} />} />
+        <Kpi icone="moedas" rotulo="Custo total" valor={custoAtual == null ? '—' : brl(custoAtual)} serie={g ? itensGastoSerie(g, r) : undefined} aoClicar={() => nav('/allana/saldo')}
+          sub={custoAtual != null && t.falou > 0 ? <><b>{brlFino(custoAtual / t.falou)}</b> por cliente atendido</> : 'o que saiu do saldo'}
+          pe={custoAtual != null && custoAnterior != null ? <Delta atual={custoAtual} anterior={custoAnterior} menorMelhor /> : undefined} />
+        <Kpi icone="alvo" rotulo="Custo por fechamento" valor={porFech == null ? '—' : brlFino(porFech)} aoClicar={() => abrir('fechou')}
+          sub={porFech == null ? 'ainda sem fechamento no período' : <>{fmt(t.fechou)} {t.fechou === 1 ? 'fechamento' : 'fechamentos'} no período</>}
+          pe={porFech != null && porFechAnt != null ? <Delta atual={porFech} anterior={porFechAnt} menorMelhor /> : <span className="al-delta">{porFechAnt != null ? `antes ${brlFino(porFechAnt)}` : 'sem comparação'}</span>} />
       </div>
 
-      {q.isError && !r && (
-        <CardVidro sobe className="pa-sec"><EstadoErro descricao={q.error instanceof Error ? q.error.message : 'Não foi possível carregar os resultados da Allana.'} aoTentarDeNovo={() => void q.refetch()} /></CardVidro>
-      )}
-      {!r && !q.isError && (
-        <div className="pa-carregando" aria-busy><Skeleton altura={120} raio={14} /><Skeleton altura={120} raio={14} /><Skeleton altura={260} raio={14} /></div>
-      )}
+      {/* ---- funil + leitura automática ---- */}
+      <div className="al-grade al-g-60">
+        <Cartao titulo="Do primeiro contato ao fechamento" dica={`Clientes atendidos ${rotPeriodo === 'hoje' ? 'hoje' : `de ${rotPeriodo}`} e até onde cada um chegou`}
+          rodape={<>De cada 100 clientes que ela atendeu, <b>{fmtPct(pct(r.funil.qualificados, r.funil.atendidos))}</b> ficaram qualificados e <b>{fmtPct(pct(r.funil.fecharam, r.funil.atendidos))}</b> fecharam. Clique num passo para ver as pessoas.</>}>
+          <Funil passos={funil.map((p, i) => ({
+            chave: p.chave, rotulo: p.rotulo, sub: p.sub, valor: p.n,
+            taxa: i === 0 ? null : `${fmtPct(p.doAnterior)} ${p.rotuloBase === 'dos qualificados' ? 'dos qualificados' : p.chave === 'vieram' ? 'das visitas' : p.chave === 'visitaMarcada' ? 'dos qualificados' : 'da etapa anterior'}`,
+            tom: p.chave === 'fecharam' ? 'bom' as const : undefined,
+            aoClicar: () => abrir(filtroFunil[p.chave]),
+          }))} />
+        </Cartao>
+        <Cartao titulo="O que os números dizem" dica="Leitura automática do período · sem IA, sem custo"
+          acao={<span className="al-hero-num al-num" style={{ fontSize: 24 }}>{leitura.length}</span>}>
+          <LeituraLista itens={leitura} abrir={abrir} ir={(rota) => nav(rota)} />
+        </Cartao>
+      </div>
 
-      {r && t && (
-        <>
-          <p className="pa-faixa">
-            <b>{rotPeriodo.replace(/^./, (c) => c.toUpperCase())}</b>{r.periodo.dias > 1 ? ` (${r.periodo.dias} dias)` : ''}
-            <span aria-hidden> · </span>comparado com {rotAnterior}
-            {q.isFetching && <span className="pa-atualizando"> · atualizando…</span>}
-          </p>
-
-          <div className="rvm-bloco">
-            <GradeMetricas rotulo="Os números principais da Allana">
-              {cartao('balao', 'Atendidos', s.atendidos, 'falou', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.respondeu, t.falou))}</b> responderam</>, 'atendidos')}
-              {cartao('certo', 'Qualificados', s.qualificados, 'qualificados', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.qualificados, t.falou))}</b> dos atendidos</>, 'qualificados')}
-              {cartao('entra', 'Repassados à equipe', s.repassados, 'repassado', ['cliente', 'clientes'], <>{fmt(t.nao_elegivel)} não elegíveis</>, 'repassados')}
-              {cartao('trofeu', 'Fecharam', s.fechados, 'fechou', ['fechado', 'fechados'], <><b>{fmtPct(pct(t.fechou, t.qualificados))}</b> dos qualificados</>, 'fechou')}
-              {cartao('calendario', 'Visitas marcadas', s.visitas, 'visita_marcada', ['visita', 'visitas'], <>{fmt(t.visita_desmarcada)} desmarcaram</>, 'visita')}
-              {cartao('pessoas', 'Vieram à visita', s.vieram, 'veio', ['cliente', 'clientes'], <><b>{fmtPct(comparecimento(t))}</b> compareceram</>, 'vieram')}
-              {cartao('telefone', 'Ligações marcadas', s.ligacoes, 'ligacao_marcada', ['ligação', 'ligações'], <>{fmt(t.ligacao_feita)} feitas</>, 'ligacao')}
-              {cartao('repete', 'Recuperados', s.recuperados, 'chamados_responderam', ['cliente', 'clientes'], <><b>{fmtPct(pct(t.chamados_responderam, t.chamados))}</b> de {fmt(t.chamados)} chamados</>, 'recuperados')}
-            </GradeMetricas>
+      {/* ---- visitas, ligações e follow-up ---- */}
+      <Secao titulo="Visitas, ligações e follow-up" lado="o que ela marcou e o que aconteceu" />
+      <div className="al-grade al-g3">
+        <Cartao titulo="Visitas no escritório" dica="Marcadas pelo dia em que ela marcou; presença pelo dia da visita">
+          <div className="al-trio">
+            <button type="button" onClick={() => abrir('visita')}><span>Marcadas</span><b>{fmt(t.visita_marcada)}</b><Delta atual={t.visita_marcada} anterior={ta.visita_marcada} /></button>
+            <button type="button" onClick={() => abrir('vieram')}><span>Vieram</span><b>{fmt(t.veio)}</b><Delta atual={t.veio} anterior={ta.veio} /></button>
+            <div title="vieram ÷ (vieram + faltaram)"><span>Compareceram</span><b>{fmtPct(comp)}</b><small>das visitas com presença</small></div>
           </div>
+          <Empilhada rotulo="Visitas do período" partes={[
+            { n: t.veio, tom: 'bom', rotulo: 'Vieram' }, { n: t.faltou, tom: 'ruim', rotulo: 'Faltaram' }, { n: t.visita_sem_registro, tom: 'mudo', rotulo: 'Sem presença marcada' },
+          ]} />
+          <div className="al-caixa" style={{ marginTop: 14 }}>
+            <div className="al-linha"><span className="al-l-nome">Desmarcaram</span><b>{fmt(t.visita_desmarcada)}</b></div>
+            <div className="al-linha"><span className="al-l-nome">Confirmações e lembretes</span><b>{fmt(t.lembrete_visita)}</b></div>
+          </div>
+        </Cartao>
+        <Cartao titulo="Ligações" dica="Marcadas pelo dia combinado; resultado pela tela Ligações">
+          <div className="al-trio">
+            <button type="button" onClick={() => abrir('ligacao')}><span>Marcadas</span><b>{fmt(t.ligacao_marcada)}</b><Delta atual={t.ligacao_marcada} anterior={ta.ligacao_marcada} /></button>
+            <button type="button" onClick={() => abrir('ligacao_feita')}><span>Feitas</span><b>{fmt(t.ligacao_feita)}</b><Delta atual={t.ligacao_feita} anterior={ta.ligacao_feita} /></button>
+            <div title="feitas ÷ (feitas + não atendeu)"><span>Atenderam</span><b>{fmtPct(atendeu)}</b><small>das com resultado</small></div>
+          </div>
+          <Empilhada rotulo="Resultado das ligações" partes={[{ n: t.ligacao_feita, tom: 'bom', rotulo: 'Feitas' }, { n: t.ligacao_nao_atendeu, tom: 'ruim', rotulo: 'Não atendeu' }]} />
+          <div className="al-caixa" style={{ marginTop: 14 }}>
+            <div className="al-linha"><span className="al-l-nome">Sem resultado ainda</span><b>{fmt(Math.max(0, t.ligacao_marcada - t.ligacao_feita - t.ligacao_nao_atendeu))}</b></div>
+          </div>
+        </Cartao>
+        <Cartao titulo="Follow-up e retomadas" dica="Quem parou de responder ou estava parado e ela chamou de novo">
+          <div className="al-trio">
+            <button type="button" onClick={() => abrir('chamados')}><span>Chamados</span><b>{fmt(t.chamados)}</b><Delta atual={t.chamados} anterior={ta.chamados} /></button>
+            <button type="button" onClick={() => abrir('recuperados')}><span>Responderam</span><b>{fmt(t.chamados_responderam)}</b><small>{fmtPct(pct(t.chamados_responderam, t.chamados))} dos chamados</small></button>
+            <button type="button" onClick={() => abrir('avancaram')}><span>Avançaram</span><b>{fmt(t.chamados_avancaram)}</b><small>{fmtPct(pct(t.chamados_avancaram, t.chamados))} dos chamados</small></button>
+          </div>
+          <div className="al-caixa">
+            <header><b>Como ela chamou</b><span>responderam · avançaram</span></header>
+            {([['Retomadas', 'retomada', 'retomada_respondeu', 'retomada_avancou'], ['Follow-up', 'followup', 'followup_respondeu', 'followup_avancou']] as const).map(([rot, kc, kr, ka]) => (
+              <div key={rot} className="al-linha">
+                <span className="al-l-nome">{rot}<small>{fmt(t[kc])} chamados</small></span>
+                <em>{fmtPct(pct(t[kr], t[kc]))}</em><b>{fmt(t[kr])}</b><em>·</em><b>{fmt(t[ka])}</b>
+              </div>
+            ))}
+          </div>
+        </Cartao>
+      </div>
 
-          <TituloBloco titulo="Quanto custou" sub={`Gasto real do saldo da Allana (${rotPeriodo}) e quanto saiu cada resultado. Clique para ver os clientes.`} />
-          <BlocoCusto dados={qp.data} totais={t} aoAbrir={abrir} />
+      {/* ---- custos ---- */}
+      <Secao titulo="Quanto custou" lado={qp.data ? `extrato conferido ${haQuanto(qp.data.custo.sincronizadoEm)}` : undefined} />
+      <Cartao rodape={<><b>Custo por resultado</b> = o gasto do período inteiro dividido pelo número de clientes com aquele resultado. O custo de cada cliente está na tela Pessoas.</>}>
+        {custoAtual == null
+          ? (qp.isError ? <Vazio icone="alerta" titulo="Não carregou o custo" texto={qp.error instanceof Error ? qp.error.message : ''} /> : <Vazio icone="relogio" texto="Carregando o extrato…" />)
+          : (
+            <div className="al-grade al-g-40">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <div className="al-kpi-rot"><Icone nome="moedas" /><span>Gasto no período · {rotPeriodo}</span></div>
+                  <div className="al-hero-num al-num" style={{ margin: '10px 0 8px', fontSize: 34 }}>{brl(custoAtual)}</div>
+                  {custoAnterior != null && <Delta atual={custoAtual} anterior={custoAnterior} menorMelhor />}
+                </div>
+                <div className="al-caixa">
+                  <div className="al-linha"><span className="al-l-nome">Conversas com clientes<small>{fmt(pessoasComCusto)} clientes · média {brlFino(pessoasComCusto && qp.data ? qp.data.custo.comCliente / pessoasComCusto : 0)}</small></span><b>{qp.data ? brl(qp.data.custo.comCliente) : '—'}</b></div>
+                  <div className="al-linha"><span className="al-l-nome">Sem cliente<small>{qp.data?.custo.outros.length ? qp.data.custo.outros.slice(0, 2).map((o) => o.motivo.toLowerCase()).join(', ') : 'nada'}</small></span><b>{semCliente == null ? '—' : brl(semCliente)}</b></div>
+                </div>
+              </div>
+              <div className="al-caixa">
+                <header><b>Quanto saiu cada resultado</b><span>clique para ver os clientes</span></header>
+                {resultados.map((x) => (
+                  <button key={x.chave} type="button" className="al-linha" onClick={() => abrir(x.chave)} disabled={!x.n}>
+                    <span className="al-l-nome">{x.rotulo}<small>{fmt(x.n)} no período</small></span>
+                    <b>{x.valor == null ? '—' : brlFino(x.valor)}</b>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+      </Cartao>
 
-          <TituloBloco titulo="Do primeiro contato ao fechamento" sub={`Os clientes que ela atendeu (${rotPeriodo}) e até onde cada um chegou no período.`} />
-          <Funil r={r} />
+      {/* ---- outros números ---- */}
+      <div className="al-grade al-g3">
+        <Kpi icone="fora" rotulo="Não elegíveis" valor={fmt(t.nao_elegivel)} aoClicar={() => abrir('nao_elegivel')}
+          sub={<>{fmtPct(pct(t.nao_elegivel, t.falou))} dos atendidos</>} pe={<Delta atual={t.nao_elegivel} anterior={ta.nao_elegivel} />} />
+        <Kpi icone="relogio" rotulo="Esperando, que ela assumiu" valor={fmt(t.assumiu)} aoClicar={() => abrir('assumiu')}
+          sub="escreveram e estavam sem resposta da equipe" pe={<Delta atual={t.assumiu} anterior={ta.assumiu} />} />
+        <Kpi icone="alerta" rotulo="Repasses por falha" valor={fmt(t.repasse_falha)} aoClicar={() => abrir('falha')}
+          sub={t.repasse_falha ? <Selo tom="ruim">ela não conseguiu responder</Selo> : 'nenhuma falha no período'} pe={<Delta atual={t.repasse_falha} anterior={ta.repasse_falha} menorMelhor />} />
+      </div>
 
-          <TituloBloco titulo="Dia a dia" sub="Cada quadro na sua própria escala. Passe o mouse na barra para ver o dia." />
-          {r.periodo.dias > 1
-            ? <BarrasDia r={r} hoje={hoje} />
-            : <CardVidro sobe className="pa-sec"><p className="pa-vazio">Escolha 7 dias, 30 dias ou outras datas para ver as barras dia a dia.</p></CardVidro>}
-
-          <TituloBloco titulo="Follow-up e retomadas" sub="Quando o cliente para de responder ou ficou parado, ela chama de novo." />
-          <Recuperacao r={r} abrir={abrir} />
-
-          <TituloBloco titulo="Visitas e ligações" sub="O que ela marcou e o que aconteceu." />
-          <div className="pa-dupla"><Visitas r={r} abrir={abrir} /><Ligacoes r={r} abrir={abrir} /></div>
-
-          <TituloBloco titulo="Outros números" />
-          <GradeMetricas rotulo="Outros números" colunas={3}>
-            {fixo('nao_elegivel', 'Não elegíveis', <CartaoMetricaFixo icone="fora" titulo="Não elegíveis" valor={fmt(t.nao_elegivel)}
-              detalhe={<span>{fmtPct(pct(t.nao_elegivel, t.falou))} dos atendidos</span>} rodape={<Comparacao atual={t.nao_elegivel} anterior={r.totaisAnterior.nao_elegivel} />} />)}
-            {fixo('assumiu', 'Esperando, que ela assumiu', <CartaoMetricaFixo icone="relogio" titulo="Esperando, que ela assumiu" valor={fmt(t.assumiu)}
-              detalhe={<span>escreveram e estavam sem resposta</span>} rodape={<Comparacao atual={t.assumiu} anterior={r.totaisAnterior.assumiu} />} />)}
-            {fixo('falha', 'Repasses por falha', <CartaoMetricaFixo icone="alerta" titulo="Repasses por falha" valor={fmt(t.repasse_falha)}
-              detalhe={<span>ela não conseguiu responder</span>} rodape={<Comparacao atual={t.repasse_falha} anterior={r.totaisAnterior.repasse_falha} menorMelhor />} />)}
-          </GradeMetricas>
-
-          <TituloBloco titulo="Pessoas que ela atendeu" sub={`Cada cliente do período (${rotPeriodo}): o que aconteceu, com quem está, as mensagens e o custo. Clique no cliente para ler a conversa.`} />
-          <ListaPessoas ref={listaRef} q={qp} filtro={filtro} setFiltro={setFiltro} />
-
-          <details className="pa-def">
-            <summary>Como cada número é contado</summary>
-            <p>Cada número conta <b>clientes</b>: o mesmo cliente aparece uma vez no período, mesmo que tenha falado em dois números.</p>
-            <dl>{DEFINICOES.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-          </details>
-        </>
-      )}
+      <details className="al-def">
+        <summary><Icone nome="chevron" />Como cada número é contado</summary>
+        <div className="al-def-corpo">
+          <p>Cada número conta <b>clientes</b>: o mesmo cliente aparece uma vez no período, mesmo que tenha falado em dois números.</p>
+          <dl>{DEFINICOES.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        </div>
+      </details>
     </div>
   );
+}
+
+/** o gasto de cada dia do período (para as mini barras do cartão de custo) */
+function itensGastoSerie(g: Gastos, r: ResultadosAllana): number[] {
+  return r.porDia.map((d) => g.dias.find((x) => x.dia === d.dia)?.total ?? 0);
 }

@@ -117,7 +117,7 @@ const ARVORE: Secao[] = [
     { pasta: 'cfg-int', rotulo: 'Sistemas de fora', icone: icPasta.ferramentas, filhos: ['config/webhooks', 'config/importacao'] }] },
   { rotulo: 'Minha conta', itens: ['config/conta', 'config/notificacoes', 'config/preferencias'] },
   // Allana (área, 18/12 — a mesma da Reviza)
-  { rotulo: 'Allana', itens: ['allana'] },
+  { rotulo: 'Allana', itens: ['allana', 'allana/pessoas'] },
   { rotulo: 'Atendimento automático', itens: ['allana/respostas', 'allana/disparo', 'allana/remarketing', 'allana/automacoes', 'allana/avisos'] },
   { rotulo: 'Inteligência', itens: ['allana/inteligencia', 'allana/agentes',
     { pasta: 'al-treinar', rotulo: 'Treinar', icone: icPasta.treinar, filhos: ['allana/treinar', 'allana/testar', 'allana/qualidade'] }] },
