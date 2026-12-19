@@ -12,7 +12,9 @@ export const GRUPOS_ALLANA: { rotulo: string; itens: TelaAllana[] }[] = [
   ] },
   { rotulo: 'Atendimento automático', itens: [
     { slug: 'allana/respostas', rotulo: 'Respostas automáticas', rota: '/fluxos' },
-    { slug: 'allana/disparo', rotulo: 'Disparo inteligente', rota: '/campanhas' },
+    // 19/12 (dono: "quero acompanhar… ter métricas… quantos foram fechados através de um disparo"): o acompanhamento é do
+    // Atenvo (pages/DisparosAllana); criar um disparo novo continua sendo a tela dela (allana/disparo/novo, fora do menu)
+    { slug: 'allana/disparo', rotulo: 'Disparo inteligente', rota: null },
     { slug: 'allana/remarketing', rotulo: 'Remarketing', rota: '/remarketing' },
     { slug: 'allana/automacoes', rotulo: 'Automações', rota: '/automacoes' },
     { slug: 'allana/avisos', rotulo: 'Avisos', rota: '/avisos' },
@@ -33,7 +35,9 @@ export const GRUPOS_ALLANA: { rotulo: string; itens: TelaAllana[] }[] = [
     { slug: 'allana/relatorios', rotulo: 'Relatórios', rota: '/relatorios' },
   ] },
 ];
-export const TELAS_ALLANA = GRUPOS_ALLANA.flatMap((g) => g.itens);
+/** telas que existem mas não aparecem no menu (abrem por um botão) */
+const FORA_DO_MENU: TelaAllana[] = [{ slug: 'allana/disparo/novo', rotulo: 'Novo disparo', rota: '/campanhas' }];
+export const TELAS_ALLANA = [...GRUPOS_ALLANA.flatMap((g) => g.itens), ...FORA_DO_MENU];
 export const ehRotaAllana = (p: string) => /^\/allana(\/|$)/.test(p);
 export const telaDoEndereco = (p: string): TelaAllana | undefined => TELAS_ALLANA.find((t) => `/${t.slug}` === p.replace(/\/+$/, ''));
 /** a tela da Allana (com ou sem um detalhe depois, ex.: /agentes/123) → o endereço no Atenvo */

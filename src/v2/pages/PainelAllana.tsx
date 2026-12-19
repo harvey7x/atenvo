@@ -21,6 +21,7 @@ import { guardarInicioAllana, OPCOES_PERIODO, usePeriodoAllana } from '../lib/pe
 import {
   Atualizando, BarrasDia, Cartao, Carregando, Delta, Empilhada, Erro, Funil, Icone, Kpi, Secao, Seg, Selo, Vazio,
 } from './allanaUi';
+import { ResumoDisparos } from './DisparosAllana';
 
 /* ---------------------------------------------------------------- contas da tela */
 /** o gasto dos dias de `de` a `ate` pelo extrato; null quando o intervalo começa antes da série (antes da Allana ou além
@@ -301,6 +302,10 @@ export default function PainelAllana() {
           </div>
         </Cartao>
       </div>
+
+      {/* ---- disparos (19/12: "isso precisa aparecer no dashboard… quantos foram fechados através de um disparo") ---- */}
+      <Secao titulo="Disparos" lado="remarketing por disparo inteligente" />
+      <ResumoDisparos />
 
       {/* ---- custos ---- */}
       <Secao titulo="Quanto custou" lado={custoOk ? `extrato conferido ${haQuanto(custoOk.sincronizadoEm)}` : undefined} />

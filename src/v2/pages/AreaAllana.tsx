@@ -24,6 +24,7 @@ const PainelAllana = lazy(() => import('./PainelAllana'));
 const SaldoAllana = lazy(() => import('./SaldoAllana'));
 const PrevisaoAllana = lazy(() => import('./PrevisaoAllana'));
 const PessoasAllana = lazy(() => import('./PessoasAllana'));
+const DisparosAllana = lazy(() => import('./DisparosAllana'));
 const ORIGEM = new URL(URL_ALLANA).origin;
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -139,12 +140,12 @@ export default function AreaAllana() {
         </div>
       </div>
       {!admin && !naPropria && (
-        <div className="aal-propria"><div className="al-pagina"><div className="al-aviso"><span>Esta tela da Allana é só do administrador. Aqui você vê a Visão geral, as Pessoas, o Saldo e a Previsão.</span></div></div></div>
+        <div className="aal-propria"><div className="al-pagina"><div className="al-aviso"><span>Esta tela da Allana é só do administrador. Aqui você vê a Visão geral, as Pessoas, os Disparos, o Saldo e a Previsão.</span></div></div></div>
       )}
       {naPropria && (
         <div className="aal-propria">
           <Suspense fallback={<div className="aal-abrindo" role="status"><div><AllanaCarregando /><span>Carregando…</span></div></div>}>
-            {tela?.slug === 'allana/saldo' ? <SaldoAllana saldoAgora={saldo} aoRecarregar={admin ? irRecarregar : undefined} /> : tela?.slug === 'allana/previsao' ? <PrevisaoAllana saldoAgora={saldo} /> : tela?.slug === 'allana/pessoas' ? <PessoasAllana /> : <PainelAllana />}
+            {tela?.slug === 'allana/saldo' ? <SaldoAllana saldoAgora={saldo} aoRecarregar={admin ? irRecarregar : undefined} /> : tela?.slug === 'allana/previsao' ? <PrevisaoAllana saldoAgora={saldo} /> : tela?.slug === 'allana/pessoas' ? <PessoasAllana /> : tela?.slug === 'allana/disparo' ? <DisparosAllana /> : <PainelAllana />}
           </Suspense>
         </div>
       )}
