@@ -22,6 +22,10 @@ export function AvisoAtualizacao() {
   const [raiz, setRaiz] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!visivel) return;
+    /* no topo, logo depois de "Área / Página" (correção da Juliana, 18/12): no rodapé cobria a barra de gravar áudio.
+       Sem o topo da cápsula (celular, telas antigas), fica fixo no alto da tela. */
+    const topo = document.querySelector<HTMLElement>('.p-topbar .cap-topo-esq');
+    if (topo) { setRaiz(topo); return () => setRaiz(null); }
     const el = criarRaizPortalV2(document) as unknown as HTMLElement;
     setRaiz(el);
     return () => { el.remove(); setRaiz(null); };
@@ -29,7 +33,7 @@ export function AvisoAtualizacao() {
 
   if (!visivel || !raiz) return null;
   return createPortal(
-    <div className="aviso-up" role="status" aria-live="polite">
+    <div className={raiz.classList.contains('cap-topo-esq') ? 'aviso-up no-topo' : 'aviso-up'} role="status" aria-live="polite">
       <span className="au-dot" aria-hidden />
       <span className="au-txt">O Atenvo foi atualizado</span>
       <button type="button" className="au-btn" onClick={() => window.location.reload()}>
