@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
-import { isDemoMode, isRevizaMode } from '@/lib/supabase';
+import { isDemoMode, isRevizaMode, supabase } from '@/lib/supabase';
 import '../fontes';
 import '../tokens.css';
 import '../base.css';
@@ -470,7 +470,22 @@ type AcaoPaleta = { id: string; rotulo: string; meta?: string; icone: ReactNode;
 type ItemPaleta =
   | { tipo: 'secao'; grupoId: string; grupoRotulo: string; slug: string; rotulo: string; grupo: string; nota: number }
   | { tipo: 'cliente'; id: string; nome: string; comercial: string; dia: number; nota: number }
+  | { tipo: 'contato'; id: string; conversaId: string | null; nome: string; meta: string; nota: number }
   | { tipo: 'acao'; acao: AcaoPaleta; nota: number };
+/* clientes do atendimento (dono 19/12): todos os contatos que a pessoa pode ver — pós-venda, não elegível, perdido —
+   por nome (sem acento), telefone ou CPF, com ou sem pontuação. A busca roda no banco (buscar_clientes). */
+type ContatoAchado = { contato_id: string; nome: string | null; telefone: string | null; cpf: string | null; conversa_id: string | null; etapa: string | null; situacao: string | null };
+function foneBonito(t: string | null): string {
+  const d = soDigitos(t ?? '').replace(/^55(?=\d{10,11}$)/, '');
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return t ?? '';
+}
+function situacaoContato(c: ContatoAchado): string {
+  if (c.situacao === 'ganho') return 'Fechado · pós-venda';
+  if (c.situacao === 'perdido' || c.situacao === 'cancelado') return c.etapa && !/fechad/i.test(c.etapa) ? `${c.etapa} · perdido` : 'Perdido';
+  return c.etapa || 'Sem card';
+}
 /* apelidos: o nome que a pessoa digita para chegar a uma seção (sem acento, minúsculo) */
 const APELIDOS: Record<string, string[]> = {
   'cobrancas/painel': ['inicio', 'resumo', 'visao geral', 'indicadores'],
@@ -559,6 +574,21 @@ function PaletaBusca({ grupos, acoes, raiz, aoFechar, comClientes, alfa = false 
   const termo = q.trim();
   const tNorm = semAcentoPal(termo);
   const tDig = soDigitos(termo);
+  // clientes do atendimento: busca no banco com um respiro de 250 ms entre as teclas
+  const [termoBanco, setTermoBanco] = useState('');
+  useEffect(() => { const t = window.setTimeout(() => setTermoBanco(termo), 250); return () => window.clearTimeout(t); }, [termo]);
+  const buscaBanco = !!supabase && !isDemoMode && (soDigitos(termoBanco).length >= 4 || semAcentoPal(termoBanco).replace(/[^a-z]/g, '').length >= 2);
+  const contatosQ = useQuery<ContatoAchado[]>({
+    queryKey: ['paleta-buscar-clientes', termoBanco],
+    queryFn: async () => {
+      const { data, error } = await supabase!.rpc('buscar_clientes', { p_termo: termoBanco, p_limite: 8 });
+      if (error) throw error;
+      return (data ?? []) as ContatoAchado[];
+    },
+    enabled: buscaBanco,
+    staleTime: 30_000,
+  });
+  const buscandoContatos = buscaBanco && (contatosQ.isFetching || termoBanco !== termo);
   // seções: cada ambiente na sua ordem (o atual primeiro); com termo, as que casam, melhor nota primeiro
   const secoesVistas: ItemPaleta[] = grupos.flatMap((g) => {
     const itens = g.secoes.map((sc, i) => ({ sc, i, nota: termo ? notaDoTexto(sc.rotulo, tNorm, APELIDOS[sc.slug]) : 0 }))
@@ -579,6 +609,14 @@ function PaletaBusca({ grupos, acoes, raiz, aoFechar, comClientes, alfa = false 
     }
     return achados.sort((a, b) => a.it.nota - b.it.nota || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, 8).map((a) => a.it);
   }, [comClientes, termo, tNorm, tDig, clientesQ.data]);
+  const contatosVistos = useMemo<ItemPaleta[]>(() => {
+    if (!termo || termoBanco !== termo) return [];
+    return (contatosQ.data ?? []).map((c) => ({
+      tipo: 'contato' as const, id: c.contato_id, conversaId: c.conversa_id, nome: c.nome?.trim() || foneBonito(c.telefone) || 'Sem nome',
+      meta: [foneBonito(c.telefone), situacaoContato(c)].filter(Boolean).join(' · '),
+      nota: tDig.length >= 4 && !tNorm.replace(/[^a-z]/g, '') ? 0 : semAcentoPal(c.nome ?? '').startsWith(tNorm) ? 0 : 1,
+    }));
+  }, [termo, termoBanco, tNorm, tDig, contatosQ.data]);
   const acoesVistas: ItemPaleta[] = acoes
     .map((a, i) => ({ a, i, nota: termo ? notaDoTexto(a.rotulo, tNorm, a.apelidos) : 0 }))
     .filter((x) => x.nota >= 0)
@@ -588,7 +626,7 @@ function PaletaBusca({ grupos, acoes, raiz, aoFechar, comClientes, alfa = false 
   // blocos (cada ambiente, Clientes, Ações) na ordem de sempre; com termo, o bloco com o melhor acerto sobe
   // (quem digita "mar" quer o Marcelo antes de uma seção achada só pelo apelido)
   const blocos: ItemPaleta[][] = [];
-  for (const it of [...secoesVistas, ...clientes, ...acoesVistas]) {
+  for (const it of [...secoesVistas, ...clientes, ...contatosVistos, ...acoesVistas]) {
     const ult = blocos[blocos.length - 1];
     const chave = (x: ItemPaleta) => (x.tipo === 'secao' ? 's:' + x.grupoId : x.tipo);
     if (ult && chave(ult[0]) === chave(it)) ult.push(it); else blocos.push([it]);
@@ -602,6 +640,8 @@ function PaletaBusca({ grupos, acoes, raiz, aoFechar, comClientes, alfa = false 
     aoFechar();
     if (it.tipo === 'secao') { navigate('/' + it.slug); return; }
     if (it.tipo === 'acao') { it.acao.executar(); return; }
+    // cliente do atendimento: abre a conversa (o WhatsApp manda para o Pós-venda/Remarketing se for de lá)
+    if (it.tipo === 'contato') { navigate(it.conversaId ? `/whatsapp?conversa=${encodeURIComponent(it.conversaId)}` : '/contatos'); return; }
     // handoff: a Gestão consome a chave no mount — ou pelo evento, se já estiver aberta
     try { sessionStorage.setItem('alfa_paleta_busca', it.nome); } catch { /* sem storage: só navega */ }
     navigate('/cobrancas/planilha');
@@ -623,10 +663,10 @@ function PaletaBusca({ grupos, acoes, raiz, aoFechar, comClientes, alfa = false 
   };
   // o cabeçalho de cada bloco: o nome do ambiente (seções), "Clientes" ou "Ações"
   const chaveBloco = (it: ItemPaleta) => (it.tipo === 'secao' ? 's:' + it.grupoId : it.tipo);
-  const rotuloBloco = (it: ItemPaleta) => (it.tipo === 'secao' ? (grupos.length > 1 || alfa ? it.grupoRotulo : 'Seções') : it.tipo === 'cliente' ? 'Clientes' : 'Ações');
+  const rotuloBloco = (it: ItemPaleta) => (it.tipo === 'secao' ? (grupos.length > 1 || alfa ? it.grupoRotulo : 'Seções') : it.tipo === 'cliente' ? 'Clientes' : it.tipo === 'contato' ? (comClientes ? 'Clientes do atendimento' : 'Clientes') : 'Ações');
   const marcador = comClientes
     ? (acoes.length ? 'Buscar seção, cliente (nome, CPF, telefone) ou ação…' : 'Buscar cliente (nome, CPF, telefone) ou seção…')
-    : (acoes.length ? 'Buscar seção ou ação…' : 'Buscar seção…');
+    : (acoes.length ? 'Buscar cliente (nome, telefone, CPF), seção ou ação…' : 'Buscar cliente (nome, telefone, CPF) ou seção…');
 
   return createPortal(
     <div className="pal-veu" onMouseDown={(e) => { if (e.target === e.currentTarget) aoFechar(); }}>
@@ -647,13 +687,13 @@ function PaletaBusca({ grupos, acoes, raiz, aoFechar, comClientes, alfa = false 
         <div className="pal-lista" ref={listaRef}>
           {itens.map((it, i) => {
             const cabecalho = i === 0 || chaveBloco(itens[i - 1]) !== chaveBloco(it);
-            const chave = it.tipo === 'secao' ? 's-' + it.slug : it.tipo === 'cliente' ? 'c-' + it.id : 'a-' + it.acao.id;
+            const chave = it.tipo === 'secao' ? 's-' + it.slug : it.tipo === 'cliente' ? 'c-' + it.id : it.tipo === 'contato' ? 'k-' + it.id : 'a-' + it.acao.id;
             return (
               <Fragment key={chave}>
                 {cabecalho && <div className="pal-glabel">{rotuloBloco(it)}</div>}
                 <button type="button" className={i === at ? 'pal-item on' : 'pal-item'} tabIndex={alfa ? -1 : undefined}
                   onMouseEnter={() => setAtivo(i)} onClick={() => abrir(it)}>
-                  <span className="pal-ico" aria-hidden>{it.tipo === 'secao' ? iconeDoItem(it.slug) : it.tipo === 'cliente' ? COB_ICONES.clientes : it.acao.icone}</span>
+                  <span className="pal-ico" aria-hidden>{it.tipo === 'secao' ? iconeDoItem(it.slug) : it.tipo === 'cliente' || it.tipo === 'contato' ? COB_ICONES.clientes : it.acao.icone}</span>
                   {it.tipo === 'secao' ? (
                     <>
                       <span className="pal-nome">{destacar(it.rotulo, termo)}</span>
@@ -663,6 +703,11 @@ function PaletaBusca({ grupos, acoes, raiz, aoFechar, comClientes, alfa = false 
                     <>
                       <span className="pal-nome">{destacar(it.nome, termo)}</span>
                       <span className="pal-meta">{(it.comercial || '—') + ' · ' + (it.dia > 0 ? 'D' + d2(it.dia) : 'Sem ciclo')}</span>
+                    </>
+                  ) : it.tipo === 'contato' ? (
+                    <>
+                      <span className="pal-nome">{destacar(it.nome, termo)}</span>
+                      <span className="pal-meta">{it.meta}</span>
                     </>
                   ) : (
                     <>
@@ -674,8 +719,8 @@ function PaletaBusca({ grupos, acoes, raiz, aoFechar, comClientes, alfa = false 
               </Fragment>
             );
           })}
-          {comClientes && termo !== '' && clientesQ.isLoading && <div className="pal-vazio">Carregando clientes…</div>}
-          {itens.length === 0 && !(comClientes && termo !== '' && clientesQ.isLoading) && (
+          {((comClientes && termo !== '' && clientesQ.isLoading) || (buscandoContatos && !contatosVistos.length)) && <div className="pal-vazio">Procurando clientes…</div>}
+          {itens.length === 0 && !(comClientes && termo !== '' && clientesQ.isLoading) && !buscandoContatos && (
             <div className="pal-vazio">Nada encontrado para “{termo}”.</div>
           )}
         </div>
