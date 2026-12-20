@@ -26,7 +26,6 @@ function diasEntre(de: string, ate: string): string[] {
   return out;
 }
 
-const COL = 'minmax(170px, 1.6fr) 90px 80px minmax(110px, 1fr) minmax(110px, 1fr) 90px 110px';
 
 export function FluxoKanban({ de, ate }: { de: string; ate: string }) {
   const nav = useNavigate();
@@ -86,31 +85,6 @@ export function FluxoKanban({ de, ate }: { de: string; ate: string }) {
           </Cartao>
 
           <MapaFunil f={f} />
-
-          <Cartao semPad titulo="Cada etapa" dica="Tempo = mediana: metade dos clientes levou menos que isso">
-            <div className="al-tab-rolar" style={{ marginTop: 8 }}>
-              <div className="al-tab" role="table" aria-label="Cada etapa do Kanban">
-                <div className="al-tl al-tcab" role="row" style={{ gridTemplateColumns: COL }}>
-                  <span role="columnheader">Etapa</span><span role="columnheader">Entraram</span><span role="columnheader">Saíram</span>
-                  <span role="columnheader">Até chegar</span><span role="columnheader">Ficaram na etapa</span>
-                  <span role="columnheader">Estão agora</span><span role="columnheader">Parados +24 h</span>
-                </div>
-                {etapas.map((e) => (
-                  <div key={e.id} className="al-tl" role="row" style={{ gridTemplateColumns: COL }}>
-                    <span role="cell" className="al-t-forte" style={{ fontWeight: 550 }}>{tituloEtapa(e.nome)}</span>
-                    <span role="cell" className="al-num al-t-forte">{fmt(e.entraram)}</span>
-                    <span role="cell" className="al-num">{fmt(e.sairam)}</span>
-                    <span role="cell" className="al-num">{ehNovo(e.nome) ? '—' : tempoAte(e.ateChegarMin)}</span>
-                    <span role="cell" className="al-num">{tempoAte(e.naEtapaMin)}</span>
-                    <span role="cell" className="al-num">{ehFechado(e.nome) || ehPerdido(e.nome) ? '—' : fmt(e.agora)}</span>
-                    <span role="cell" className={'al-num' + (e.parados > 0 && !ehFechado(e.nome) && !ehPerdido(e.nome) ? ' al-t-forte' : ' al-t-mudo')}>
-                      {ehFechado(e.nome) || ehPerdido(e.nome) ? '—' : fmt(e.parados)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Cartao>
 
           <div className="al-grade al-g2">
             <Cartao titulo="Onde ficaram" dica={`Os ${fmt(f.criados)} cards criados no período, onde estão agora`}>

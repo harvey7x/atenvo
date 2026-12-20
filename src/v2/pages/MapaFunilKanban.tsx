@@ -24,6 +24,7 @@ export function papelDaEtapa(nome: string): Papel {
 // a ordem do Kanban nem sempre é a ordem do atendimento (na Reviza "Atendimento IA" fica no fim da tela)
 const ordemReal = (e: EtapaFluxo) => (/atendimento ia/i.test(e.nome) ? 0.5 : e.ordem);
 const nomeBonito = (n: string) => { const t = n.toLowerCase().replace(/reuniao/g, 'reunião').replace(/negociacao/g, 'negociação'); return t.charAt(0).toUpperCase() + t.slice(1); };
+const curtoNum = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : fmt(n));
 // no quadrado o nome precisa caber em duas linhas: "Coleta de documentação" vira "Documentação"
 const nomeQuadro = (n: string) => nomeBonito(n.replace(/^coleta de /i, ''));
 
@@ -86,74 +87,63 @@ export function MapaFunil({ f }: { f: FluxoKanban }) {
   if (!m.nos.length) return <Cartao titulo="Mapa do funil"><Vazio icone="info" texto="Sem movimento no Kanban neste período." /></Cartao>;
 
   const dica = (mv: MovFluxo) => `${nomeBonito(mv.de)} → ${nomeBonito(mv.para)}: ${fmt(mv.n)} ${mv.n === 1 ? 'vez' : 'vezes'}${mv.minAntes != null ? ` · ficou ${tempoAte(mv.minAntes)} antes de mudar (mediana)` : ''}`;
-  const lista = todos ? m.linhas : m.linhas.slice(0, 10);
   const sel = aberta != null ? m.nos[aberta] : null;
-  const temReab = m.por.some((p) => p.re.n > 0);
-  const explica = (rot: string, x: { n: number; para: { nome: string; n: number }[] }, prep = 'para') =>
-    x.n ? `${rot} ${fmt(x.n)}:\n` + x.para.map((p) => `  ${prep} ${nomeBonito(p.nome)}: ${fmt(p.n)}`).join('\n') : `${rot}: nenhum`;
-  const Linha = ({ rot, n, tom, dica }: { rot: string; n: number; tom?: string; dica?: string }) => (
-    <div className="fk-q-lin" data-tom={n > 0 ? tom : undefined} title={dica}><span>{rot}</span><b>{fmt(n)}</b></div>
-  );
+  const resumoEtapa = (e: EtapaFluxo, p: (typeof m.por)[number]) =>
+    `${nomeBonito(e.nome)}\n${fmt(e.entraram)} entraram · ${fmt(p.av.n)} avançaram · ${fmt(p.vo.n)} voltaram · ${fmt(p.sa.n)} saíram\n${fmt(e.agora)} estão agora · ${fmt(e.parados)} parados há mais de 24 h\nClique para ver o detalhe`;
 
   return (
-    <>
-      <Cartao titulo="Mapa do funil" dica="Cada etapa do Kanban, quantos entraram, avançaram, voltaram e saíram. Clique numa etapa para ver de onde vieram e para onde foram">
-        <div className="fk-resumo">
-          <span><i data-tom="acc" />Avançaram <b>{fmt(m.tot.avancou)}</b></span>
-          <span><i data-tom="warn" />Voltaram <b>{fmt(m.tot.voltou)}</b></span>
-          <span><i data-tom="err" />Saíram do funil <b>{fmt(m.tot.saiu)}</b></span>
-          <span><i data-tom="info" />Reabertos <b>{fmt(m.tot.reabriu)}</b></span>
-          {m.tot.lado > 0 && <span><i data-tom="mudo" />Outras listas <b>{fmt(m.tot.lado)}</b></span>}
-        </div>
+    <Cartao titulo="Mapa do funil" dica="Cada etapa do Kanban no período. Clique numa etapa para ver o detalhe"
+      acao={<button type="button" className="al-btn" onClick={() => setTodos((v) => !v)}>{todos ? 'Esconder movimentos' : 'Todos os movimentos'}</button>}>
+      <div className="fk-resumo">
+        <span><i data-tom="acc" />Avançaram <b>{fmt(m.tot.avancou)}</b></span>
+        <span><i data-tom="warn" />Voltaram <b>{fmt(m.tot.voltou)}</b></span>
+        <span><i data-tom="err" />Saíram do funil <b>{fmt(m.tot.saiu)}</b></span>
+      </div>
 
-        <div className="fk-trilha" role="list" aria-label="Etapas do funil">
-          {m.nos.map((e, i) => {
-            const p = m.por[i], fim = papelDaEtapa(e.nome) === 'fim', prox = m.adj.get(i);
-            return (
-              <div key={e.id} className="fk-par" role="listitem">
-                <button type="button" className={'fk-q' + (fim ? ' fk-q-fim' : '') + (aberta === i ? ' fk-q-sel' : '')}
-                  aria-label={`Ver o detalhe de ${nomeBonito(e.nome)}`} aria-pressed={aberta === i} onClick={() => setAberta((a) => (a === i ? null : i))}>
-                  <span className="fk-q-nome" title={nomeBonito(e.nome)}>{nomeQuadro(e.nome)}</span>
-                  <b className="fk-q-num">{fmt(e.entraram)}</b>
-                  <small className="fk-q-sub">entraram</small>
-                  <div className="fk-q-lista">
-                    <Linha rot="Avançou" n={p.av.n} tom="acc" dica={explica('Avançaram', p.av)} />
-                    <Linha rot="Voltou" n={p.vo.n} tom="warn" dica={explica('Voltaram', p.vo)} />
-                    <Linha rot="Saiu" n={p.sa.n} tom="err" dica={explica('Saíram do funil', p.sa)} />
-                    {temReab && <Linha rot="Reaberto" n={p.re.n} tom="info" dica={explica('Reabertos', p.re, 'vindos de')} />}
-                    <i className="fk-q-fio" aria-hidden />
-                    <Linha rot="Agora" n={e.agora} />
-                    <Linha rot="+24 h" n={e.parados} tom="warn" />
-                  </div>
-                  <span className="fk-q-tempo">{fim ? (e.ateChegarMin != null ? `em ${tempoAte(e.ateChegarMin)}` : '\u00a0') : e.naEtapaMin != null ? `ficam ${tempoAte(e.naEtapaMin)}` : '\u00a0'}</span>
-                </button>
-                {i < m.nos.length - 1 && (
-                  <div className="fk-con" title={prox ? dica(prox) : 'Ninguém passou direto para a etapa seguinte'} data-vazio={!prox || undefined}>
-                    <span>{prox ? fmt(prox.n) : ''}</span><i aria-hidden />
-                  </div>
+      <div className="fk-trilha" role="list" aria-label="Etapas do funil">
+        {m.nos.map((e, i) => {
+          const p = m.por[i], fim = papelDaEtapa(e.nome) === 'fim', prox = m.adj.get(i);
+          const base = Math.max(1, e.entraram, p.av.n + p.vo.n + p.sa.n);
+          const pc = (n: number) => `${(n / base) * 100}%`;
+          return (
+            <div key={e.id} className="fk-par" role="listitem">
+              <button type="button" className={'fk-q' + (fim ? ' fk-q-fim' : '') + (aberta === i ? ' fk-q-sel' : '')} title={resumoEtapa(e, p)}
+                aria-label={`Ver o detalhe de ${nomeBonito(e.nome)}`} aria-pressed={aberta === i} onClick={() => setAberta((a) => (a === i ? null : i))}>
+                <span className="fk-q-nome">{nomeQuadro(e.nome)}</span>
+                <b className="fk-q-num">{fmt(e.entraram)}</b>
+                {!fim && (
+                  <span className="fk-q-emp" aria-hidden>
+                    {p.av.n > 0 && <i data-tom="acc" style={{ width: pc(p.av.n) }} />}
+                    {p.vo.n > 0 && <i data-tom="warn" style={{ width: pc(p.vo.n) }} />}
+                    {p.sa.n > 0 && <i data-tom="err" style={{ width: pc(p.sa.n) }} />}
+                  </span>
                 )}
-              </div>
-            );
-          })}
-        </div>
-        <div className="fk-legenda">
-          <span><i className="fk-l-seta" />linha entre as etapas = quantos passaram direto para a seguinte</span>
-          <span>+24 h = parados há mais de 24 h na etapa · ficam = tempo que costumam ficar · passe o mouse em Avançou, Voltou ou Saiu para ver para onde foram</span>
-        </div>
+                <span className="fk-q-pe" data-alerta={!fim && e.parados > 0 || undefined}>
+                  {fim ? 'fechados' : e.parados > 0 ? `${curtoNum(e.parados)} parados` : `${curtoNum(e.agora)} na etapa`}
+                </span>
+              </button>
+              {i < m.nos.length - 1 && (
+                <div className="fk-con" title={prox ? dica(prox) : 'Ninguém passou direto para a etapa seguinte'} data-vazio={!prox || undefined}>
+                  <span>{prox ? fmt(prox.n) : ''}</span><i aria-hidden />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="fk-legenda">Número grande = quantos entraram · barra = quantos avançaram, voltaram e saíram · parados = há mais de 24 h na etapa</p>
 
-        {sel && aberta != null && <DetalheEtapa e={sel} linhas={m.linhas} aoFechar={() => setAberta(null)} />}
-      </Cartao>
+      {sel && aberta != null && <DetalheEtapa e={sel} p={m.por[aberta]} linhas={m.linhas} aoFechar={() => setAberta(null)} />}
 
-      <Cartao semPad titulo="Todos os movimentos" dica="De onde para onde os cards foram, quantas vezes, e quanto tempo ficaram antes de mudar (mediana)"
-        acao={m.linhas.length > 10 ? <button type="button" className="al-btn" onClick={() => setTodos((v) => !v)}>{todos ? 'Ver menos' : `Ver todos (${m.linhas.length})`}</button> : undefined}>
-        <div className="al-tab-rolar" style={{ marginTop: 8 }}>
+      {todos && (
+        <div className="al-tab-rolar fk-movs">
           <div className="al-tab" role="table" aria-label="Movimentos entre etapas">
             <div className="al-tl al-tcab" role="row" style={{ gridTemplateColumns: COL_MOV }}>
               <span role="columnheader">De → para</span><span role="columnheader">Tipo</span><span role="columnheader">Vezes</span><span role="columnheader">Tempo antes de mudar</span>
             </div>
-            {lista.map((l) => (
+            {m.linhas.map((l) => (
               <div key={`${l.deId}-${l.paraId}`} className="al-tl" role="row" style={{ gridTemplateColumns: COL_MOV }}>
-                <span role="cell" className="fk-mov"><span>{nomeBonito(l.de)}</span><em aria-hidden>→</em><b>{nomeBonito(l.para)}</b></span>
+                <span role="cell" className="fk-mov"><span>{l.deId == null ? 'Card novo' : nomeBonito(l.de)}</span><em aria-hidden>→</em><b>{nomeBonito(l.para)}</b></span>
                 <span role="cell"><Selo tom={TIPO[l.tipo].tom}>{TIPO[l.tipo].rot}</Selo></span>
                 <span role="cell" className="al-num al-t-forte">{fmt(l.n)}</span>
                 <span role="cell" className="al-num">{l.tipo === 'entrou' ? '—' : tempoAte(l.minAntes)}</span>
@@ -161,14 +151,15 @@ export function MapaFunil({ f }: { f: FluxoKanban }) {
             ))}
           </div>
         </div>
-      </Cartao>
-    </>
+      )}
+    </Cartao>
   );
 }
 const COL_MOV = 'minmax(260px, 2.4fr) 150px 90px minmax(150px, 1fr)';
 
 /* Detalhe da etapa clicada: de onde os clientes vieram e para onde foram, em barras deitadas */
-function DetalheEtapa({ e, linhas, aoFechar }: { e: EtapaFluxo; linhas: (MovFluxo & { tipo: TipoMov })[]; aoFechar: () => void }) {
+type PorEtapa = { av: { n: number }; vo: { n: number }; sa: { n: number }; re: { n: number } };
+function DetalheEtapa({ e, p, linhas, aoFechar }: { e: EtapaFluxo; p: PorEtapa; linhas: (MovFluxo & { tipo: TipoMov })[]; aoFechar: () => void }) {
   const vieram = linhas.filter((l) => l.paraId === e.id && l.deId !== e.id);
   const foram = linhas.filter((l) => l.deId === e.id && l.paraId !== e.id);
   const Lado = ({ titulo, itens, nome }: { titulo: string; itens: typeof linhas; nome: (l: MovFluxo) => string }) => {
@@ -178,10 +169,10 @@ function DetalheEtapa({ e, linhas, aoFechar }: { e: EtapaFluxo; linhas: (MovFlux
         <div className="fk-det-tit"><span>{titulo}</span><b>{fmt(total)}</b></div>
         {itens.length ? itens.slice(0, 7).map((l) => (
           <div key={`${l.deId}-${l.paraId}`} className="fk-det-lin" title={l.minAntes != null && l.tipo !== 'entrou' ? `ficou ${tempoAte(l.minAntes)} antes de mudar (mediana)` : undefined}>
-            <span className="fk-det-nome">{nomeBonito(nome(l))}</span>
+            <span className="fk-det-nome">{l.deId == null && nome(l) === l.de ? 'Card novo' : nomeBonito(nome(l))}</span>
             <span className="al-hbar"><i style={{ width: `${Math.max(3, (l.n / topo) * 100)}%` }} data-tom={l.tipo === 'saiu' ? 'ruim' : l.tipo === 'avancou' ? 'bom' : l.tipo === 'voltou' ? 'alerta' : undefined} /></span>
             <b className="al-num">{fmt(l.n)}</b>
-            <span className="fk-det-tempo">{l.tipo === 'entrou' ? 'novo' : tempoAte(l.minAntes)}</span>
+            <span className="fk-det-tempo">{l.tipo === 'entrou' ? '—' : tempoAte(l.minAntes)}</span>
           </div>
         )) : <p className="fk-det-vazio">Nenhum no período.</p>}
       </div>
@@ -192,9 +183,13 @@ function DetalheEtapa({ e, linhas, aoFechar }: { e: EtapaFluxo; linhas: (MovFlux
       <div className="fk-det-cab">
         <div>
           <h4>{nomeBonito(e.nome)}</h4>
-          <p>{fmt(e.entraram)} entraram · {fmt(e.agora)} estão agora{e.parados > 0 ? ` · ${fmt(e.parados)} parados há mais de 24 h` : ''}{e.naEtapaMin != null ? ` · ficam ${tempoAte(e.naEtapaMin)} (mediana)` : ''}</p>
+          <p>{e.naEtapaMin != null ? `Os clientes costumam ficar ${tempoAte(e.naEtapaMin)} nesta etapa` : 'No período escolhido'}</p>
         </div>
         <button type="button" className="al-btn" onClick={aoFechar}>Fechar</button>
+      </div>
+      <div className="fk-det-nums">
+        {[['Entraram', e.entraram, ''], ['Avançaram', p.av.n, 'acc'], ['Voltaram', p.vo.n, 'warn'], ['Saíram do funil', p.sa.n, 'err'], ['Reabertos', p.re.n, ''], ['Estão agora', e.agora, ''], ['Parados +24 h', e.parados, 'warn']]
+          .map(([rot, n, tom]) => <div key={rot as string} data-tom={(n as number) > 0 && tom ? tom : undefined}><span>{rot}</span><b>{fmt(n as number)}</b></div>)}
       </div>
       <div className="fk-det-grade">
         <Lado titulo="Vieram de" itens={vieram} nome={(l) => l.de} />

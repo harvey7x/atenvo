@@ -63,7 +63,7 @@ describe('Visão geral da Allana', () => {
     // barras: uma coluna por dia no gráfico de cima e no "Por dia" do Kanban (7 dias cada); nenhum gráfico de linha
     expect(h.match(/class="al-bc-col[ "]/g)?.length).toBe(14);
     // área do Kanban (20/12): entradas, tempo de cada etapa e onde ficaram
-    for (const t of ['Como os clientes andaram no Kanban', 'Entraram em Novos', 'Foram para qualificação', 'Foram para documentação', 'Cada etapa', 'Até chegar', 'Ficaram na etapa', 'Onde ficaram', 'Por dia']) expect(h).toContain(t);
+    for (const t of ['Como os clientes andaram no Kanban', 'Entraram em Novos', 'Foram para qualificação', 'Foram para documentação', 'Mapa do funil', 'Avançaram', 'Saíram do funil', 'Onde ficaram', 'Por dia']) expect(h).toContain(t);
     expect(h).not.toMatch(/<polyline|stroke-dasharray/);
     expect(h).toContain(DADOS.totais.falou.toLocaleString('pt-BR'));
     // a leitura automática tem pelo menos uma frase calculada
