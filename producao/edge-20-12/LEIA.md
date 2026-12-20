@@ -2,7 +2,7 @@
 
 Baixado do projeto afmzuoavvnpfossiiypz em 20/12, para ter histórico confiável do que está em produção e poder voltar atrás.
 Cada pasta é o código como está publicado, com o próprio _shared. Nada aqui é publicado automaticamente.
-Para voltar uma função a esta versão: copiar a pasta para supabase/functions e  (conferir antes com quem cuida da função).
+Para voltar uma função a esta versão: copiar a pasta para supabase/functions e rodar `supabase functions deploy <nome> --project-ref afmzuoavvnpfossiiypz` (conferir antes com quem cuida da função).
 
 74 funções. "main = no ar?": NÃO = a main está diferente do publicado (o publicado saiu de outra pasta do Mac).
 
