@@ -22,6 +22,7 @@ import {
   Atualizando, BarrasDia, Cartao, Carregando, Delta, Empilhada, Erro, Funil, Icone, Kpi, Secao, Seg, Selo, Vazio,
 } from './allanaUi';
 import { ResumoDisparos } from './DisparosAllana';
+import { FluxoKanban } from './FluxoKanbanAllana';
 
 /* ---------------------------------------------------------------- contas da tela */
 /** o gasto dos dias de `de` a `ate` pelo extrato; null quando o intervalo começa antes da série (antes da Allana ou além
@@ -306,6 +307,10 @@ export default function PainelAllana() {
       {/* ---- disparos (19/12: "isso precisa aparecer no dashboard… quantos foram fechados através de um disparo") ---- */}
       <Secao titulo="Disparos" lado="remarketing por disparo inteligente" />
       <ResumoDisparos />
+
+      {/* ---- Kanban (20/12: "quantas pessoas entraram no Novos… documentação… aonde elas ficaram… quanto tempo") ---- */}
+      <Secao titulo="Kanban" lado="como os clientes andaram de etapa no período" />
+      <FluxoKanban de={per.de} ate={per.ate} />
 
       {/* ---- custos ---- */}
       <Secao titulo="Quanto custou" lado={custoOk ? `extrato conferido ${haQuanto(custoOk.sincronizadoEm)}` : undefined} />

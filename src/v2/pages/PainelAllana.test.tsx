@@ -22,6 +22,27 @@ vi.mock('@/data/allanaCustos', async (importOriginal) => ({
   useCustoPeriodoAllana: () => pronto(CUSTO),
   useConversaPrevia: () => pronto(undefined),
 }));
+vi.mock('@/data/disparoResultados', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../data/disparoResultados')>()),
+  useDisparos: () => pronto({ agora: '2026-12-18T12:00:00Z', disparos: [], respondentes: [] }),
+}));
+vi.mock('@/data/kanbanFluxo', async (importOriginal) => {
+  const o = await importOriginal<typeof import('../../data/kanbanFluxo')>();
+  return {
+    ...o,
+    useFluxoKanban: () => pronto(o.normalizarFluxo({
+      criados: 50,
+      etapas: [
+        { id: 'n', nome: 'Lead Novo', ordem: 0, entraram: 52, sairam: 40, ate_chegar_min: 0, na_etapa_min: 11, agora: 12, parados: 3 },
+        { id: 'q', nome: 'Lead Qualificado', ordem: 1, entraram: 30, sairam: 20, ate_chegar_min: 8, na_etapa_min: 1500, agora: 10, parados: 6 },
+        { id: 'd', nome: 'Coleta de documentação', ordem: 3, entraram: 9, sairam: 2, ate_chegar_min: 3600, na_etapa_min: 25, agora: 7, parados: 1 },
+      ],
+      coorte: [{ nome: 'Coleta de documentação', ordem: 3, status: 'em_andamento', n: 7 }],
+      por_dia: [{ dia: '2026-12-18', coluna: 'n', n: 9 }],
+      movimentos: [],
+    })),
+  };
+});
 vi.mock('../lib/periodoAllana', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/periodoAllana')>()),
   usePeriodoAllana: () => ({ hoje: '2026-12-18', escolha: '7', setEscolha: () => {}, pers: { de: '2026-12-12', ate: '2026-12-18' }, setPers: () => {}, de: '2026-12-12', ate: '2026-12-18', cortado: false, inicio: '2026-12-15' }),
@@ -39,8 +60,10 @@ describe('Visão geral da Allana', () => {
       'Quanto custou', 'Quanto saiu cada resultado', 'Como cada número é contado', 'Ver as pessoas']) {
       expect(h).toContain(t);
     }
-    // barras: uma coluna por dia no gráfico de cima; nenhum gráfico de linha
-    expect(h.match(/class="al-bc-col[ "]/g)?.length).toBe(7);
+    // barras: uma coluna por dia no gráfico de cima e no "Por dia" do Kanban (7 dias cada); nenhum gráfico de linha
+    expect(h.match(/class="al-bc-col[ "]/g)?.length).toBe(14);
+    // área do Kanban (20/12): entradas, tempo de cada etapa e onde ficaram
+    for (const t of ['Como os clientes andaram no Kanban', 'Entraram em Novos', 'Foram para qualificação', 'Foram para documentação', 'Cada etapa', 'Até chegar', 'Ficaram na etapa', 'Onde ficaram', 'Por dia']) expect(h).toContain(t);
     expect(h).not.toMatch(/<polyline|stroke-dasharray/);
     expect(h).toContain(DADOS.totais.falou.toLocaleString('pt-BR'));
     // a leitura automática tem pelo menos uma frase calculada
