@@ -1,12 +1,11 @@
 /* ============================================================================
-   MAPA DO FUNIL (dono 20/12: "algo mais completo, mais profissional, até ilustrativo, mostrando etapinhas que voltou,
-   retornou"). As etapas do Kanban lado a lado, como caixas; entre elas:
-     · seta reta ........ quem passou para a etapa seguinte (quantos e o tempo mediano antes de passar)
-     · arco por cima .... quem pulou etapas para frente
-     · arco por baixo ... quem VOLTOU para uma etapa anterior (âmbar)
-     · embaixo da caixa . quantos saíram do funil dali (não elegível / descartado) e quantos foram reabertos
-   Passar o mouse em qualquer seta mostra "de → para · vezes · tempo". Embaixo, a tabela com todos os movimentos.
-   Dados: kanban_fluxo.movimentos (src/data/kanbanFluxo.ts).
+   MAPA DO FUNIL (dono 20/12: "um quadrado do lado do outro… linhas finas… bem explicativo quantos voltou, quantos
+   saíram… cada parte do funil"). Cada etapa do Kanban é um quadrado, lado a lado, na ordem do atendimento:
+     · entraram (número grande) e, escrito, quantos avançaram, voltaram, saíram do funil, foram reabertos,
+       estão agora e estão parados há mais de 24 h. Passar o mouse numa dessas linhas diz para onde foram.
+     · entre um quadrado e outro, uma linha fina com quantos passaram direto para a etapa seguinte.
+     · clicar no quadrado abre "Vieram de / Foram para", com o tempo de cada caminho.
+   Embaixo, a tabela com todos os movimentos. Dados: kanban_fluxo.movimentos (src/data/kanbanFluxo.ts).
    ============================================================================ */
 import { useMemo, useState } from 'react';
 import { tempoAte } from '@/data/disparoResultados';
@@ -24,8 +23,9 @@ export function papelDaEtapa(nome: string): Papel {
 }
 // a ordem do Kanban nem sempre é a ordem do atendimento (na Reviza "Atendimento IA" fica no fim da tela)
 const ordemReal = (e: EtapaFluxo) => (/atendimento ia/i.test(e.nome) ? 0.5 : e.ordem);
-const nomeBonito = (n: string) => n.charAt(0).toUpperCase() + n.slice(1).toLowerCase().replace('reuniao', 'reunião');
-const curto = (n: string, max = 19) => (n.length > max ? n.slice(0, max - 1).trimEnd() + '…' : n);
+const nomeBonito = (n: string) => { const t = n.toLowerCase().replace(/reuniao/g, 'reunião').replace(/negociacao/g, 'negociação'); return t.charAt(0).toUpperCase() + t.slice(1); };
+// no quadrado o nome precisa caber em duas linhas: "Coleta de documentação" vira "Documentação"
+const nomeQuadro = (n: string) => nomeBonito(n.replace(/^coleta de /i, ''));
 
 export type TipoMov = 'entrou' | 'avancou' | 'voltou' | 'saiu' | 'reabriu' | 'lado';
 export function tipoDoMovimento(m: MovFluxo, ordemDe: number | null, ordemPara: number | null, papelDe: Papel | null, papelPara: Papel): TipoMov {
@@ -43,12 +43,9 @@ const TIPO: Record<TipoMov, { rot: string; tom: TomSelo }> = {
 };
 
 
-type Ligacao = { i: number; j: number; mv: MovFluxo };
-const MAX_ARCOS = 6;          // por lado (pulos em cima, voltas embaixo): o resto fica na tabela e no detalhe da etapa
 
 export function MapaFunil({ f }: { f: FluxoKanban }) {
   const [todos, setTodos] = useState(false);
-  const [foco, setFoco] = useState<number | null>(null);      // etapa sob o mouse: só os caminhos dela acesos
   const [aberta, setAberta] = useState<number | null>(null);  // etapa clicada: detalhe embaixo do mapa
   const m = useMemo(() => {
     const porId = new Map(f.etapas.map((e) => [e.id, e]));
@@ -62,8 +59,6 @@ export function MapaFunil({ f }: { f: FluxoKanban }) {
     const papelDe = (id: string | null) => { const e = id ? porId.get(id) : undefined; return e ? papelDaEtapa(e.nome) : null; };
 
     const adj = new Map<number, MovFluxo>();
-    const pulos: Ligacao[] = [], voltas: Ligacao[] = [];
-    const saiu = new Map<number, number>(), reab = new Map<number, number>();
     const tot = { avancou: 0, voltou: 0, saiu: 0, reabriu: 0, lado: 0, entrou: 0 };
     const linhas: (MovFluxo & { tipo: TipoMov })[] = [];
     for (const mv of f.movimentos) {
@@ -71,54 +66,38 @@ export function MapaFunil({ f }: { f: FluxoKanban }) {
       tot[tipo] += mv.n;
       linhas.push({ ...mv, tipo });
       const i = mv.deId ? idx.get(mv.deId) : undefined, j = idx.get(mv.paraId);
-      if (tipo === 'saiu' && i != null) saiu.set(i, (saiu.get(i) ?? 0) + mv.n);
-      if (tipo === 'reabriu' && j != null) reab.set(j, (reab.get(j) ?? 0) + mv.n);
-      if (i == null || j == null || i === j) continue;
-      if (j === i + 1 && tipo === 'avancou') adj.set(i, mv);
-      else if (j > i) pulos.push({ i, j, mv });
-      else voltas.push({ i, j, mv });
+      if (i != null && j === i + 1 && tipo === 'avancou') adj.set(i, mv);
     }
-    const principais = (l: Ligacao[]) => [...l].sort((a, b) => b.mv.n - a.mv.n).slice(0, MAX_ARCOS);
-    const pulosV = principais(pulos), voltasV = principais(voltas);
-    const escondidos = pulos.length + voltas.length - pulosV.length - voltasV.length;
-    const maxN = Math.max(1, ...[...adj.values()].map((x) => x.n), ...pulosV.map((p) => p.mv.n), ...voltasV.map((p) => p.mv.n));
-    return { nos, idx, adj, pulosV, voltasV, escondidos, saiu, reab, tot, linhas: linhas.sort((a, b) => b.n - a.n), maxN };
+    type Saida = { n: number; para: { nome: string; n: number }[] };
+    const vazio = (): Saida => ({ n: 0, para: [] });
+    const por = nos.map(() => ({ av: vazio(), vo: vazio(), sa: vazio(), re: vazio() }));
+    for (const l of linhas) {
+      const i = l.deId ? idx.get(l.deId) : undefined, j = idx.get(l.paraId);
+      const somar = (x: Saida, nome: string) => { x.n += l.n; x.para.push({ nome, n: l.n }); };
+      if (i != null && l.tipo === 'avancou') somar(por[i].av, l.para);
+      if (i != null && l.tipo === 'voltou') somar(por[i].vo, l.para);
+      if (i != null && l.tipo === 'saiu') somar(por[i].sa, l.para);
+      if (j != null && l.tipo === 'reabriu') somar(por[j].re, l.de);
+    }
+    for (const p of por) for (const x of Object.values(p)) x.para.sort((a, b) => b.n - a.n);
+    return { nos, adj, tot, por, linhas: linhas.sort((a, b) => b.n - a.n) };
   }, [f]);
 
   if (!m.nos.length) return <Cartao titulo="Mapa do funil"><Vazio icone="info" texto="Sem movimento no Kanban neste período." /></Cartao>;
 
-  // ---- geometria: etapas empilhadas; idas para frente em arcos à esquerda, voltas em arcos à direita ----
-  const W = 1000, ESQ = 232, DIR = 878, ROW = 60, ALT = 46, TOPO = 10;
-  const yc = (i: number) => TOPO + i * ROW + ALT / 2;
-  const H = TOPO * 2 + (m.nos.length - 1) * ROW + ALT;
-  const esp = (n: number) => 1.3 + 6.5 * Math.sqrt(n / m.maxN);
-  const maxEntr = Math.max(1, ...m.nos.map((e) => e.entraram));
-  const frente: Ligacao[] = [...[...m.adj.entries()].map(([i, mv]) => ({ i, j: i + 1, mv })), ...m.pulosV];
-  // pontas espalhadas no mesmo card, para as linhas não virarem um feixe
-  const espalha = (lista: Ligacao[], ponta: 'i' | 'j') => {
-    const r = new Map<Ligacao, number>(), grupos = new Map<number, Ligacao[]>();
-    for (const l of lista) grupos.set(l[ponta], [...(grupos.get(l[ponta]) ?? []), l]);
-    for (const g of grupos.values()) g.sort((a, b) => Math.abs(a.j - a.i) - Math.abs(b.j - b.i)).forEach((l, k) => r.set(l, (k - (g.length - 1) / 2) * 5));
-    return r;
-  };
-  const fSai = espalha(frente, 'i'), fChega = espalha(frente, 'j'), vSai = espalha(m.voltasV, 'i'), vChega = espalha(m.voltasV, 'j');
-  const curva = Math.min(1, 170 / (24 + Math.max(1, ...frente.map((l) => l.j - l.i)) * 22));
-  const bojo = (s: number) => (24 + s * 22) * curva;
-  const aceso = (l: { i: number; j: number }) => foco == null || l.i === foco || l.j === foco;
   const dica = (mv: MovFluxo) => `${nomeBonito(mv.de)} → ${nomeBonito(mv.para)}: ${fmt(mv.n)} ${mv.n === 1 ? 'vez' : 'vezes'}${mv.minAntes != null ? ` · ficou ${tempoAte(mv.minAntes)} antes de mudar (mediana)` : ''}`;
   const lista = todos ? m.linhas : m.linhas.slice(0, 10);
   const sel = aberta != null ? m.nos[aberta] : null;
-  const arco = (l: Ligacao, lado: 'e' | 'd') => {
-    const x = lado === 'e' ? ESQ - 4 : DIR + 4, s = Math.abs(l.j - l.i);
-    const y1 = yc(l.i) + (lado === 'e' ? fSai : vSai).get(l)! , y2 = yc(l.j) + (lado === 'e' ? fChega : vChega).get(l)!;
-    const b = lado === 'e' ? -bojo(s) : Math.min(140, 22 + s * 20);
-    const cxp = x + b * 1.33, meioY = (y1 + y2) / 2;
-    return { d: `M${x} ${y1} C ${cxp} ${y1}, ${cxp} ${y2}, ${x + (lado === 'e' ? -1 : 1)} ${y2}`, lx: x + b, ly: meioY };
-  };
+  const temReab = m.por.some((p) => p.re.n > 0);
+  const explica = (rot: string, x: { n: number; para: { nome: string; n: number }[] }, prep = 'para') =>
+    x.n ? `${rot} ${fmt(x.n)}:\n` + x.para.map((p) => `  ${prep} ${nomeBonito(p.nome)}: ${fmt(p.n)}`).join('\n') : `${rot}: nenhum`;
+  const Linha = ({ rot, n, tom, dica }: { rot: string; n: number; tom?: string; dica?: string }) => (
+    <div className="fk-q-lin" data-tom={n > 0 ? tom : undefined} title={dica}><span>{rot}</span><b>{fmt(n)}</b></div>
+  );
 
   return (
     <>
-      <Cartao titulo="Mapa do funil" dica="Cada etapa do Kanban e como os clientes andaram entre elas. Clique numa etapa para ver de onde vieram e para onde foram">
+      <Cartao titulo="Mapa do funil" dica="Cada etapa do Kanban, quantos entraram, avançaram, voltaram e saíram. Clique numa etapa para ver de onde vieram e para onde foram">
         <div className="fk-resumo">
           <span><i data-tom="acc" />Avançaram <b>{fmt(m.tot.avancou)}</b></span>
           <span><i data-tom="warn" />Voltaram <b>{fmt(m.tot.voltou)}</b></span>
@@ -126,70 +105,40 @@ export function MapaFunil({ f }: { f: FluxoKanban }) {
           <span><i data-tom="info" />Reabertos <b>{fmt(m.tot.reabriu)}</b></span>
           {m.tot.lado > 0 && <span><i data-tom="mudo" />Outras listas <b>{fmt(m.tot.lado)}</b></span>}
         </div>
-        <div className="fk-rolar">
-          <svg className="fk-svg" viewBox={`0 0 ${W} ${H}`} style={{ minWidth: 760 }} role="img" aria-label="Mapa do funil: etapas e os movimentos entre elas">
-            <defs>
-              {(['acc', 'warn'] as const).map((t) => (
-                <marker key={t} id={`fk-ponta-${t}`} viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
-                  <path d="M0 1 L10 5 L0 9 z" className={`fk-ponta-${t}`} />
-                </marker>
-              ))}
-            </defs>
-            <text x={ESQ - 10} y={8} className="fk-cab-lado" textAnchor="end">avançou</text>
-            <text x={DIR + 10} y={8} className="fk-cab-lado">voltou</text>
 
-            {frente.map((l) => {
-              const a = arco(l, 'e');
-              return (
-                <g key={`f${l.i}-${l.j}`} className={'fk-arco ' + (l.j === l.i + 1 ? 'fk-passo' : 'fk-pulo')} data-apagado={!aceso(l) || undefined}>
-                  <title>{dica(l.mv)}</title>
-                  <path d={a.d} strokeWidth={esp(l.mv.n)} markerEnd="url(#fk-ponta-acc)" />
-                  <text x={a.lx - 5} y={a.ly + 4} textAnchor="end" className="fk-rot-arco">{fmt(l.mv.n)}{l.j === l.i + 1 && l.mv.minAntes != null ? <tspan className="fk-rot-tempo"> · {tempoAte(l.mv.minAntes)}</tspan> : null}</text>
-                </g>
-              );
-            })}
-            {m.voltasV.map((l) => {
-              const a = arco(l, 'd');
-              return (
-                <g key={`v${l.i}-${l.j}`} className="fk-arco fk-volta" data-apagado={!aceso(l) || undefined}>
-                  <title>{dica(l.mv)}</title>
-                  <path d={a.d} strokeWidth={esp(l.mv.n)} markerEnd="url(#fk-ponta-warn)" />
-                  <text x={a.lx + 5} y={a.ly + 4} className="fk-rot-volta">{fmt(l.mv.n)}</text>
-                </g>
-              );
-            })}
-
-            {m.nos.map((e, i) => {
-              const y = TOPO + i * ROW, fim = papelDaEtapa(e.nome) === 'fim';
-              const s = m.saiu.get(i) ?? 0, r = m.reab.get(i) ?? 0, larg = DIR - ESQ;
-              const bw = 120 * (e.entraram / maxEntr);
-              return (
-                <g key={e.id} className={'fk-no' + (fim ? ' fk-fim' : '') + (aberta === i ? ' fk-sel' : '')} data-apagado={foco != null && foco !== i || undefined}
-                  onMouseEnter={() => setFoco(i)} onMouseLeave={() => setFoco(null)} onClick={() => setAberta((a) => (a === i ? null : i))}
-                  role="button" tabIndex={0} aria-label={`Ver o detalhe de ${nomeBonito(e.nome)}`}
-                  onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setAberta((a) => (a === i ? null : i)); } }}>
-                  <rect x={ESQ} y={y} width={larg} height={ALT} rx={12} />
-                  <text x={ESQ + 16} y={y + 28} className="fk-no-nome">{curto(nomeBonito(e.nome), 24)}</text>
-                  <text x={ESQ + 236} y={y + 30} className="fk-no-num" textAnchor="end">{fmt(e.entraram)}</text>
-                  <rect x={ESQ + 250} y={y + 19} width={120} height={8} rx={4} className="fk-no-trilho" />
-                  {bw > 0 && <rect x={ESQ + 250} y={y + 19} width={Math.max(4, bw)} height={8} rx={4} className="fk-no-barra" />}
-                  <text x={ESQ + 390} y={y + 21} className="fk-no-pe">
-                    {fim ? (e.ateChegarMin != null ? `chegam em ${tempoAte(e.ateChegarMin)}` : 'fechados') : `${fmt(e.agora)} agora`}
-                  </text>
-                  {!fim && e.parados > 0 && <text x={ESQ + 390} y={y + 36} className="fk-no-pe fk-t-warn">{fmt(e.parados)} parados +24 h</text>}
-                  {!fim && e.parados === 0 && e.naEtapaMin != null && <text x={ESQ + 390} y={y + 36} className="fk-no-pe">ficam {tempoAte(e.naEtapaMin)}</text>}
-                  {s > 0 && <text x={DIR - 14} y={r > 0 ? y + 21 : y + 28} className="fk-no-saida fk-t-err">{fmt(s)} {s === 1 ? "saiu" : "saíram"}</text>}
-                  {r > 0 && <text x={DIR - 14} y={s > 0 ? y + 36 : y + 28} className="fk-no-saida fk-t-info">{fmt(r)} {r === 1 ? "reaberto" : "reabertos"}</text>}
-                </g>
-              );
-            })}
-          </svg>
+        <div className="fk-trilha" role="list" aria-label="Etapas do funil">
+          {m.nos.map((e, i) => {
+            const p = m.por[i], fim = papelDaEtapa(e.nome) === 'fim', prox = m.adj.get(i);
+            return (
+              <div key={e.id} className="fk-par" role="listitem">
+                <button type="button" className={'fk-q' + (fim ? ' fk-q-fim' : '') + (aberta === i ? ' fk-q-sel' : '')}
+                  aria-label={`Ver o detalhe de ${nomeBonito(e.nome)}`} aria-pressed={aberta === i} onClick={() => setAberta((a) => (a === i ? null : i))}>
+                  <span className="fk-q-nome" title={nomeBonito(e.nome)}>{nomeQuadro(e.nome)}</span>
+                  <b className="fk-q-num">{fmt(e.entraram)}</b>
+                  <small className="fk-q-sub">entraram</small>
+                  <div className="fk-q-lista">
+                    <Linha rot="Avançou" n={p.av.n} tom="acc" dica={explica('Avançaram', p.av)} />
+                    <Linha rot="Voltou" n={p.vo.n} tom="warn" dica={explica('Voltaram', p.vo)} />
+                    <Linha rot="Saiu" n={p.sa.n} tom="err" dica={explica('Saíram do funil', p.sa)} />
+                    {temReab && <Linha rot="Reaberto" n={p.re.n} tom="info" dica={explica('Reabertos', p.re, 'vindos de')} />}
+                    <i className="fk-q-fio" aria-hidden />
+                    <Linha rot="Agora" n={e.agora} />
+                    <Linha rot="+24 h" n={e.parados} tom="warn" />
+                  </div>
+                  <span className="fk-q-tempo">{fim ? (e.ateChegarMin != null ? `em ${tempoAte(e.ateChegarMin)}` : '\u00a0') : e.naEtapaMin != null ? `ficam ${tempoAte(e.naEtapaMin)}` : '\u00a0'}</span>
+                </button>
+                {i < m.nos.length - 1 && (
+                  <div className="fk-con" title={prox ? dica(prox) : 'Ninguém passou direto para a etapa seguinte'} data-vazio={!prox || undefined}>
+                    <span>{prox ? fmt(prox.n) : ''}</span><i aria-hidden />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className="fk-legenda">
-          <span><i className="fk-l-seta" />avançou (número · tempo até mudar)</span>
-          <span><i className="fk-l-pulo" />pulou etapas</span>
-          <span><i className="fk-l-volta" />voltou para trás</span>
-          {m.escondidos > 0 && <span className="fk-l-nota">{fmt(m.escondidos)} {m.escondidos === 1 ? 'caminho menor fica' : 'caminhos menores ficam'} na tabela</span>}
+          <span><i className="fk-l-seta" />linha entre as etapas = quantos passaram direto para a seguinte</span>
+          <span>+24 h = parados há mais de 24 h na etapa · ficam = tempo que costumam ficar · passe o mouse em Avançou, Voltou ou Saiu para ver para onde foram</span>
         </div>
 
         {sel && aberta != null && <DetalheEtapa e={sel} linhas={m.linhas} aoFechar={() => setAberta(null)} />}
