@@ -10,6 +10,7 @@
 --   · tempo na etapa .. mediana do tempo que o card ficou nela, para quem saiu dela no período
 --   · agora / parados . cards em andamento hoje na etapa, e quantos estão nela há mais de 24 h
 --   · coorte .......... os cards criados no período: onde estão agora
+--   · movimentos ...... cada ida de uma etapa para outra (avançou, voltou, saiu), quantas vezes e o tempo antes de mudar
 -- Quem pode: admin ou supervisor da organização.
 -- ============================================================================
 create or replace function public.kanban_fluxo(p_de date, p_ate date)
@@ -88,12 +89,13 @@ begin
     select to_char(s.em at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') as dia, s.col, count(distinct s.opp) as n
       from estadias s where s.em >= v_ini group by 1, 2
   ),
+  -- (20/12, mapa do funil) cada movimento de -> para: quantos, e quanto tempo o card ficou na etapa de antes de mudar
   movs as (
-    select coalesce(ka.nome, 'Criado') as de, kn.nome as para, count(*) as n,
-           count(*) filter (where s.usuario_id is null) as pela_allana
-      from (select e.*, lag(e.col) over (partition by e.opp order by e.em) as col_ant from ev e) s
-      left join cols ka on ka.id = s.col_ant join cols kn on kn.id = s.col
-     where s.em >= v_ini
+    select s.col_ant, s.col, count(*) as n,
+           round((percentile_cont(0.5) within group (order by extract(epoch from (s.em - s.em_ant)) / 60))::numeric, 1) as min_antes
+      from (select e.*, lag(e.col) over w as col_ant, lag(e.em) over w as em_ant
+              from ev e window w as (partition by e.opp order by e.em)) s
+     where s.em >= v_ini and s.col is not null
      group by 1, 2
   )
   select jsonb_build_object(
@@ -103,7 +105,9 @@ begin
     'etapas', coalesce((select jsonb_agg(to_jsonb(e) order by e.ordem) from etapas e), '[]'::jsonb),
     'coorte', coalesce((select jsonb_agg(to_jsonb(c) order by c.ordem nulls last) from coorte c), '[]'::jsonb),
     'por_dia', coalesce((select jsonb_agg(jsonb_build_object('dia', d.dia, 'coluna', d.col, 'n', d.n) order by d.dia) from por_dia d), '[]'::jsonb),
-    'movimentos', coalesce((select jsonb_agg(to_jsonb(m) order by m.n desc) from (select * from movs order by n desc limit 15) m), '[]'::jsonb)
+    'movimentos', coalesce((select jsonb_agg(jsonb_build_object('de', coalesce(ka.nome, 'Criado'), 'de_id', m.col_ant, 'para', kn.nome, 'para_id', m.col,
+                                                    'n', m.n, 'min_antes', m.min_antes) order by m.n desc)
+                              from movs m left join cols ka on ka.id = m.col_ant join cols kn on kn.id = m.col), '[]'::jsonb)
   ) into v_res;
   return v_res;
 end;

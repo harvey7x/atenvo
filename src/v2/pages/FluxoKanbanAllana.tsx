@@ -10,6 +10,7 @@ import { tempoAte } from '@/data/disparoResultados';
 import { useFluxoKanban, type EtapaFluxo } from '@/data/kanbanFluxo';
 import { diaCurto, fmt, fmtPct, pct } from '@/data/painelAllana';
 import { BarrasDia, Cartao, Carregando, Funil, Icone, Seg, Vazio } from './allanaUi';
+import { MapaFunil } from './MapaFunilKanban';
 
 const ehNovo = (n: string) => /novo/i.test(n);
 const ehQualif = (n: string) => /qualific/i.test(n);
@@ -83,6 +84,8 @@ export function FluxoKanban({ de, ate }: { de: string; ate: string }) {
               </p>
             )}
           </Cartao>
+
+          <MapaFunil f={f} />
 
           <Cartao semPad titulo="Cada etapa" dica="Tempo = mediana: metade dos clientes levou menos que isso">
             <div className="al-tab-rolar" style={{ marginTop: 8 }}>

@@ -1,0 +1,103 @@
+/* Mapa do funil (MapaFunilKanban.tsx) — cores do painel da Allana, claro e escuro */
+.v2 .fk-resumo { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 4px 0 12px; font-size: 12.5px; color: var(--al-txt-2); }
+.v2 .fk-resumo span { display: inline-flex; align-items: center; gap: 7px; }
+.v2 .fk-resumo b { color: var(--al-txt); font-variant-numeric: tabular-nums; font-weight: 650; }
+.v2 .fk-resumo i { width: 8px; height: 8px; border-radius: 99px; background: var(--al-acc); }
+.v2 .fk-resumo i[data-tom="warn"] { background: var(--al-warn); }
+.v2 .fk-resumo i[data-tom="err"] { background: var(--al-err); }
+.v2 .fk-resumo i[data-tom="info"] { background: var(--al-acc-line); }
+.v2 .fk-resumo i[data-tom="mudo"] { background: var(--al-line-3); }
+
+.v2 .fk-rolar { overflow-x: auto; margin: 0 -20px; padding: 0 20px; border-top: 1px solid var(--al-line); border-bottom: 1px solid var(--al-line);
+  background: radial-gradient(circle at 1px 1px, var(--al-line) 1px, transparent 0) 0 0 / 18px 18px; }
+.v2 .fk-svg { display: block; margin: 0 auto; font-family: var(--al-fonte, inherit); }
+
+.v2 .fk-no rect { fill: var(--al-card); stroke: var(--al-line-2); stroke-width: 1; filter: drop-shadow(0 1px 2px rgba(15, 18, 40, .06)); transition: stroke .15s var(--al-ease); }
+.v2 .fk-no:hover rect { stroke: var(--al-acc); }
+.v2 .fk-fim rect { fill: var(--al-ok-soft); stroke: var(--al-ok); }
+.v2 .fk-no-nome { font-size: 12px; font-weight: 600; fill: var(--al-txt-2); }
+.v2 .fk-no-num { font-size: 26px; font-weight: 700; fill: var(--al-txt); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.v2 .fk-fim .fk-no-num { fill: var(--al-ok); }
+.v2 .fk-no-sub, .v2 .fk-no-pe { font-size: 11px; fill: var(--al-txt-3); }
+.v2 .fk-no-saida { font-size: 11.5px; font-weight: 600; text-anchor: middle; }
+.v2 .fk-t-err { fill: var(--al-err); } .v2 .fk-t-info { fill: var(--al-acc); } .v2 .fk-t-mudo { fill: var(--al-txt-3); }
+
+.v2 .fk-seta line, .v2 .fk-arco path { fill: none; stroke-linecap: round; transition: opacity .15s var(--al-ease), stroke-width .15s var(--al-ease); }
+.v2 .fk-seta line { stroke: var(--al-acc); }
+.v2 .fk-vazia line { stroke: var(--al-line-3); stroke-dasharray: 3 4; }
+.v2 .fk-pulo path { stroke: var(--al-acc-line); stroke-dasharray: 6 5; }
+.v2 .fk-volta path { stroke: var(--al-warn); opacity: .78; }
+.v2 .fk-seta, .v2 .fk-arco { cursor: help; }
+.v2 .fk-seta:hover line, .v2 .fk-arco:hover path { opacity: 1; filter: drop-shadow(0 0 3px var(--al-acc-soft)); }
+.v2 .fk-ponta-acc { fill: var(--al-acc); } .v2 .fk-ponta-warn { fill: var(--al-warn); }
+.v2 .fk-rot-seta { font-size: 13px; font-weight: 700; fill: var(--al-acc-ink); text-anchor: middle; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--al-card); stroke-width: 4px; }
+.v2 .fk-rot-tempo { font-size: 11px; fill: var(--al-txt-3); text-anchor: middle; paint-order: stroke; stroke: var(--al-card); stroke-width: 4px; }
+.v2 .fk-rot-arco { font-size: 11.5px; font-weight: 650; fill: var(--al-acc); text-anchor: middle; paint-order: stroke; stroke: var(--al-card); stroke-width: 4px; }
+.v2 .fk-rot-volta { font-size: 11.5px; font-weight: 650; fill: var(--al-warn); text-anchor: middle; paint-order: stroke; stroke: var(--al-card); stroke-width: 4px; }
+
+.v2 .fk-legenda { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 11.5px; color: var(--al-txt-3); }
+.v2 .fk-legenda span { display: inline-flex; align-items: center; gap: 8px; }
+.v2 .fk-legenda i { width: 22px; height: 0; border-top: 2.5px solid var(--al-acc); }
+.v2 .fk-legenda .fk-l-pulo { border-top: 2px dashed var(--al-acc-line); }
+.v2 .fk-legenda .fk-l-volta { border-top-color: var(--al-warn); }
+
+.v2 .fk-mov { display: flex; align-items: center; gap: 8px; min-width: 0; justify-content: flex-start !important; }
+.v2 .fk-mov span { color: var(--al-txt-2); }
+.v2 .fk-mov em { font-style: normal; color: var(--al-txt-3); }
+.v2 .fk-mov b { font-weight: 600; color: var(--al-txt); }
+
+/* v2 (20/12): mais limpo — cabe na largura, foco ao passar o mouse, detalhe da etapa */
+.v2 .fk-svg { width: 100%; height: auto; }
+.v2 .fk-rolar { padding: 6px 20px; }
+.v2 .fk-no { cursor: pointer; outline: none; transition: opacity .18s var(--al-ease); }
+.v2 .fk-no:focus-visible rect { stroke: var(--al-acc); stroke-width: 2; }
+.v2 .fk-sel rect { stroke: var(--al-acc); stroke-width: 1.6; fill: var(--al-acc-soft); }
+.v2 .fk-no-fio { stroke: var(--al-line); stroke-width: 1; }
+.v2 .fk-t-warn { fill: var(--al-warn); }
+.v2 .fk-pulo path { stroke: var(--al-acc-line); stroke-dasharray: none; opacity: .9; }
+.v2 .fk-ponta-claro { fill: var(--al-acc-line); }
+.v2 .fk-volta path { opacity: .7; }
+.v2 [data-apagado] { opacity: .12; }
+.v2 .fk-legenda .fk-l-pulo { border-top: 2.5px solid var(--al-acc-line); }
+.v2 .fk-legenda .fk-l-nota { margin-left: auto; }
+
+.v2 .fk-det { margin-top: 16px; border: 1px solid var(--al-line); border-radius: var(--al-r-sm, 12px); background: var(--al-card-2); padding: 16px 18px; animation: fk-entra .22s var(--al-ease) both; }
+@keyframes fk-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.v2 .fk-det-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.v2 .fk-det-cab h4 { margin: 0; font-size: 15px; font-weight: 650; color: var(--al-txt); }
+.v2 .fk-det-cab p { margin: 3px 0 0; font-size: 12.5px; color: var(--al-txt-3); }
+.v2 .fk-det-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+@container alcard (max-width: 640px) { .v2 .fk-det-grade { grid-template-columns: 1fr; } }
+.v2 .fk-det-tit { display: flex; justify-content: space-between; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--al-txt-3); margin-bottom: 8px; }
+.v2 .fk-det-tit b { color: var(--al-txt-2); font-variant-numeric: tabular-nums; }
+.v2 .fk-det-lin { display: grid; grid-template-columns: minmax(110px, 1.2fr) minmax(60px, 1fr) 48px 58px; align-items: center; gap: 10px; padding: 5px 0; font-size: 12.5px; }
+.v2 .fk-det-nome { color: var(--al-txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .fk-det-lin b { text-align: right; font-weight: 650; color: var(--al-txt); }
+.v2 .fk-det-tempo { text-align: right; color: var(--al-txt-3); font-size: 11.5px; }
+.v2 .fk-det-vazio { margin: 0; font-size: 12.5px; color: var(--al-txt-3); }
+
+/* v3 (20/12): etapas empilhadas */
+.v2 .fk-rolar { background: none; border: 0; margin: 4px 0 0; padding: 0; }
+.v2 .fk-svg { max-width: 1000px; }
+.v2 .fk-no rect:first-of-type { fill: var(--al-card); stroke: var(--al-line); }
+.v2 .fk-no:hover rect:first-of-type { stroke: var(--al-acc-line); }
+.v2 .fk-sel rect:first-of-type { stroke: var(--al-acc); fill: var(--al-acc-soft); }
+.v2 .fk-fim rect:first-of-type { fill: var(--al-ok-soft); stroke: transparent; }
+.v2 .fk-no-nome { font-size: 13px; font-weight: 600; fill: var(--al-txt); }
+.v2 .fk-no-num { font-size: 19px; font-weight: 700; }
+.v2 .fk-no-trilho { fill: var(--al-trilho); stroke: none !important; }
+.v2 .fk-no-barra { fill: var(--al-fn); stroke: none !important; }
+.v2 .fk-fim .fk-no-barra { fill: var(--al-fn-ok); }
+.v2 .fk-no-pe { font-size: 11.5px; }
+.v2 .fk-no-saida { text-anchor: end; }
+.v2 .fk-cab-lado { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; fill: var(--al-txt-3); }
+.v2 .fk-passo path { stroke: var(--al-acc); }
+.v2 .fk-pulo path { stroke: var(--al-acc-line); }
+.v2 .fk-rot-arco .fk-rot-tempo { font-weight: 400; fill: var(--al-txt-3); }
+.v2 .fk-no rect.fk-no-trilho { fill: var(--al-trilho); stroke: none; filter: none; }
+.v2 .fk-no rect.fk-no-barra { fill: var(--al-fn); stroke: none; filter: none; }
+.v2 .fk-fim rect.fk-no-barra { fill: var(--al-fn-ok); }
+.v2 .fk-no-saida { font-size: 11.5px; font-weight: 600; text-anchor: end; }
+.v2 .fk-det .al-hbar i[data-tom="alerta"] { background: var(--al-warn); opacity: .75; }
+.v2 .fk-no rect.fk-no-barra { fill: var(--al-acc); }
+.v2 .fk-fim rect.fk-no-barra { fill: var(--al-ok); }
