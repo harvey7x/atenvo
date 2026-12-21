@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { useOrg } from '@/context/OrgContext';
 import { useBuscaContatos } from '@/data/contatos';
 import {
   PRES_REAL, diaSP, diaTxt, horaTxt, instanteSP, textoPresencial, usePresenciais, useMarcarPresencial,
@@ -126,7 +127,12 @@ type Aviso = { tom: 'ok' | 'erro'; texto: string } | null;
 export default function Presenciais() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { currentOrg } = useOrg();
   const demo = !PRES_REAL;
+  /* dono 21/12: atendente vê só os presenciais dos clientes dela (o banco já filtra);
+     admin/supervisor veem todos e podem escolher "Meus". */
+  const veTodos = currentOrg.role !== 'atendente';
+  const [quem, setQuem] = useState<'todos' | 'meus'>('todos');
   const eu = user?.name?.trim() || 'Você';
   const hoje = hojeSP();
 
@@ -138,7 +144,9 @@ export default function Presenciais() {
 
   const q = usePresenciais(iniISO, fimISO);
   const [seed, setSeed] = useState<Presencial[]>(seedDemo);
-  const lista = demo ? seed : (q.data ?? []);
+  const todos = demo ? seed : (q.data ?? []);
+  const temDono = todos.some((p) => p.meu !== undefined); // banco sem "dono" (Reviza antiga): sem seletor
+  const lista = useMemo(() => (veTodos && temDono && quem === 'meus' ? todos.filter((p) => p.meu === true) : todos), [todos, veTodos, temDono, quem]);
   const porDia = useMemo(() => {
     const m = new Map<string, Presencial[]>();
     for (const p of lista) { const d = diaSP(p.quando); m.set(d, [...(m.get(d) ?? []), p]); }
@@ -270,6 +278,10 @@ export default function Presenciais() {
           <p>Quem vem ao escritório, a hora certinha e quem realmente compareceu.</p>
         </div>
         <div className="acoes">
+          {veTodos && temDono && (
+            <Segmentado<'todos' | 'meus'> rotulo="De quem" valor={quem} aoMudar={setQuem}
+              opcoes={[{ valor: 'todos', rotulo: 'Todos' }, { valor: 'meus', rotulo: 'Meus' }]} />
+          )}
           <Segmentado<'dia' | 'faltaram'> rotulo="Ver" valor={aba} aoMudar={setAba}
             opcoes={[{ valor: 'dia', rotulo: 'Agenda' }, { valor: 'faltaram', rotulo: `Não compareceram${nums.faltou ? ` · ${nums.faltou}` : ''}` }]} />
           <BotaoPrimario onClick={() => abrirNovo()}>＋ Marcar presencial</BotaoPrimario>
@@ -372,7 +384,7 @@ export default function Presenciais() {
                           <span className="pr-av" aria-hidden>{iniciais(p.clienteNome)}</span>
                           <div>
                             <div className="nm">{p.clienteNome}</div>
-                            <div className="sub">{p.telefone ? <span className="num">{formatarTelefone(p.telefone)}</span> : null}{p.telefone ? ' · ' : ''}marcado por {p.marcadoPor ?? 'equipe'}</div>
+                            <div className="sub">{p.telefone ? <span className="num">{formatarTelefone(p.telefone)}</span> : null}{p.telefone ? ' · ' : ''}marcado por {p.marcadoPor ?? 'equipe'}{veTodos && quem === 'todos' && p.dono ? ` · cliente de ${p.dono}` : ''}</div>
                           </div>
                         </div>
                         {p.observacao && <div className="obs">{p.observacao}</div>}

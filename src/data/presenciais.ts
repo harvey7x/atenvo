@@ -37,6 +37,10 @@ export interface Presencial {
   comparecimento: Comparecimento;
   /** quem marcou se veio ou não (nome) */
   comparecimentoPor?: string | null;
+  /** dono do cliente (atendente da conversa mais recente; senão o responsável do contato) — dono 21/12 */
+  dono?: string | null;
+  /** o cliente é de quem está vendo (banco antigo/Reviza: undefined) */
+  meu?: boolean;
 }
 
 /* ---------- textos (prévia; a fonte é o banco) ---------- */
@@ -116,6 +120,7 @@ interface DbPresencial {
   id: string; contato_id: string; cliente_nome: string; telefone: string | null; quando: string;
   observacao: string | null; status: StatusPresencial; marcado_por: string | null; conversa_id: string | null; aviso: StatusAviso;
   comparecimento?: Comparecimento; comparecimento_por?: string | null;
+  dono?: string | null; meu?: boolean;
 }
 
 export function usePresenciais(iniISO: string, fimISO: string) {
@@ -131,6 +136,7 @@ export function usePresenciais(iniISO: string, fimISO: string) {
         id: r.id, contatoId: r.contato_id, clienteNome: r.cliente_nome, telefone: r.telefone, quando: r.quando,
         observacao: r.observacao, status: r.status, marcadoPor: r.marcado_por, conversaId: r.conversa_id, aviso: r.aviso,
         comparecimento: r.comparecimento ?? null, comparecimentoPor: r.comparecimento_por ?? null,
+        dono: r.dono ?? null, meu: r.meu,
       }));
     },
   });
