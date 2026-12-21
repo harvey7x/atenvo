@@ -684,7 +684,7 @@ function textoSaldo(empresa: string, a: { tipo: string; nivel: string; valor: nu
   const oque = a.tipo === 'saldo' ? 'o saldo' : `o crédito da Anthropic separado para a ${empresa}`;
   const como = a.tipo === 'saldo' ? 'Recarregue na área da Allana no Atenvo' : `Ponha crédito na Anthropic para a ${empresa}`;
   if (a.nivel === 'zerado') return `Allana da ${empresa} PAROU: acabou ${oque}. Os clientes estão recebendo o aviso de instabilidade. ${como}.`;
-  const dura = a.horas != null ? `, dá para umas ${a.horas} ${a.horas === 1 ? 'hora' : 'horas'}` : '';
+  const dura = a.horas == null ? '' : a.horas < 1 ? ', dá para menos de 1 hora' : `, dá para umas ${a.horas} ${a.horas === 1 ? 'hora' : 'horas'}`;
   return `Allana da ${empresa}: ${oque} está acabando. Sobram ${reais(a.valor)}${dura}. ${como}, senão ela para de responder os clientes.`;
 }
 async function vigiarSaldo(db: SupabaseClient): Promise<Any> {
@@ -711,7 +711,7 @@ async function vigiarSaldo(db: SupabaseClient): Promise<Any> {
     if (ult && !piorou && Date.now() - Date.parse(ult.criado_em) < 6 * 3600_000) continue;
     if (ult) await db.from('allana_saldo_avisos').update({ resolvido_em: new Date().toISOString() }).eq('id', ult.id);
     const texto = textoSaldo(empresa, a);
-    const { data: novo } = await db.from('allana_saldo_avisos').insert({ organizacao_id: org, tipo: a.tipo, nivel: a.nivel, valor: a.valor, horas: a.horas, texto })
+    const { data: novo, error: errGravar } = await db.from('allana_saldo_avisos').insert({ organizacao_id: org, tipo: a.tipo, nivel: a.nivel, valor: a.valor, horas: a.horas, texto })
       .select('id').single();
     let whatsapp = 'sem_telefone', erro: string | null = null;
     const tel = String(cfg.aviso_saldo_telefone ?? '').replace(/\D/g, '');
@@ -723,7 +723,7 @@ async function vigiarSaldo(db: SupabaseClient): Promise<Any> {
       }
     }
     if (novo) await db.from('allana_saldo_avisos').update({ whatsapp_status: whatsapp, whatsapp_erro: erro, whatsapp_em: new Date().toISOString() }).eq('id', novo.id);
-    feitos.push({ tipo: a.tipo, nivel: a.nivel, whatsapp });
+    feitos.push({ tipo: a.tipo, nivel: a.nivel, whatsapp, ...(erro ? { erro: erro.slice(0, 160) } : {}), ...(errGravar ? { gravar: errGravar.message.slice(0, 160) } : {}) });
   }
   return { avisos: feitos.length ? feitos : undefined, abertos: ativos.length };
 }
@@ -791,7 +791,7 @@ Deno.serve(async (req) => {
     const t = await tick(db);
     const custos = await sincronizarCustos(db).catch((e) => ({ erro: String((e as Error)?.message ?? e).slice(0, 120) }));
     const saldo = new Date().getMinutes() % 5 === 0 ? await vigiarSaldo(db).catch((e) => ({ erro: String((e as Error)?.message ?? e).slice(0, 120) })) : undefined;
-    return json({ ...t, custos, ...(saldo ? { saldo } : {}) });
+    return json({ ...t, custos, ...(saldo ? { aviso_saldo: saldo } : {}) });
   }
   return json({ erro: 'rota_desconhecida' }, 404);
 });

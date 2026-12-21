@@ -56,3 +56,4 @@ revoke all on function public.allana_saldo_aviso(uuid) from public, anon;
 revoke all on function public.allana_saldo_aviso_visto(bigint) from public, anon;
 grant execute on function public.allana_saldo_aviso(uuid) to authenticated;
 grant execute on function public.allana_saldo_aviso_visto(bigint) to authenticated;
+grant select, insert, update, delete on public.allana_saldo_avisos to service_role;
