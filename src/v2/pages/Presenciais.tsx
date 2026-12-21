@@ -412,6 +412,8 @@ export default function Presenciais() {
                             </button>
                           </div>
                         )}
+                        {/* (21/12, correção da Giovana: "não aparece compareceu / não compareceu") os botões só abrem 2 h antes da visita: avisa quando */}
+                        {p.status === 'marcado' && !daParaMarcar(p) && <span className="pr-veio-dica">“Compareceu” aparece 2 h antes da visita</span>}
                         <div className="pr-acoes">
                           {p.conversaId && <BotaoMini onClick={() => navigate(`/whatsapp?conversa=${p.conversaId}`)}>Conversa</BotaoMini>}
                           {futuro(p) && <BotaoMini onClick={() => abrirRemarcar(p)}>Remarcar</BotaoMini>}

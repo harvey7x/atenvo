@@ -75,6 +75,7 @@
 .v2 .pr-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .v2 .pr-acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .v2 .pr-veio { display: flex; gap: 6px; }
+.v2 .pr-veio-dica { font-size: 12px; color: var(--pr-mudo); text-align: center; }
 .v2 .pr-veio button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer;
   font: 600 13px/1 var(--fonte, inherit); border: 1px solid var(--pr-fio); background: var(--cap-cartao, var(--bg-2)); color: var(--txt-2);
   transition: background .16s, color .16s, border-color .16s, transform .12s; }
