@@ -662,7 +662,7 @@ describe('a aba na tela', () => {
 
   it('as colunas, as quatro cores, o "Para resolver" e nenhum emoji', () => {
     const html = tela();
-    for (const t of ['Cliente', 'Última mensagem', 'Telefone', 'Horário agendado', 'Mensagem ou ligação', 'Situação', 'Observações', 'Conversa']) {
+    for (const t of ['Cliente', 'Última mensagem', 'Horário agendado', 'Mensagem ou ligação', 'Situação', 'Observações', 'Conversa']) {
       expect(html).toContain(`>${t}</th>`);
     }
     expect(html).not.toContain('>Abrir</th>');

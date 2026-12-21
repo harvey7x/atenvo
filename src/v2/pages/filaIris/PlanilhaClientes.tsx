@@ -410,6 +410,8 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
             quando for o cliente do dia, deixa marcado do dia"), o texto e, no fim, a marca da senha do INSS (dono 19/11;
             só a presença) — o nome fica inteiro e a coluna não muda de largura */}
         <span className="pcl-sub-linha" title={l.fase && sub ? (passou ? `${sub} — ${passou}` : sub) : undefined}>
+          {/* dono 21/12: o telefone embaixo do nome (a coluna própria saiu: a planilha mais compacta) */}
+          {foneDaPlanilha(l.telefone) && <span className="pcl-fone">{foneDaPlanilha(l.telefone)}</span>}
           <span className="pcl-parte" data-parte={l.secao}>{ROTULO_SECAO[l.secao]}</span>
           {/* a dica tem sempre a linha inteira (ela corta com …) e, quando a Iris passou, a passagem */}
           {/* (em "Do dia" a linha pequena já é a passagem: a dica longa basta, sem repetir) */}
@@ -429,7 +431,6 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
           <span className="pcl-esperando" title="O cliente mandou a última mensagem"><i aria-hidden />Cliente esperando</span>
         </>) : diaHora(l.ultimaMsgEm)}
       </td>
-      <td className="pcl-num">{foneDaPlanilha(l.telefone) || '—'}</td>
       <td>
         {ligacao && <LigacaoMarcada texto={ligacao} atrasada={ligacaoAtrasada} quem={l.ligacaoQuem ?? null} outra={l.ligacaoQuem !== l.atendente} presencial={l.ligacaoTipo === 'presencial'} visita={l.ligacaoTipo === 'presencial' ? textoVisita(l.ligacaoEm) : null} />}
         {/* com a ligação marcada, o "Agendar" vazio sai: dizia o contrário do que aconteceu */}
@@ -923,7 +924,6 @@ export default function PlanilhaClientes({
                 <col className="pcl-col-cli" />
                 {todas && <col className="pcl-col-at" />}
                 <col className="pcl-col-msg" />
-                <col className="pcl-col-fone" />
                 <col className="pcl-col-hora" />
                 <col className="pcl-col-contato" />
                 <col className="pcl-col-sit" />
@@ -935,7 +935,6 @@ export default function PlanilhaClientes({
                   <th scope="col">Cliente</th>
                   {todas && <th scope="col">Atendente</th>}
                   <th scope="col" title="A última mensagem que o cliente mandou">Última mensagem</th>
-                  <th scope="col">Telefone</th>
                   <th scope="col">Horário agendado</th>
                   <th scope="col">Mensagem ou ligação</th>
                   <th scope="col">Situação</th>
