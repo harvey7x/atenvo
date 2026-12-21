@@ -14,8 +14,10 @@
 //   POST /allana-ponte/tick      ← cron (x-ponte-segredo)
 //   GET  /allana-ponte/conta     (login no Atenvo)       a conta da CAF na Allana: ativa? saldo? (18/12)
 //   POST /allana-ponte/entrar    (administrador)          código de uso único que abre a área da Allana no Atenvo (18/12)
+//   (21/12) o /tick também vigia o saldo de 5 em 5 min: saldo ou parte da Anthropic acabando → ícone + WhatsApp do dono
 //   POST /allana-ponte/custos    (admin/supervisor)       atualiza agora o custo real por cliente (o tick faz a cada 10 min) (18/12)
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { enviadorDe } from '../evolution-send/transporte.ts';
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -671,6 +673,60 @@ async function ativo(db: SupabaseClient, uid: string): Promise<boolean> {
   const { data } = await db.from('organizacao_usuarios').select('papel').eq('usuario_id', uid).eq('status', 'ativo').limit(1);
   return !!data?.length;
 }
+// ---------------------------------------------------------------------
+// SALDO ACABANDO (dono 21/12: "no ícone e no WhatsApp"). A parte da CAF na Anthropic zerou às 7h e 58 clientes
+// receberam "instabilidade" por 3 h sem ninguém ver. A Allana diz em /conta (aviso_saldo) quando o saldo da empresa
+// ou a parte dela na Anthropic está acabando (menos de meio dia de gasto) ou zerou. Aqui: grava o aviso (o ícone da
+// Allana mostra para os administradores) e manda UMA mensagem para aviso_saldo_telefone pelo número aviso_saldo_canal.
+// Repete no máximo a cada 6 h por tipo e nível; zerado avisa na hora; quando volta, o aviso some do ícone.
+const reais = (v: number) => `R$ ${Number(v ?? 0).toFixed(2).replace('.', ',')}`;
+function textoSaldo(empresa: string, a: { tipo: string; nivel: string; valor: number; horas: number | null }): string {
+  const oque = a.tipo === 'saldo' ? 'o saldo' : `o crédito da Anthropic separado para a ${empresa}`;
+  const como = a.tipo === 'saldo' ? 'Recarregue na área da Allana no Atenvo' : `Ponha crédito na Anthropic para a ${empresa}`;
+  if (a.nivel === 'zerado') return `Allana da ${empresa} PAROU: acabou ${oque}. Os clientes estão recebendo o aviso de instabilidade. ${como}.`;
+  const dura = a.horas != null ? `, dá para umas ${a.horas} ${a.horas === 1 ? 'hora' : 'horas'}` : '';
+  return `Allana da ${empresa}: ${oque} está acabando. Sobram ${reais(a.valor)}${dura}. ${como}, senão ela para de responder os clientes.`;
+}
+async function vigiarSaldo(db: SupabaseClient): Promise<Any> {
+  const cfg = await config(db);
+  if (!cfg.aviso_saldo_canal) return { nada: 'sem_canal_de_aviso' };
+  const r = await allanaGet('conta');
+  if (!r.ok || !Array.isArray(r.data?.aviso_saldo)) return { nada: 'conta_indisponivel' };
+  const { data: canal } = await db.from('canais').select('id, organizacao_id, nome_interno, transporte, instancia_externa, cloud_phone_number_id, status_integracao, ativo, envio_restrito')
+    .eq('id', cfg.aviso_saldo_canal).maybeSingle();
+  if (!canal) return { nada: 'canal_de_aviso_nao_existe' };
+  const org = canal.organizacao_id as string;
+  const empresa = String(r.data.empresa ?? 'empresa').split(' - ')[0].trim() || 'empresa';
+  const lista = r.data.aviso_saldo as { tipo: string; nivel: string; valor: number; horas: number | null }[];
+  // o que voltou ao normal sai do ícone
+  const ativos = lista.map((a) => a.tipo);
+  const fechar = db.from('allana_saldo_avisos').update({ resolvido_em: new Date().toISOString() }).eq('organizacao_id', org).is('resolvido_em', null);
+  await (ativos.length ? fechar.not('tipo', 'in', `(${ativos.join(',')})`) : fechar);
+  const feitos: Any[] = [];
+  for (const a of lista) {
+    if (!['saldo', 'anthropic'].includes(a.tipo) || !['baixo', 'zerado'].includes(a.nivel)) continue;
+    const { data: ult } = await db.from('allana_saldo_avisos').select('id, nivel, criado_em').eq('organizacao_id', org).eq('tipo', a.tipo)
+      .is('resolvido_em', null).order('criado_em', { ascending: false }).limit(1).maybeSingle();
+    const piorou = a.nivel === 'zerado' && ult?.nivel !== 'zerado';
+    if (ult && !piorou && Date.now() - Date.parse(ult.criado_em) < 6 * 3600_000) continue;
+    if (ult) await db.from('allana_saldo_avisos').update({ resolvido_em: new Date().toISOString() }).eq('id', ult.id);
+    const texto = textoSaldo(empresa, a);
+    const { data: novo } = await db.from('allana_saldo_avisos').insert({ organizacao_id: org, tipo: a.tipo, nivel: a.nivel, valor: a.valor, horas: a.horas, texto })
+      .select('id').single();
+    let whatsapp = 'sem_telefone', erro: string | null = null;
+    const tel = String(cfg.aviso_saldo_telefone ?? '').replace(/\D/g, '');
+    if (tel.length >= 12) {
+      if (!canal.ativo || canal.status_integracao !== 'conectado' || canal.envio_restrito) { whatsapp = 'falhou'; erro = `número ${canal.nome_interno} fora do ar`; }
+      else {
+        try { await enviadorDe(canal).sendText(tel, texto); whatsapp = 'enviado'; }
+        catch (e) { whatsapp = 'falhou'; erro = String((e as Error)?.message ?? e).slice(0, 300); }
+      }
+    }
+    if (novo) await db.from('allana_saldo_avisos').update({ whatsapp_status: whatsapp, whatsapp_erro: erro, whatsapp_em: new Date().toISOString() }).eq('id', novo.id);
+    feitos.push({ tipo: a.tipo, nivel: a.nivel, whatsapp });
+  }
+  return { avisos: feitos.length ? feitos : undefined, abertos: ativos.length };
+}
 async function allanaGet(rota: string): Promise<{ ok: boolean; data: Any }> {
   try {
     const r = await fetch(`${ALLANA_URL}/${rota}`, { headers: { authorization: `Bearer ${ALLANA_CHAVE}` }, signal: AbortSignal.timeout(15000) });
@@ -734,7 +790,8 @@ Deno.serve(async (req) => {
   if (rota === 'tick') {
     const t = await tick(db);
     const custos = await sincronizarCustos(db).catch((e) => ({ erro: String((e as Error)?.message ?? e).slice(0, 120) }));
-    return json({ ...t, custos });
+    const saldo = new Date().getMinutes() % 5 === 0 ? await vigiarSaldo(db).catch((e) => ({ erro: String((e as Error)?.message ?? e).slice(0, 120) })) : undefined;
+    return json({ ...t, custos, ...(saldo ? { saldo } : {}) });
   }
   return json({ erro: 'rota_desconhecida' }, 404);
 });

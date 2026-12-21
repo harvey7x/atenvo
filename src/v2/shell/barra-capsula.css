@@ -398,6 +398,14 @@ html[data-capsula] .v2 .cap-barra[data-x="0"] .cap-sep::before { bottom: 7px; }
 .v2 .cp-novo-abre small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: rgba(255, 255, 255, .78); }
 .v2 .cp-novo-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .6); cursor: pointer; }
 .v2 .cp-novo-x:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+/* saldo acabando (21/12): não some sozinha; o texto inteiro aparece; zerado em vermelho */
+.v2 .cp-saldo { max-width: min(280px, calc(100vw - 28px)); margin-bottom: 8px; }
+.v2 .cp-saldo .cp-novo-abre { cursor: default; padding: 10px 34px 10px 14px; text-align: left; }
+.v2 .cp-saldo .cp-novo-abre:hover { background: transparent; }
+.v2 .cp-saldo .cp-novo-abre span { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, .82); }
+.v2 .cp-saldo[data-nivel="baixo"] .cp-novo-abre b { color: #F2B84B; }
+.v2 .cp-saldo[data-nivel="zerado"] { border-color: rgba(229, 83, 75, .55); }
+.v2 .cp-saldo[data-nivel="zerado"] .cp-novo-abre b { color: #F07167; }
 .v2 .cp-novo button:focus-visible { outline: 2px solid var(--cap-acento); outline-offset: 2px; }
 
 /* ---- O BALÃO DA ALLANA SAI DA BARRA (dono 18/12: "remover o balãozinho dela… quando a gente apertar ali na Allana vai

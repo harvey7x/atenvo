@@ -186,6 +186,36 @@ export function useAvisoVisto() {
   });
 }
 
+/* ---------- saldo da Allana acabando (dono 21/12: "no ícone e no WhatsApp"): só para administradores ---------- */
+
+export interface AvisoSaldo { id: number; tipo: 'saldo' | 'anthropic'; nivel: 'baixo' | 'zerado'; texto: string; criado_em: string }
+
+export function useAvisoSaldo() {
+  const { currentOrg } = useOrg();
+  return useQuery({
+    queryKey: ['allana-saldo-aviso', currentOrg?.id],
+    enabled: !!currentOrg?.id && ALLANA_DIA_REAL,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: true,
+    queryFn: async (): Promise<AvisoSaldo[]> => {
+      const { data, error } = await supabase!.rpc('allana_saldo_aviso', { p_org: currentOrg.id });
+      if (error) return [];
+      return (data ?? []) as AvisoSaldo[];
+    },
+  });
+}
+
+export function useAvisoSaldoVisto() {
+  const qc = useQueryClient();
+  const { currentOrg } = useOrg();
+  const chave = ['allana-saldo-aviso', currentOrg?.id];
+  return useMutation({
+    mutationFn: async (id: number) => { await supabase!.rpc('allana_saldo_aviso_visto', { p_id: id }); },
+    onMutate: (id) => { qc.setQueryData<AvisoSaldo[]>(chave, (l) => l?.filter((a) => a.id !== id)); },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: chave }); },
+  });
+}
+
 /* ---------- quem atender primeiro (dono 16/12): a etiqueta sai do resumo que a Allana escreveu, sem IA ---------- */
 
 export type Etiqueta = 'pronto' | 'falta' | 'mensagem';

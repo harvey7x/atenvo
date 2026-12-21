@@ -9,9 +9,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useNavigate } from 'react-router-dom';
 import { BalaoAllana } from '../components/MascoteAllana';
 import { CampoAllana, ConversaAllana, usePerguntasAllana } from './AllanaPerguntas';
-import { AllanaPassagem } from './AllanaPassagem';
+import { AllanaPassagem, AllanaSaldoAviso } from './AllanaPassagem';
 import {
-  haQuanto, lerResumo, ordenarNovos, paraAgora, resumoEquipe, ROTULO_ETIQUETA, tomEspera, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useAvisoVisto, useBaixaLigacao, type AvisoAllana, type Baixa,
+  haQuanto, lerResumo, ordenarNovos, paraAgora, resumoEquipe, ROTULO_ETIQUETA, tomEspera, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useAvisoVisto, useAvisoSaldo, useAvisoSaldoVisto, useBaixaLigacao, type AvisoAllana, type Baixa,
 } from '@/data/allanaDia';
 
 type Aba = 'novos' | 'ligacoes' | 'visitas' | 'esperando';
@@ -61,6 +61,8 @@ export function AllanaDoDia({ aberto, setAberto, aoContar }: { aberto: boolean; 
   const baixa = useBaixaLigacao();
   const { data: avisos = [] } = useAvisosAllana();
   const visto = useAvisoVisto();
+  const { data: saldo = [] } = useAvisoSaldo();
+  const saldoVisto = useAvisoSaldoVisto();
   const perguntas = usePerguntasAllana();
   const conversando = perguntas.falas.length > 0;
   const [equipe, setEquipe] = useState(false);
@@ -137,6 +139,7 @@ export function AllanaDoDia({ aberto, setAberto, aoContar }: { aberto: boolean; 
 
   return (
     <div ref={raiz} className="cp-allana-canto cp-allana-preso" data-solto={!pos || undefined} data-aberto={aberto || undefined} style={pos}>
+      {!aberto && <AllanaSaldoAviso avisos={saldo} ok={(id) => saldoVisto.mutate(id)} />}
       {!aberto && <AllanaPassagem avisos={avisos} abrirCliente={abrirNovo} abrirLista={() => { setEquipe(false); mostrar('novos'); }} />}
       {aberto && (
         <section className="cp-allana-pop cp-allana-chat cp-dia" role="dialog" aria-label="O seu dia com a Allana">
