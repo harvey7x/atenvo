@@ -811,7 +811,7 @@ describe('a ligação que o cliente marcou (dono 17/12: "deixe um ícone aqui, m
     };
     expect(tela({})).not.toContain('pcl-lig'); expect(tela({})).toContain('Agendar');
     const minha = tela({ ligacaoEm: daqui, ligacaoQuem: 'Juliana', ligacaoMinha: true });
-    expect(minha).toContain('pcl-lig-hora'); expect(minha).not.toContain('pcl-lig-quem'); expect(minha).not.toContain('>Agendar<');
+    expect(minha).toContain('pcl-lig-hora'); expect(minha).toContain('<span class="pcl-lig-quem">Ligação</span>'); /* dono 21/12: sempre a legenda */ expect(minha).not.toContain('>Agendar<');
     expect(tela({ ligacaoEm: daqui, ligacaoQuem: 'Isadora', ligacaoMinha: false })).toContain('Isadora liga');
     /* o horário que a equipe já tinha posto continua na linha */
     expect(tela({ ligacaoEm: daqui, ligacaoQuem: 'Juliana', ligarEm: '2026-11-30T17:00:00+00:00' })).toContain('30/11 14:00');

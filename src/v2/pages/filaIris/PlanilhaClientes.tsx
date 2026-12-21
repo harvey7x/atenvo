@@ -409,8 +409,8 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
         {/* a linha pequena: a marca da parte (dono 02/12: "quando for o cliente do remarket, deixa marcado ali remarket;
             quando for o cliente do dia, deixa marcado do dia"), o texto e, no fim, a marca da senha do INSS (dono 19/11;
             só a presença) — o nome fica inteiro e a coluna não muda de largura */}
-        <span className="pcl-sub-linha">
-          <span className="pcl-parte" data-parte={l.secao} title={sub ? (passou ? `${sub} — ${passou}` : sub) : undefined}>{ROTULO_SECAO[l.secao]}</span>
+        <span className="pcl-sub-linha" title={l.fase && sub ? (passou ? `${sub} — ${passou}` : sub) : undefined}>
+          <span className="pcl-parte" data-parte={l.secao}>{ROTULO_SECAO[l.secao]}</span>
           {/* a dica tem sempre a linha inteira (ela corta com …) e, quando a Iris passou, a passagem */}
           {/* (em "Do dia" a linha pequena já é a passagem: a dica longa basta, sem repetir) */}
           {/* dono 21/12: com a fase, o texto da passagem vai só para a dica da marca (cortado em "Pass…" não dizia nada) */}
