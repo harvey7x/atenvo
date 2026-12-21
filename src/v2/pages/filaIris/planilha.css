@@ -30,6 +30,7 @@
      que lembram situação); esp = a marca, esp-tx = o texto dela, esp-chip / esp-fio = a contagem do topo */
   --pcl-esp: #2E6BE6; --pcl-esp-tx: #FFFFFF; --pcl-esp-chip: #8DB5FF; --pcl-esp-fio: rgba(77, 140, 255, .42);
   --pcl-lig: #0F766E; --pcl-lig-tx: #FFFFFF; --pcl-lig-atr: #C0362C;
+  --pcl-pres: #9A5B13; --pcl-pres-tx: #FFFFFF;
 }
 :root[data-tema="light"] .v2 .fi {
   --pcl-pend-l: #FFF4C7; --pcl-pend-c: #FCE291; --pcl-pend-pt: #E3AE12;
@@ -254,6 +255,8 @@
 }
 .v2 .fi .pcl-lig-hora svg { flex: none; }
 .v2 .fi .pcl-lig[data-atrasada] .pcl-lig-hora { background: var(--pcl-lig-atr); color: #FFFFFF; }
+/* dono 21/12: visita marcada (Presencial) — marrom, diferente da ligação (verde) e da atrasada (vermelho) */
+.v2 .fi .pcl-lig[data-presencial] .pcl-lig-hora { background: var(--pcl-pres); color: var(--pcl-pres-tx); }
 .v2 .fi .pcl-lig-quem { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.2; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-lig-quem { color: var(--pcl-sit-tx); }
 .v2 .fi .pcl-lig + .pcl-cel { margin-top: 4px; }

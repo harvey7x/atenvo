@@ -63,15 +63,15 @@ export function useFontePlanilhaReal(): FontePlanilha {
         const ids = [...new Set(lidas.map((l) => l.contatoId))];
         /* dono 17/12: a ligação que o cliente marcou (e quem liga), à parte — se falhar, sem o ícone */
         const comLigacao = async (ls: typeof lidas) => {
-          const por = new Map<string, { quando: string; quem: string | null; minha: boolean }>();
+          const por = new Map<string, { quando: string; quem: string | null; minha: boolean; tipo?: string | null }>();
           try {
             for (let i = 0; i < ids.length; i += PAGINA) {
               const r = await sb.rpc('planilha_ligacoes', { p_org: org, p_contatos: ids.slice(i, i + PAGINA) });
               if (r.error) throw r.error;
-              for (const x of (Array.isArray(r.data) ? r.data : []) as { contato_id: string; quando: string; quem: string | null; minha: boolean }[]) por.set(x.contato_id, x);
+              for (const x of (Array.isArray(r.data) ? r.data : []) as { contato_id: string; quando: string; quem: string | null; minha: boolean; tipo?: string | null }[]) por.set(x.contato_id, x);
             }
           } catch { return ls; }
-          return ls.map((l) => { const x = por.get(l.contatoId); return { ...l, ligacaoEm: x?.quando ?? null, ligacaoQuem: x?.quem ?? null, ligacaoMinha: x?.minha ?? false }; });
+          return ls.map((l) => { const x = por.get(l.contatoId); return { ...l, ligacaoEm: x?.quando ?? null, ligacaoQuem: x?.quem ?? null, ligacaoMinha: x?.minha ?? false, ligacaoTipo: x ? (x.tipo === 'presencial' ? 'presencial' as const : 'ligacao' as const) : null }; });
         };
         /* dono 09/12: a fase de cada cliente (Iris qualificando, esperando atendente...), à parte — se falhar, sem fase */
         try {

@@ -40,6 +40,10 @@ export const IcConversa = ({ t = 16 }: P) => (
 export const IcTelefone = ({ t = 16 }: P) => (
   <Svg t={t}><path d="M5 4h3l2 5-2.5 1.5a11 11 0 006 6L15 14l5 2v3a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" /></Svg>
 );
+/** prédio: a visita marcada no escritório (marca "Presencial" da planilha, dono 21/12) */
+export const IcPredio = ({ t = 16 }: P) => (
+  <Svg t={t}><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h7A1.5 1.5 0 0 1 15 5.5V20M15 10h3.5A1.5 1.5 0 0 1 20 11.5V20M3.5 20h17M8.5 8h3M8.5 11.5h3M8.5 15h3" /></Svg>
+);
 export const IcCheck = ({ t = 14 }: P) => <Svg t={t} sw={2}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>;
 export const IcX = ({ t = 12 }: P) => <Svg t={t} sw={2.1}><path d="M7 7l10 10M17 7L7 17" /></Svg>;
 export const IcRelogio = ({ t = 14 }: P) => <Svg t={t}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>;

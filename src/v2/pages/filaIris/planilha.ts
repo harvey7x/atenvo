@@ -107,6 +107,8 @@ export interface LinhaPlanilha {
   ligacaoEm?: string | null;
   ligacaoQuem?: string | null;
   ligacaoMinha?: boolean;
+  /** (dono 21/12) o que está marcado: 'ligacao' (telefone) ou 'presencial' (visita no escritório, marca "Presencial") */
+  ligacaoTipo?: 'ligacao' | 'presencial' | null;
   /** a hora da entrada: a da passagem da Iris; quem veio da Fila sem passagem, a última mensagem do cliente na
       importação (ISO) */
   ordemEm: string | null;

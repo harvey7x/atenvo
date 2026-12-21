@@ -12,7 +12,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { BotaoSec } from '../../components/Botao';
-import { IcBaixo, IcBusca, IcConversa, IcSeta, IcTelefone, IcVoltar, IcX } from './icones';
+import { IcBaixo, IcBusca, IcConversa, IcPredio, IcSeta, IcTelefone, IcVoltar, IcX } from './icones';
 import {
   AVISO_HORARIO, CONTATOS, MAX_OBSERVACAO, ROTULO_CATEGORIA, ROTULO_SECAO, SECOES, SITUACOES, avisoDeLeitura, buscaDoPedido,
   comCampo, contagem, contarPartes, decidirAoSair, decidirHorario, decidirTexto, diaHora, diaPorExtenso, dicaDaIris, foneDaPlanilha, limitesDoHorario, mesclarLinhas,
@@ -350,7 +350,16 @@ function MotivoDoKanban({ motivo }: { motivo: string }) {
 
 /** o cliente marcou ligação (dono 17/12: "deixe um ícone aqui, mostrando que o cliente marcou ligação, pro atendente não se
     confundir"): o telefone e a hora; quando quem liga não é o atendente da linha, o nome embaixo */
-function LigacaoMarcada({ texto, atrasada, quem, outra }: { texto: string; atrasada: boolean; quem: string | null; outra: boolean }) {
+function LigacaoMarcada({ texto, atrasada, quem, outra, presencial }: { texto: string; atrasada: boolean; quem: string | null; outra: boolean; presencial?: boolean }) {
+  if (presencial) {
+    /* dono 21/12: visita marcada no escritório — a marca "Presencial" com o dia e a hora (passou da hora: só o dia/hora, sem "Atrasada") */
+    const quando = texto.replace(/^Atrasada /, '');
+    return (
+      <span className="pcl-lig" data-presencial="" title={`Visita marcada no escritório: ${quando}`}>
+        <span className="pcl-lig-hora"><IcPredio t={12} /><span className="fi-sr">Visita marcada: </span>{`Presencial ${quando}`}</span>
+      </span>
+    );
+  }
   const dica = `O cliente marcou ligação: ${texto}${quem ? `. Quem liga: ${quem}` : ''}`;
   return (
     <span className="pcl-lig" data-atrasada={atrasada ? '' : undefined} title={dica}>
@@ -419,7 +428,7 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
       </td>
       <td className="pcl-num">{foneDaPlanilha(l.telefone) || '—'}</td>
       <td>
-        {ligacao && <LigacaoMarcada texto={ligacao} atrasada={ligacaoAtrasada} quem={l.ligacaoQuem ?? null} outra={l.ligacaoQuem !== l.atendente} />}
+        {ligacao && <LigacaoMarcada texto={ligacao} atrasada={ligacaoAtrasada} quem={l.ligacaoQuem ?? null} outra={l.ligacaoQuem !== l.atendente} presencial={l.ligacaoTipo === 'presencial'} />}
         {/* com a ligação marcada, o "Agendar" vazio sai: dizia o contrário do que aconteceu */}
         {(!ligacao || l.ligarEm) && <CelulaHorario valor={l.ligarEm} nome={nome} chave={chaveDe(l.id, 'ligar_em')} estado={estados.ligar_em}
           aoSalvar={(v) => salvar(l, 'ligar_em', v)} aoRascunho={aoRascunho} aoFaltarHora={() => avisarHora(l.cliente)} />}
