@@ -82,7 +82,7 @@ async function printDesenhado(): Promise<File> {
 
 /** null = a pessoa cancelou o pedido do Chrome */
 async function tirarPrint(): Promise<File | null> {
-  if (navigator.mediaDevices?.getDisplayMedia) {
+  if (typeof navigator.mediaDevices?.getDisplayMedia === 'function') {
     try { return await printDaAba(); } catch (e) { if (e instanceof SemPermissao) return null; }
   }
   return await printDesenhado();
