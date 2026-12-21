@@ -416,7 +416,12 @@ async function saldoAllana(db: SupabaseClient, cfg: Any): Promise<number | null>
     const saldo = Number(conta.saldo);
     if (!Number.isFinite(saldo)) return null;
     const avisar = saldo < 20 && (!cfg.saldo_avisado_em || Date.now() - Date.parse(cfg.saldo_avisado_em) > 6 * 3600000);
-    await db.from('allana_ponte_config').update({ saldo, saldo_em: new Date().toISOString(), ...(avisar ? { saldo_avisado_em: new Date().toISOString() } : {}) }).eq('id', 1);
+    // (21/12, revisão) a parte da inteligência (Anthropic) da CAF pode zerar com a carteira cheia: a Allana só manda "instabilidade".
+    // Nesse caso a fila e o remarketing esperam (allana_sem_credito no banco) e andam sozinhos depois da recarga.
+    const zerado = Array.isArray(conta?.aviso_saldo) && (conta.aviso_saldo as Any[]).some((a) => a?.nivel === 'zerado' && ['saldo', 'anthropic'].includes(a?.tipo));
+    await db.from('allana_ponte_config').update({ saldo, saldo_em: new Date().toISOString(), sem_credito_em: zerado ? (cfg.sem_credito_em ?? new Date().toISOString()) : null,
+      ...(avisar ? { saldo_avisado_em: new Date().toISOString() } : {}) }).eq('id', 1);
+    if (zerado) return 0;
     if (avisar) {
       const donos: string[] = (cfg.atendentes_fora ?? []) as string[];
       const { data: canal } = await db.from('canais').select('organizacao_id').eq('id', (cfg.vigia_canais ?? [])[0]).maybeSingle();
