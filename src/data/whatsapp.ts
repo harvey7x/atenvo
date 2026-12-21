@@ -1882,3 +1882,29 @@ function traduzErroAgendamento(msg: string): string {
   if (m.includes('canal_em_conflito')) return 'O canal escolhido está em conflito.';
   return msg || 'Falha ao agendar.';
 }
+
+/* ---------- (21/12, dono) "Assumir cliente": a equipe fica com o cliente e a Allana não manda mais NADA ---------- */
+export type AllanaAssumido = { assumido: boolean; por_nome?: string | null; em?: string | null; allana?: string | null };
+export function useAllanaAssumido(conversaId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['allana-assumido', conversaId ?? ''],
+    enabled: WA_REAL && !!conversaId,
+    refetchInterval: 30_000,
+    queryFn: async (): Promise<AllanaAssumido> => {
+      const { data, error } = await supabase!.rpc('allana_assumido_estado', { p_conversa: conversaId! });
+      if (error) throw new Error(error.message);
+      return (data as AllanaAssumido) ?? { assumido: false };
+    },
+  });
+}
+export function useAllanaAssumir() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ conversaId, devolver }: { conversaId: string; devolver?: boolean }) => {
+      const { data, error } = await supabase!.rpc(devolver ? 'allana_devolver_cliente' : 'allana_assumir_cliente', { p_conversa: conversaId });
+      if (error) throw new Error(error.message === 'sem_permissao' ? 'Você não tem permissão nesta conversa.' : error.message);
+      return data as { ok: boolean };
+    },
+    onSettled: (_d, _e, v) => { qc.invalidateQueries({ queryKey: ['allana-assumido', v.conversaId] }); },
+  });
+}

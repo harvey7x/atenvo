@@ -787,6 +787,15 @@ Deno.serve(async (req) => {
   if (!seg || !igual(req.headers.get('x-ponte-segredo') ?? '', seg)) return json({ erro: 'nao_autorizado' }, 401);
   const b: Any = await req.json().catch(() => ({}));
   if (rota === 'entrada') return json(await entrada(db, String(b?.mensagem_id ?? '')));
+  // (21/12, dono: "Assumir cliente") o banco avisa: a conversa sai da IA na Allana (ou volta, ao devolver).
+  // Lá isso também cancela a resposta e os lembretes já programados para ela.
+  if (rota === 'modo') {
+    const conv = String(b?.conversa_id ?? ''); const modo = String(b?.modo ?? '');
+    if (!conv || !['humano', 'ia'].includes(modo)) return json({ erro: 'pedido_invalido' }, 400);
+    const r = await allana('modo', { contato_id: conv, modo, quem: String(b?.quem ?? 'A equipe').slice(0, 60) });
+    console.log('[allana-ponte] modo', modo, conv.slice(0, 8), r.status, JSON.stringify(r.data).slice(0, 120));
+    return json({ ok: r.ok, allana: r.data });
+  }
   if (rota === 'tick') {
     const t = await tick(db);
     const custos = await sincronizarCustos(db).catch((e) => ({ erro: String((e as Error)?.message ?? e).slice(0, 120) }));

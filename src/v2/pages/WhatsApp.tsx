@@ -2,7 +2,7 @@ import { AllanaCarregando } from '../components/MascoteAllana';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { WA_REAL, mascararNumero, waRecarregarAudio, waValidarNumero, waVincularNumero, useWaAtividades, useMensagensAgendadas, useAgendarSequencia, useEditarAgendamento, useCancelarAgendamento, normalizeWaPhone } from '@/data/whatsapp';
+import { WA_REAL, useAllanaAssumido, useAllanaAssumir, mascararNumero, waRecarregarAudio, waValidarNumero, waVincularNumero, useWaAtividades, useMensagensAgendadas, useAgendarSequencia, useEditarAgendamento, useCancelarAgendamento, normalizeWaPhone } from '@/data/whatsapp';
 import type { WaContact, WaMessage } from '@/data/whatsappDemo';
 import { FIXAR_MINHA_LIGADO, useFixarParaMim, useMinhasFixadas } from '@/data/fixadasMinhas';
 import { useStatusDefs, useEtiquetas, useOrgUsuarios, useAtendimentoActions } from '@/data/atendimento';
@@ -870,6 +870,18 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   const iaEstado = iaEstadoQ.data;
   const iaToggle = useIaToggle();
   const iaRecomecar = useIaRecomecar();
+  // (21/12, dono) "Assumir cliente": a Allana para de vez nesta conversa até alguém devolver
+  const assumidoQ = useAllanaAssumido(WA_REAL ? idVisivel || null : null);
+  const assumido = assumidoQ.data;
+  const assumirMut = useAllanaAssumir();
+  async function assumirCliente(devolver = false) {
+    if (!currentId || assumirMut.isPending) return;
+    if (devolver && !window.confirm('Devolver este cliente para a Allana?\n\nEla volta a poder responder pelas regras normais.')) return;
+    try {
+      await assumirMut.mutateAsync({ conversaId: currentId, devolver });
+      aoAvisar({ tom: 'ok', texto: devolver ? 'Cliente devolvido para a Allana.' : 'Cliente assumido. A Allana não manda mais mensagem para ele.' });
+    } catch (e) { aoAvisar({ tom: 'erro', texto: (e as Error).message || 'Não deu para assumir o cliente' }); }
+  }
   const iaAtiva = !!iaEstado?.existe && iaEstado.status === 'ativa' && !iaEstado.desativado_manual;
   async function alternarIa() {
     if (!currentId || iaToggle.isPending) return;
@@ -1787,6 +1799,22 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                 glass; lite-safe por construção). Cor SÓ no semântico do estado.
                 "Assumir" grava o responsável mas NÃO para o bot sozinho (ele só para quando o
                 atendente manda mensagem ou desliga a IA no menu ⋮ da conversa). */}
+            {/* (21/12, dono) ASSUMIR CLIENTE — "esse botão fica bem visto": a Allana para de vez; só volta se alguém devolver */}
+            {WA_REAL && !!current.id && assumido && (
+              assumido.assumido ? (
+                <div className="wa-assumido sim" role="status">
+                  <span className="dot" aria-hidden />
+                  <b>Cliente com {assumido.por_nome || 'a equipe'}</b>
+                  <span className="det">{assumido.em ? 'desde ' + new Date(assumido.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' : ''}a Allana não manda mensagem</span>
+                  <span className="acts"><BotaoMini disabled={assumirMut.isPending} onClick={() => void assumirCliente(true)}>Devolver para a Allana</BotaoMini></span>
+                </div>
+              ) : (
+                <div className="wa-assumido" role="status">
+                  <span className="det">{assumido.allana === 'ativa' ? 'A Allana está atendendo este cliente.' : 'A Allana pode entrar nesta conversa.'}</span>
+                  <span className="acts"><BotaoPrimario mini disabled={assumirMut.isPending} title="A Allana para de vez: não responde, não retoma, não manda lembrete nem recado" onClick={() => void assumirCliente()}>{assumirMut.isPending ? 'Assumindo…' : 'Assumir cliente'}</BotaoPrimario></span>
+                </div>
+              )
+            )}
             {iaBarSinal && (
               <div className={'wa-iabar ' + iaBarSinal.cls} role="status">
                 <span className="glifo" aria-hidden><IcBot /></span>
@@ -1796,11 +1824,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                 {iaBarMotivo && <span className="mot" title="Por que a IA pediu um humano">· {iaBarMotivo}</span>}
                 {/* dono 29/10: "Pausar IA" e "Recomeçar atendimento" saíram da faixa (ela só mostra o estado).
                     Desligar/ligar a IA e recomeçar ficam no menu ⋮ (o "IA ligada" saiu do cabeçalho em 12/11). */}
-                {!inbox.donoEfetivo && (
-                  <span className="acts">
-                    <BotaoMini disabled={inbox.atribuindo} title="Grava você como responsável. NÃO pausa a IA sozinho — ela só para quando você manda mensagem ou quando é pausada." onClick={inbox.assumir}>Assumir</BotaoMini>
-                  </span>
-                )}
+                {/* 21/12: o "Assumir" daqui saiu — o "Assumir cliente" da faixa de cima é o que para a Allana */}
               </div>
             )}
 
