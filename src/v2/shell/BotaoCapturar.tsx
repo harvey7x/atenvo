@@ -1,5 +1,8 @@
 /* CÂMERA DO TOPO (dono 18/12): um clique tira o print da tela que a pessoa está vendo e abre a aba Correções com ele anexado.
-   Desenha a própria página (modern-screenshot): o navegador não pergunta nada. Carrega a biblioteca só no 1º clique. */
+   (21/12, correção da Juliana: "quando vou tirar print o sistema trava por mais de 3 minutos") redesenhar a página (modern-screenshot)
+   travava na tela do WhatsApp — milhares de conversas e fotos — e o print saía preto ou sem formatação. Agora o Chrome grava a
+   própria aba (captura nativa): sai igual à tela, na hora. O Chrome pede um clique em "Compartilhar"; quem cancelar vai para
+   Correções sem print. Só no navegador sem essa captura sobra o desenho antigo, limitado ao que aparece na tela. */
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { deixarPrint, nomeDoPrint } from '@/data/correcoesRascunho';
@@ -24,7 +27,40 @@ function rolarNoClone(n: Node) {
   for (const c of n.children) if (c instanceof HTMLElement || c instanceof SVGElement) c.style.translate = `${-esq}px ${-top}px`;
 }
 
-async function tirarPrint(): Promise<File> {
+const espera = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
+/** a pessoa cancelou o pedido do Chrome: não é erro, só segue sem print */
+class SemPermissao extends Error {}
+
+/** captura nativa da aba: o Chrome já oferece "esta aba" e grava um quadro do que está na tela */
+async function printDaAba(): Promise<File> {
+  // deno-lint-ignore no-explicit-any
+  const opcoes: any = { video: { displaySurface: 'browser', frameRate: 5 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'exclude' };
+  let stream: MediaStream;
+  try { stream = await navigator.mediaDevices.getDisplayMedia(opcoes); }
+  catch (e) { if ((e as Error)?.name === 'NotAllowedError' || (e as Error)?.name === 'AbortError') throw new SemPermissao(); throw e; }
+  try {
+    const video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.srcObject = stream;
+    await video.play();
+    await espera(350); // o aviso "compartilhando" do Chrome some e a tela volta ao normal
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth; c.height = video.videoHeight;
+    c.getContext('2d')!.drawImage(video, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('vazio');
+    return new File([blob], nomeDoPrint(), { type: 'image/jpeg' });
+  } finally { stream.getTracks().forEach((t) => t.stop()); }
+}
+
+/** o que não aparece na tela não entra no desenho (era isso que travava: milhares de conversas e fotos fora da vista) */
+function foraDaTela(n: Node): boolean {
+  if (!(n instanceof Element) || n === document.body || n === document.documentElement) return false;
+  const r = n.getBoundingClientRect();
+  return r.bottom < 0 || r.right < 0 || r.top > window.innerHeight || r.left > window.innerWidth;
+}
+
+async function printDesenhado(): Promise<File> {
   const { domToBlob } = await import('modern-screenshot');
   const w = window.innerWidth, h = window.innerHeight;
   // só as propriedades normais: as variáveis de cor já vêm resolvidas, e copiar todas deixa o print bem mais lento
@@ -34,7 +70,7 @@ async function tirarPrint(): Promise<File> {
     const blob = await domToBlob(document.body, {
       width: w, height: h, scale: Math.min(window.devicePixelRatio || 1, 2), type: 'image/jpeg', quality: 0.85,
       backgroundColor: getComputedStyle(document.body).backgroundColor || '#fff',
-      filter: (n) => !(n instanceof Element && n.hasAttribute('data-sem-print')),
+      filter: (n) => !(n instanceof Element && n.hasAttribute('data-sem-print')) && !foraDaTela(n),
       onCloneEachNode: rolarNoClone,
       includeStyleProperties: props,
       timeout: 2500, // imagem que não carrega não segura o print
@@ -42,6 +78,14 @@ async function tirarPrint(): Promise<File> {
     if (!blob) throw new Error('vazio');
     return new File([blob], nomeDoPrint(), { type: 'image/jpeg' });
   } finally { marcados.forEach((el) => el.removeAttribute('data-print-rolagem')); }
+}
+
+/** null = a pessoa cancelou o pedido do Chrome */
+async function tirarPrint(): Promise<File | null> {
+  if (navigator.mediaDevices?.getDisplayMedia) {
+    try { return await printDaAba(); } catch (e) { if (e instanceof SemPermissao) return null; }
+  }
+  return await printDesenhado();
 }
 
 export function BotaoCapturar() {
@@ -53,7 +97,8 @@ export function BotaoCapturar() {
     if (tirando) return;
     setTirando(true); setFalhou(false);
     try {
-      deixarPrint(await tirarPrint());
+      const f = await tirarPrint();
+      if (f) deixarPrint(f);
       if (pathname !== ROTA_CORRECOES) nav(ROTA_CORRECOES);
     } catch { setFalhou(true); window.setTimeout(() => setFalhou(false), 4000); }
     finally { setTirando(false); }
