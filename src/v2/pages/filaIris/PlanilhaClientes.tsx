@@ -17,7 +17,7 @@ import {
   AVISO_HORARIO, CONTATOS, MAX_OBSERVACAO, ROTULO_CATEGORIA, ROTULO_SECAO, SECOES, SITUACOES, avisoDeLeitura, buscaDoPedido,
   comCampo, contagem, contarPartes, decidirAoSair, decidirHorario, decidirTexto, diaHora, diaPorExtenso, dicaDaIris, foneDaPlanilha, limitesDoHorario, mesclarLinhas,
   mudouDesdeOErro, nomeParaAviso, rotuloDaPassagem, opcoesDeAtendente, ordemEstavel, ordenarLinhas, passaBusca, resumoPlanilha, rotuloDia,
-  textoJanela, textoLigacao, textoParaResolver, vazioDaPlanilha, valorDatetimeLocal,
+  textoJanela, textoLigacao, textoVisita, textoParaResolver, vazioDaPlanilha, valorDatetimeLocal,
   ROTULO_FASE, type CampoPlanilha, type ContatoTipo, type FaltaHorario, type FontePlanilha, type InfoDia, type LinhaPlanilha, type Situacao,
 } from './planilha';
 import './planilha.css';
@@ -350,13 +350,15 @@ function MotivoDoKanban({ motivo }: { motivo: string }) {
 
 /** o cliente marcou ligação (dono 17/12: "deixe um ícone aqui, mostrando que o cliente marcou ligação, pro atendente não se
     confundir"): o telefone e a hora; quando quem liga não é o atendente da linha, o nome embaixo */
-function LigacaoMarcada({ texto, atrasada, quem, outra, presencial }: { texto: string; atrasada: boolean; quem: string | null; outra: boolean; presencial?: boolean }) {
+function LigacaoMarcada({ texto, atrasada, quem, outra, presencial, visita }: { texto: string; atrasada: boolean; quem: string | null; outra: boolean; presencial?: boolean; visita?: string | null }) {
+  /* dono 21/12 ("tá muito desorganizado"): sempre a pílula com o dia/hora e, embaixo, o que é — "Presencial" ou "Ligação"
+     (ou quem liga, quando não é o atendente da linha): toda linha marcada tem a mesma altura */
   if (presencial) {
-    /* dono 21/12: visita marcada no escritório — a marca "Presencial" com o dia e a hora (passou da hora: só o dia/hora, sem "Atrasada") */
-    const quando = texto.replace(/^Atrasada /, '');
+    const quando = visita ?? texto.replace(/^Atrasada /, '');
     return (
       <span className="pcl-lig" data-presencial="" title={`Visita marcada no escritório: ${quando}`}>
-        <span className="pcl-lig-hora"><IcPredio t={12} /><span className="fi-sr">Visita marcada: </span>{`Presencial ${quando}`}</span>
+        <span className="pcl-lig-hora"><IcPredio t={12} /><span className="fi-sr">Visita marcada: </span>{quando}</span>
+        <span className="pcl-lig-quem">Presencial</span>
       </span>
     );
   }
@@ -364,7 +366,7 @@ function LigacaoMarcada({ texto, atrasada, quem, outra, presencial }: { texto: s
   return (
     <span className="pcl-lig" data-atrasada={atrasada ? '' : undefined} title={dica}>
       <span className="pcl-lig-hora"><IcTelefone t={12} /><span className="fi-sr">Ligação marcada: </span>{texto}</span>
-      {outra && quem && <span className="pcl-lig-quem">{`${quem} liga`}</span>}
+      <span className="pcl-lig-quem">{outra && quem ? `${quem} liga` : 'Ligação'}</span>
     </span>
   );
 }
@@ -408,10 +410,11 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
             quando for o cliente do dia, deixa marcado do dia"), o texto e, no fim, a marca da senha do INSS (dono 19/11;
             só a presença) — o nome fica inteiro e a coluna não muda de largura */}
         <span className="pcl-sub-linha">
-          <span className="pcl-parte" data-parte={l.secao}>{ROTULO_SECAO[l.secao]}</span>
+          <span className="pcl-parte" data-parte={l.secao} title={sub ? (passou ? `${sub} — ${passou}` : sub) : undefined}>{ROTULO_SECAO[l.secao]}</span>
           {/* a dica tem sempre a linha inteira (ela corta com …) e, quando a Iris passou, a passagem */}
           {/* (em "Do dia" a linha pequena já é a passagem: a dica longa basta, sem repetir) */}
-          {sub && <span className="pcl-sub" title={l.secao !== 'resolver' ? (passou ?? sub) : passou ? `${sub} — ${passou}` : sub}>{sub}</span>}
+          {/* dono 21/12: com a fase, o texto da passagem vai só para a dica da marca (cortado em "Pass…" não dizia nada) */}
+          {sub && !l.fase && <span className="pcl-sub" title={l.secao !== 'resolver' ? (passou ?? sub) : passou ? `${sub} — ${passou}` : sub}>{sub}</span>}
           {/* dono 09/12: no lugar da "Senha do INSS", a fase em que o cliente está */}
           {l.fase && <span className="pcl-senha pcl-fase" data-fase={l.fase} title="A fase em que o cliente está agora">{ROTULO_FASE[l.fase]}</span>}
         </span>
@@ -428,7 +431,7 @@ const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
       </td>
       <td className="pcl-num">{foneDaPlanilha(l.telefone) || '—'}</td>
       <td>
-        {ligacao && <LigacaoMarcada texto={ligacao} atrasada={ligacaoAtrasada} quem={l.ligacaoQuem ?? null} outra={l.ligacaoQuem !== l.atendente} presencial={l.ligacaoTipo === 'presencial'} />}
+        {ligacao && <LigacaoMarcada texto={ligacao} atrasada={ligacaoAtrasada} quem={l.ligacaoQuem ?? null} outra={l.ligacaoQuem !== l.atendente} presencial={l.ligacaoTipo === 'presencial'} visita={l.ligacaoTipo === 'presencial' ? textoVisita(l.ligacaoEm) : null} />}
         {/* com a ligação marcada, o "Agendar" vazio sai: dizia o contrário do que aconteceu */}
         {(!ligacao || l.ligarEm) && <CelulaHorario valor={l.ligarEm} nome={nome} chave={chaveDe(l.id, 'ligar_em')} estado={estados.ligar_em}
           aoSalvar={(v) => salvar(l, 'ligar_em', v)} aoRascunho={aoRascunho} aoFaltarHora={() => avisarHora(l.cliente)} />}

@@ -145,7 +145,7 @@
 .v2 .fi .pcl-col-at { width: 104px; }
 .v2 .fi .pcl-col-msg { width: 136px; }
 .v2 .fi .pcl-col-fone { width: 116px; }
-.v2 .fi .pcl-col-hora { width: 128px; }
+.v2 .fi .pcl-col-hora { width: 140px; }
 .v2 .fi .pcl-col-contato { width: 116px; }
 .v2 .fi .pcl-col-sit { width: 172px; }
 .v2 .fi .pcl-col-abrir { width: 80px; }
@@ -257,7 +257,9 @@
 .v2 .fi .pcl-lig[data-atrasada] .pcl-lig-hora { background: var(--pcl-lig-atr); color: #FFFFFF; }
 /* dono 21/12: visita marcada (Presencial) — marrom, diferente da ligação (verde) e da atrasada (vermelho) */
 .v2 .fi .pcl-lig[data-presencial] .pcl-lig-hora { background: var(--pcl-pres); color: var(--pcl-pres-tx); }
-.v2 .fi .pcl-lig-quem { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.2; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .fi .pcl-lig-quem { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 600; line-height: 1.2; color: var(--txt-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .fi .pcl-lig[data-presencial] .pcl-lig-quem { color: #D9A05B; }
+:root[data-tema="light"] .v2 .fi .pcl-lig[data-presencial] .pcl-lig-quem { color: var(--pcl-pres); }
 .v2 .fi .pcl-tab tbody tr[data-situacao] .pcl-lig-quem { color: var(--pcl-sit-tx); }
 .v2 .fi .pcl-lig + .pcl-cel { margin-top: 4px; }
 /* o horário: parado, um botão curto no centro da coluna e o x para tirar encostado à direita (fora do centro); ao editar,

@@ -290,6 +290,15 @@ export function diaHora(iso: string | null | undefined): string {
   return `${dia.slice(8, 10)}/${dia.slice(5, 7)} ${horaMin(min)}`;
 }
 
+/** (dono 21/12) o dia e a hora da visita marcada: "Hoje 14:00", "Amanhã 09:30", "23/12 15:00" (passou da hora: o mesmo texto, sem "Atrasada") */
+export function textoVisita(iso: string | null | undefined, agora: number = Date.now()): string | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const { dia, min } = emSaoPaulo(t);
+  const quando = dia === emSaoPaulo(agora).dia ? 'Hoje' : dia === emSaoPaulo(agora + 86_400_000).dia ? 'Amanhã' : `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+  return `${quando} ${horaMin(min)}`;
+}
+
 /** a ligação marcada na linha: "Hoje 14:00" · "Amanhã 09:20" · "21/12 11:00"; 10 minutos depois da hora sem ninguém marcar o
     resultado, "Atrasada 09:20" (de outro dia, "Atrasada 17/12"). Sem ligação: null */
 export function textoLigacao(iso: string | null | undefined, agora: number = Date.now()): { texto: string; atrasada: boolean } | null {
