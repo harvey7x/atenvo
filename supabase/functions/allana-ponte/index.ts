@@ -129,6 +129,10 @@ async function historico(db: SupabaseClient, convId: string): Promise<Any[]> {
   // que o cliente mandou (até para a equipe) vão com o link, para a Allana LER e saber o que já chegou. As 8 mais recentes.
   const comMidia = new Set(lista.filter((m) => m.direcao === 'entrada' && (m.tipo === 'imagem' || m.tipo === 'documento') && m.metadados?.anexo_path)
     .slice(-8).map((m) => m.id));
+  // (21/12, revisão) áudio do cliente que ficou sem transcrição (chegou enquanto a Allana não estava na conversa): vai com o link,
+  // para a Allana poder ouvir em vez de ver só "[áudio]". Os 4 mais recentes.
+  for (const m of lista.filter((m) => m.direcao === 'entrada' && m.tipo === 'audio' && m.metadados?.anexo_path
+         && !String(m.metadados?.transcricao ?? '').trim()).slice(-4)) comMidia.add(m.id);
   const out: Any[] = [];
   for (const m of lista) {
     const meta = m.metadados ?? {};
