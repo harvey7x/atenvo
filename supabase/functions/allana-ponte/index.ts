@@ -356,7 +356,8 @@ async function resposta(db: SupabaseClient, b: Any): Promise<Any> {
       await db.from('allana_conversas').update({ status: 'equipe', atualizado_em: new Date().toISOString() }).eq('conversa_id', convId);
       return { ok: true, ligacao: v?.quando ?? null };
     }
-    const { data: lig } = !falha && /liga/i.test(resumo) ? await db.rpc('allana_registrar_ligacao', { p_conversa: conv.id, p_resumo: resumo }) : { data: null };
+    // (22/12, casos Sandra e Caroline) o resumo nem sempre fala da ligação: o banco confere também o que a Allana confirmou ao cliente
+    const { data: lig } = !falha ? await db.rpc('allana_registrar_ligacao', { p_conversa: conv.id, p_resumo: resumo }) : { data: null };
     // dono 15/12: tudo integrado → o cliente entra na Planilha de clientes (terminou = quente; falha = 'chamou')
     if (!remarcou) await db.rpc('allana_planilha_passou', { p_conversa: conv.id, p_concluiu: !falha }).then(() => null, () => null);
     await nota(db, conv, `🤖 Allana passou este cliente para a equipe${naoEntregue ? ' (a mensagem dela não chegou ao cliente: confira se o WhatsApp deste número está conectado)' : falha ? ' (a IA não conseguiu responder: veja a conversa)' : ''}.${movido ? `\nCard movido para "${movido}".` : ''}${resumo ? `\nResumo: ${resumo}` : ''}${(lig as Any)?.ok ? `\n📞 Ligação na agenda: ${(lig as Any).quando}.` : ''}`);
