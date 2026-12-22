@@ -26,6 +26,7 @@ import './v2/atenvo-azul.css'; // ATENVO em azul (dono 28/11) — por cima da mo
 import './v2/reviza-capsula.css'; // formato cápsula (dono 14/12): trilho escuro em cápsula, chão creme, cartões redondos — só com [data-capsula]
 import './v2/reviza-telas-allana.css'; // as telas no desenho da Allana (dono 14/12)
 import './v2/atenvo-polimento.css'; // acabamento no jeito da Allana: mais minimalista, cor viva e animações leves (dono 14/12)
+import './v2/leve.css'; // sistema leve (dono 21/12): tira as animações de enfeite que nunca param — sempre por último
 import { aplicarCapsula, aplicarCor, lerCapsula, lerCor } from './v2/lib/capsulaAlfa';
 import { aplicarRepaginada } from './v2/lib/repaginada';
 import { aplicarInboxPro } from './v2/lib/inboxPro';

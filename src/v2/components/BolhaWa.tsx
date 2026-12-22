@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { urlAssinadaMidiaWa, urlDownloadMidiaWa } from '@/data/whatsapp';
 import { nomeArquivoMidia, rotuloBaixarMidia } from '@/data/midiaNome';
 import type { WaMessage } from '@/data/whatsappDemo';
@@ -62,7 +62,9 @@ export const IcBot = () => (
    selo do bot (origemBot → "◈ Matheo"), áudio com onda + .transc,
    imagem/vídeo/documento, quoted, ticks, falha, responder.
    ================================================================ */
-export function Bolha({ m, demo, nomeCliente, retryId, removendoId, semDestino, optout, aoResponder, aoVerErro, aoRetry, aoRemover, aoLightbox, aoRecarregarAudio, aoIdentificar, aoEncaminhar, aoReagir }: {
+/* memo (21/12, sistema leve): com as ações estáveis (WhatsApp.tsx), chegar mensagem, relógio ou digitação só redesenham a
+   bolha que mudou — antes o fio inteiro era refeito a cada vez. */
+export const Bolha = memo(function Bolha({ m, demo, nomeCliente, retryId, removendoId, semDestino, optout, aoResponder, aoVerErro, aoRetry, aoRemover, aoLightbox, aoRecarregarAudio, aoIdentificar, aoEncaminhar, aoReagir }: {
   m: WaMessage; demo: boolean; nomeCliente: string; retryId: string | null; removendoId: string | null; semDestino: boolean; optout: boolean;
   /** encaminhar para outra conversa (26/11) */
   aoEncaminhar?: (m: WaMessage) => void;
@@ -242,7 +244,7 @@ export function Bolha({ m, demo, nomeCliente, retryId, removendoId, semDestino, 
       )}
     </div>
   );
-}
+});
 
 /** *negrito* + links, sem HTML bruto (equivalente ao WhatsAppText do v1). */
 export function WaTexto({ texto }: { texto: string }) {

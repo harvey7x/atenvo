@@ -1,0 +1,46 @@
+/* ============================================================
+   SISTEMA LEVE (dono 21/12: "é bonito, dá para entender, mas quero
+   deixar ele leve para se mexer") — último CSS do Atenvo.
+
+   No formato cápsula o movimento do Modo Leve voltou inteiro (base.css,
+   14/12), e com ele as animações que NUNCA param: um pontinho pulsando
+   obriga o notebook a redesenhar a tela 60 vezes por segundo o dia todo.
+   Aqui saem só essas, de ENFEITE, e só no Modo Leve (o padrão). Ficam:
+   as respostas rápidas ao mouse, a entrada das telas e tudo que avisa
+   que algo está carregando, gravando ou atrasado.
+   Reverter = apagar o import no main.tsx.
+   ============================================================ */
+html:root[data-perf="lite"]:not(#lv1):not(#lv2):not(#lv3):not(#lv4):not(#lv5) :is(
+  .cp-allana-flut, .cp-orbe,
+  .mc-balao:not(.alc .mc-balao) .mc-balao-olho, .mc-allana .mc-olho,
+  .cap-n,
+  .wa-trava-ia .dot, .cchip.iris .pulso, .m-iris i,
+  .p2-allana-sinal, .rh-pilula.on i, .selo-vivo-dot, .d5-dest-olho i,
+  .sv-vivo-mini i, .au-dot
+) { animation: none !important; }
+
+/* os anéis que cresciam e sumiam: sem a animação ficariam parados em volta do item */
+html:root[data-perf="lite"]:not(#lv1):not(#lv2):not(#lv3):not(#lv4):not(#lv5) .v2 .cap-n::after,
+html:root[data-perf="lite"]:not(#lv1):not(#lv2):not(#lv3):not(#lv4):not(#lv5) .v2 .cap-orbinha::after,
+html:root[data-perf="lite"]:not(#lv1):not(#lv2):not(#lv3):not(#lv4):not(#lv5) .v2 .cp-orbe::after,
+html:root[data-perf="lite"]:not(#lv1):not(#lv2):not(#lv3):not(#lv4):not(#lv5) .v2 .d5-dest-olho i::after { content: none !important; animation: none !important; }
+
+/* o embaçado atrás do cartão de carregamento e da lista de áreas da barra: o fundo já é quase sólido */
+html:root[data-perf="lite"]:not(#lv1):not(#lv2):not(#lv3):not(#lv4):not(#lv5) .v2 :is(.wa-carr, .ct-carr, .d5-carr, .cap-pop) {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html:root[data-perf="lite"]:not(#lv1):not(#lv2):not(#lv3):not(#lv4):not(#lv5) .v2 .kb-carr-fundo { filter: none !important; opacity: .28; }
+
+/* "Ver N mensagens anteriores" e o rodapé da lista (o celular tem o próprio, em shell/celular.css) */
+@media (min-width: 761px) {
+  .v2 .wa-msgs .wa-vermais, .v2 .wa-lista .wa-antigas button {
+    align-self: center; margin: 2px auto 8px; min-height: 32px; padding: 0 16px; border-radius: 99px; flex: none;
+    border: 1px solid rgba(var(--tint), .12); background: rgba(var(--tint), .05); color: var(--txt-2);
+    font-family: var(--fonte); font-size: 12.5px; font-weight: 500; cursor: pointer;
+    transition: background-color .12s ease, color .12s ease;
+  }
+  .v2 .wa-msgs .wa-vermais:hover, .v2 .wa-lista .wa-antigas button:hover { background: rgba(var(--tint), .1); color: var(--txt); }
+  .v2 .wa-msgs .wa-vermais:focus-visible, .v2 .wa-lista .wa-antigas button:focus-visible { outline: 2px solid var(--cap-acento, var(--acento)); outline-offset: 2px; }
+}
+.v2 .wa-lista .wa-antigas { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 12px 18px; text-align: center; font-size: 12px; color: var(--txt-3); }
+.v2 .wa-busca-antigas { padding: 6px 14px 8px; font-size: 12px; color: var(--txt-3); text-align: center; }

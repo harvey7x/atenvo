@@ -2,7 +2,7 @@ import { AllanaCarregando } from '../components/MascoteAllana';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { WA_REAL, useAllanaAssumido, useAllanaAssumir, mascararNumero, waRecarregarAudio, waValidarNumero, waVincularNumero, useWaAtividades, useMensagensAgendadas, useAgendarSequencia, useEditarAgendamento, useCancelarAgendamento, normalizeWaPhone } from '@/data/whatsapp';
+import { WA_REAL, buscarNasAntigas, useListaInteira, useAllanaAssumido, useAllanaAssumir, mascararNumero, waRecarregarAudio, waValidarNumero, waVincularNumero, useWaAtividades, useMensagensAgendadas, useAgendarSequencia, useEditarAgendamento, useCancelarAgendamento, normalizeWaPhone } from '@/data/whatsapp';
 import type { WaContact, WaMessage } from '@/data/whatsappDemo';
 import { FIXAR_MINHA_LIGADO, useFixarParaMim, useMinhasFixadas } from '@/data/fixadasMinhas';
 import { useStatusDefs, useEtiquetas, useOrgUsuarios, useAtendimentoActions } from '@/data/atendimento';
@@ -462,6 +462,12 @@ function inserirNoFio(itens: ItemFio[], ev: ItemFio, emIso: string | null): Item
 }
 const horaSP = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
+/** o fio da conversa desenha as últimas JANELA_FIO mensagens; "Ver anteriores" soma PASSO_FIO */
+const JANELA_FIO = 80;
+const PASSO_FIO = 200;
+/** abas cuja conta pode crescer com as conversas antigas (alcanceLista.ts) */
+const COM_ANTIGAS = new Set<string>(['todos', 'meus', 'naoatrib', 'pendentes', 'ia']);
+
 export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimento' | 'posvenda' | 'remarketing' } = {}) {
   const posVenda = modo === 'posvenda';
   const remarketing = modo === 'remarketing';
@@ -523,7 +529,22 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   };
 
   /* ---------- UI ---------- */
-  const [draft, setDraft] = useState('');
+  /* DIGITAÇÃO LEVE (21/12): a caixa é "não controlada" — o texto mora nela e em draftRef. O estado `draft` só muda quando a
+     tela precisa saber (vazio ⇄ com texto, sugestão da IA à vista, texto posto por código). Antes cada letra redesenhava a
+     tela inteira (lista + mensagens). QUEM LÊ O TEXTO PARA ENVIAR USA draftRef.current, nunca `draft`. */
+  const [draft, setDraftEstado] = useState('');
+  const draftRef = useRef('');
+  const setDraft = (v: string) => {
+    draftRef.current = v; setDraftEstado(v);
+    const ta = textareaRef.current;
+    if (!ta || ta.dataset.modo !== 'mensagem') return;   // no modo nota a caixa é outra; ao voltar ela nasce com draftRef
+    if (ta.value !== v) ta.value = v;
+    ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+  };
+  const digitou = (v: string) => {
+    draftRef.current = v;
+    if (sugestaoDe || (v.trim() === '') !== (draft.trim() === '')) setDraftEstado(v);
+  };
   // nota interna (migration 99): modo do compositor, rascunho próprio, quem foi escolhido no @ e o @ em digitação
   const [modoNota, setModoNota] = useState(false);
   /* SUGERIR RESPOSTA (25/11, IA com a chave da própria empresa): a IA escreve um RASCUNHO; o atendente revisa e envia */
@@ -682,23 +703,22 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   // CELULAR (03/12): o compositor compacto — uma linha (+ · texto · áudio/enviar); o "+" abre as ferramentas
   // (mídia, scripts, agendar, contato, Mensagem/Nota, Responder por). No computador o botão nem aparece (CSS).
   const [celFerr, setCelFerr] = useState(false);
-  // CELULAR (03/12, dono: "bem lento, não carrega nem as mensagens"): o fio mostra só as ÚLTIMAS 80 mensagens e um
-  // botão "Ver anteriores" — uma conversa longa com mídia e áudio travava o aparelho. No computador, tudo como antes.
-  const ehCel = typeof window !== 'undefined' && window.innerWidth <= 760;
-  const [verTudoCel, setVerTudoCel] = useState(false);
-  useEffect(() => { setVerTudoCel(false); }, [current.id]);
+  // 03/12 no celular e 21/12 no computador (dono: "deixar ele bem levezinho"): o fio desenha só as ÚLTIMAS mensagens e um
+  // botão "Ver anteriores" traz mais um tanto — uma conversa longa com mídia e áudio travava a rolagem.
+  const [janelaFio, setJanelaFio] = useState(JANELA_FIO);
+  useEffect(() => { setJanelaFio(JANELA_FIO); }, [current.id]);
   const ancoraFioRef = useRef<{ h: number; t: number } | null>(null);
-  const verAnterioresCel = () => {
+  const verAnteriores = () => {
     const el = msgsRef.current;
     ancoraFioRef.current = el ? { h: el.scrollHeight, t: el.scrollTop } : null;
-    setVerTudoCel(true);
+    setJanelaFio((n) => n + PASSO_FIO);
   };
   useLayoutEffect(() => {
     const a = ancoraFioRef.current; const el = msgsRef.current;
-    if (!verTudoCel || !a || !el) return;
+    if (!a || !el) return;
     el.scrollTop = el.scrollHeight - a.h + a.t;   // o ponto de leitura fica no lugar (iOS não tem scroll anchoring)
     ancoraFioRef.current = null;
-  }, [verTudoCel]);
+  }, [janelaFio]);
   const [lightbox, setLightbox] = useState<{ url: string; nome?: string; mensagemId?: string; anexoPath?: string } | null>(null);
   /* "Mídia, documentos e links" (dono 25/11): null = painel de dados normal; uma aba = a tela de arquivos no lugar dele */
   const [midiasAba, setMidiasAba] = useState<AbaMidia | null>(null);
@@ -768,7 +788,12 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     setVideoAberto(null);
     const box = msgsRef.current;
     const el = box?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`);
-    if (box && !el && ehCel && !verTudoCel) { setVerTudoCel(true); window.setTimeout(() => irParaMensagem(id), 80); return; }
+    if (box && !el) {
+      // a mensagem está antes da janela desenhada: abre até ela (com folga em volta) e tenta de novo
+      const pos = msgsFio.findIndex((x) => x.id === id);
+      if (pos >= 0 && msgsFio.length - pos > janelaFio) { setJanelaFio(msgsFio.length - pos + 20); window.setTimeout(() => irParaMensagem(id), 80); }
+      return;
+    }
     if (!box || !el) return;
     if (celPainel === 'ficha') setCelPainel('conversa');
     const topo = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
@@ -988,6 +1013,26 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   /* ---------- fila: filtro/contadores/ordenação (v1 L287-334) ---------- */
   const buscaAtiva = search.trim().length > 0;
   const term = search.trim().toLowerCase();
+  /* LISTA LEVE (21/12): a lista abre só com as conversas recentes. Estas telas, abas e filtros olham a carteira toda, então
+     pedem as antigas sozinhos. "Pendentes" entra porque há cliente esperando resposta há mais de 30 dias. A busca vai ao
+     banco (nome/telefone) e traz só as que casam. */
+  const alcance = useListaInteira();
+  const precisaAntigas = telaPropria || tabEf === 'arquivadas' || tabEf === 'perdidos' || tabEf === 'pendentes' || tabEf === 'iris'
+    || filtroArquivadas || filtroEtapas.size > 0 || filtroEtiquetas.size > 0 || filtroSituacao.size > 0;
+  const pedirAntigas = alcance.pedir;
+  useEffect(() => { if (precisaAntigas) pedirAntigas(); }, [precisaAntigas, pedirAntigas]);
+  const [buscaAntigas, setBuscaAntigas] = useState<'parada' | 'buscando' | 'cheia'>('parada');
+  useEffect(() => {
+    if (!WA_REAL || alcance.inteira || term.length < 3) { setBuscaAntigas('parada'); return; }
+    let vale = true;
+    setBuscaAntigas('buscando');
+    const t = window.setTimeout(() => {
+      buscarNasAntigas(currentOrg.id, term)
+        .then((r) => { if (vale) setBuscaAntigas(r.cheio ? 'cheia' : 'parada'); })
+        .catch(() => { if (vale) { setBuscaAntigas('parada'); pedirAntigas(); } });   // a busca falhou: traz todas, ninguém some
+    }, 300);
+    return () => { vale = false; window.clearTimeout(t); };
+  }, [term, alcance.inteira, currentOrg.id, pedirAntigas]);
   // faixa de "última interação" (lastAtMs): hoje = desde a meia-noite local; 7d/30d = janela.
   // TODAS as facetas em passaFiltroInbox (../lib/filtroInbox — regra COMPARTILHADA com o
   // mobile; o corpo é o antigo passaBase, extraído verbatim). Client-side, sobre a lista
@@ -1192,7 +1237,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     : (textoBloqueio(inbox.higiene) ?? 'Digite sua mensagem...');
   const enviar = () => {
     if (optout) { aoAvisar({ tom: 'erro', texto: optoutTexto }); return; }
-    inbox.sendMsg(draft, assinaturaNome || null, () => setDraft(''));
+    inbox.sendMsg(draftRef.current, assinaturaNome || null, () => setDraft(''));
   };
   // auto-altura da caixa (paridade v1 L531-536): roda também na limpeza programática do draft
   // (setDraft('') após enviar não dispara onChange), colapsando o campo em vez de deixá-lo esticado.
@@ -1265,9 +1310,8 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   const notasDaEquipe = useMemo(() => msgsFio.filter((m) => m.tipo === 'nota_interna' && !m.nota?.automatica), [msgsFio]);
   // itens do fio memoizados: construirItensConversa formata Intl.DateTimeFormat por mensagem;
   // sem memo isso refazia a cada tecla do composer / tick de 60s. Só depende das mensagens.
-  const JANELA_CEL = 80;
-  const ocultasCel = ehCel && !verTudoCel ? Math.max(0, msgsFio.length - JANELA_CEL) : 0;
-  const itensConversa = useMemo(() => construirItensConversa(ocultasCel > 0 ? msgsFio.slice(-JANELA_CEL) : msgsFio, (m) => m.tsISO ?? null), [msgsFio, ocultasCel]);
+  const ocultasFio = Math.max(0, msgsFio.length - janelaFio);
+  const itensConversa = useMemo(() => construirItensConversa(ocultasFio > 0 ? msgsFio.slice(ocultasFio) : msgsFio, (m) => m.tsISO ?? null), [msgsFio, ocultasFio]);
   // ---- PEÇA 3: HANDOFF como EVENTO no fio ----
   // "A IA pediu um humano" é o alerta operacional crítico — entra como DIVISOR no ponto
   // certo do fluxo: antes da primeira mensagem após precisa_humano_em; sem timestamp (ou
@@ -1293,6 +1337,44 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     pausasFio.forEach((p, k) => { fio = inserirNoFio(fio, { tipo: 'pausa', chave: 'pausa-' + k + '-' + p.em, pausa: p }, p.em); });
     return fio;
   }, [itensConversa, handoffAtivo, current.id, current.precisaHumanoEm, pausasFio]);
+
+  /* ações da bolha com identidade FIXA (a Bolha é memo): a função de fora nunca muda e chama sempre a versão do último
+     render — as bolhas que não mudaram ficam como estão */
+  const acoesAgora = {
+    aoEncaminhar: (m: WaMessage) => setEncaminharMsg(m),
+    aoReagir: (m: WaMessage, e: string) => { void inbox.reagir(m, e); },
+    aoResponder: (m: WaMessage) => {
+      inbox.setReplyTo({
+        id: m.id ?? '', idExt: m.idExterno, fromMe: m.dir === 'out', tipo: m.tipo,
+        texto: (m.text || (m.tipo === 'audio' ? 'Mensagem de voz' : m.tipo === 'imagem' ? 'Imagem' : m.tipo === 'video' ? 'Vídeo' : m.tipo === 'documento' ? 'Documento' : '')).slice(0, 300),
+        remetente: m.dir === 'out' ? (assinaturaNome || 'Você') : (current.name || 'Cliente'),
+      });
+      textareaRef.current?.focus();
+    },
+    aoIdentificar: (m: WaMessage, campo: 'senha' | 'email', selecionado: string) => aoIdentificar(m, campo, selecionado),
+    aoVerErro: (m: WaMessage) => setVerErro(traduzErroEnvio(m.erro ?? '')),
+    aoRetry: (m: WaMessage) => { void inbox.retryMsg(m); },
+    aoRemover: (m: WaMessage) => setRemoverAlvo(m),
+    aoLightbox: (url: string, nome?: string, mensagemId?: string, anexoPath?: string) => setLightbox({ url, nome, mensagemId, anexoPath }),
+    aoRecarregarAudio: async (m: WaMessage) => {
+      if (!WA_REAL || !m.id) return;
+      try { await waRecarregarAudio(currentOrg.id, m.id); await inbox.msgsQ.refetch(); }
+      catch { aoAvisar({ tom: 'erro', texto: 'Não foi possível recarregar o áudio.' }); }
+    },
+  };
+  const acoesRef = useRef(acoesAgora);
+  acoesRef.current = acoesAgora;
+  const acoesBolha = useMemo<typeof acoesAgora>(() => ({
+    aoEncaminhar: (m) => acoesRef.current.aoEncaminhar(m),
+    aoReagir: (m, e) => acoesRef.current.aoReagir(m, e),
+    aoResponder: (m) => acoesRef.current.aoResponder(m),
+    aoIdentificar: (m, campo, sel) => acoesRef.current.aoIdentificar(m, campo, sel),
+    aoVerErro: (m) => acoesRef.current.aoVerErro(m),
+    aoRetry: (m) => acoesRef.current.aoRetry(m),
+    aoRemover: (m) => acoesRef.current.aoRemover(m),
+    aoLightbox: (u, n, mid, ap) => acoesRef.current.aoLightbox(u, n, mid, ap),
+    aoRecarregarAudio: (m) => acoesRef.current.aoRecarregarAudio(m),
+  }), []);
 
   /* ---------- popovers em portal (regra 10) ---------- */
   const raizPop = useMemo(() => {
@@ -1479,6 +1561,8 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   const carregandoLista = WA_REAL && inbox.live.isLoading && contacts.length === 0;
   const abaVazia = !foco && !buscaAtiva && visiveis.length === 0 && !carregandoLista && !(WA_REAL && inbox.live.isError && contacts.length === 0);
   const temConversa = !!current.id && !abaVazia;
+  /* só as recentes na tela: o número da aba ganha um "+" (há antigas) e Arquivadas/Perdidos esperam a conta certa */
+  const parcial = !alcance.inteira;
 
   /* ---------- render ---------- */
   return (
@@ -1541,7 +1625,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                     {/* Fechados: selo vermelho SÓ com quem aguarda resposta — o total da carteira não alerta nada */}
                     {rot}{id === 'pvaguarda'
                       ? (tabCounts.pvaguarda ?? 0) > 0 && <span className="n num urg" title={`${tabCounts.pvaguarda} aguardando resposta`}>{tabCounts.pvaguarda}</span>
-                      : (tabCounts[id] ?? 0) > 0 && <span className="n num">{tabCounts[id]}</span>}
+                      : (tabCounts[id] ?? 0) > 0 && !(parcial && (id === 'arquivadas' || id === 'perdidos')) && <span className="n num" title={parcial && COM_ANTIGAS.has(id) ? 'Conversas recentes. As antigas aparecem no fim da lista.' : undefined}>{tabCounts[id]}{parcial && COM_ANTIGAS.has(id) ? '+' : ''}</span>}
                   </button>
                 ))}
               </div>
@@ -1576,7 +1660,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                 ))}
               </div>
             ) : visiveis.length === 0 ? (
-              <div className="wa-vazio">{buscaAtiva ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa nesta aba.'}</div>
+              <div className="wa-vazio">{alcance.buscando || buscaAntigas === 'buscando' ? 'Procurando nas conversas antigas…' : buscaAtiva ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa nesta aba.'}</div>
             ) : (<>
               {grupos.map(([respId, lista]) => {
                 // "Todos" é lista única (sem cabeçalho) — nunca recolhe
@@ -1688,6 +1772,14 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
               })}
               {ordemIds.length > limiteEf && (
                 <div ref={sentinelaRef} className="wa-lista-mais" aria-hidden>Mostrando {limiteEf} de {ordemIds.length}…</div>
+              )}
+              {ordemIds.length <= limiteEf && !alcance.inteira && ordemIds.length > 0 && (
+                <div className="wa-antigas" role="status">
+                  {alcance.buscando ? 'Buscando as conversas antigas…' : buscaAntigas === 'buscando' ? 'Procurando nas conversas antigas…' : (<>
+                    {buscaAntigas === 'cheia' ? 'Há mais clientes com esse nome. Escreva mais um pouco ou veja todas.' : buscaAtiva ? 'Também procurei nas antigas pelo nome e telefone.' : 'Estas são as conversas dos últimos 30 dias.'}
+                    <button type="button" onClick={pedirAntigas}>Ver as antigas</button>
+                  </>)}
+                </div>
               )}
             </>)}
           </div>
@@ -1861,8 +1953,8 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
               <div className="cofre-aberta" role="status">Conversa do cofre aberta nesta aba até {new Date(cofre.ateQuando(current.id) ?? Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.<button type="button" onClick={() => cofre.fechar(current.id)}>Fechar agora</button></div>
             )}
             <div className="wa-msgs" ref={msgsRef}>
-              {ocultasCel > 0 && !(current && noCofre(current.id)) && (
-                <button type="button" className="wa-vermais" onClick={verAnterioresCel}>Ver {ocultasCel} mensagens anteriores</button>
+              {ocultasFio > 0 && !(current && noCofre(current.id)) && (
+                <button type="button" className="wa-vermais" onClick={verAnteriores}>Ver {Math.min(PASSO_FIO, ocultasFio)} mensagens anteriores</button>
               )}
               {current && noCofre(current.id) ? (
                 <CofrePortao aoAbrir={(senha) => cofre.abrir(current.id, senha)}
@@ -1901,26 +1993,8 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                     key={item.msg.id ?? item.msg.cid ?? 'i' + i}
                     m={item.msg} demo={demo} nomeCliente={nomeExibicao(current)}
                     retryId={inbox.retryId} removendoId={inbox.removendoId} semDestino={inbox.semDestino} optout={optout}
-                    aoEncaminhar={(m) => setEncaminharMsg(m)}
-                    aoReagir={inbox.semDestino ? undefined : (m, e) => void inbox.reagir(m, e)}
-                    aoResponder={(m) => {
-                      inbox.setReplyTo({
-                        id: m.id ?? '', idExt: m.idExterno, fromMe: m.dir === 'out', tipo: m.tipo,
-                        texto: (m.text || (m.tipo === 'audio' ? 'Mensagem de voz' : m.tipo === 'imagem' ? 'Imagem' : m.tipo === 'video' ? 'Vídeo' : m.tipo === 'documento' ? 'Documento' : '')).slice(0, 300),
-                        remetente: m.dir === 'out' ? (assinaturaNome || 'Você') : (current.name || 'Cliente'),
-                      });
-                      textareaRef.current?.focus();
-                    }}
-                    aoIdentificar={aoIdentificar}
-                    aoVerErro={(m) => setVerErro(traduzErroEnvio(m.erro ?? ''))}
-                    aoRetry={inbox.retryMsg}
-                    aoRemover={(m) => setRemoverAlvo(m)}
-                    aoLightbox={(url, nome, mensagemId, anexoPath) => setLightbox({ url, nome, mensagemId, anexoPath })}
-                    aoRecarregarAudio={async (m) => {
-                      if (!WA_REAL || !m.id) return;
-                      try { await waRecarregarAudio(currentOrg.id, m.id); await inbox.msgsQ.refetch(); }
-                      catch { aoAvisar({ tom: 'erro', texto: 'Não foi possível recarregar o áudio.' }); }
-                    }}
+                    {...acoesBolha}
+                    aoReagir={inbox.semDestino ? undefined : acoesBolha.aoReagir}
                   />
                 ),
               )}
@@ -2055,8 +2129,9 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
                 </button>
                 <textarea
+                  key={notaAtiva ? 'nota' : 'mensagem'} data-modo={notaAtiva ? 'nota' : 'mensagem'}
                   ref={textareaRef} rows={1}
-                  value={notaAtiva ? draftNota : draft}
+                  {...(notaAtiva ? { value: draftNota } : { defaultValue: draftRef.current })}
                   placeholder={notaAtiva ? 'Nota só para a equipe. Use @ para marcar alguém.' : placeholder}
                   disabled={notaAtiva ? false : composerBloqueado}
                   maxLength={notaAtiva ? NOTA_MAX : undefined}
@@ -2064,7 +2139,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                   aria-autocomplete={notaAtiva ? 'list' : undefined}
                   aria-controls={listaMencaoAberta ? 'wa-mencoes' : undefined}
                   onChange={(e) => {
-                    if (notaAtiva) { setDraftNota(e.target.value); atualizarMencao(e.target); } else setDraft(e.target.value);
+                    if (notaAtiva) { setDraftNota(e.target.value); atualizarMencao(e.target); } else digitou(e.target.value);
                     e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
                   }}
                   onSelect={notaAtiva ? (e) => atualizarMencao(e.currentTarget) : undefined}
@@ -2089,7 +2164,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                     }
                     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); return; }
                     // "/" com a mensagem vazia abre o painel de scripts (a via mais rápida do teclado)
-                    if (e.key === '/' && draft === '' && scripts.length > 0 && !composerBloqueado) { e.preventDefault(); abrirScripts('barra'); }
+                    if (e.key === '/' && draftRef.current === '' && scripts.length > 0 && !composerBloqueado) { e.preventDefault(); abrirScripts('barra'); }
                   }}
                 />
                 {notaAtiva ? (
@@ -2118,7 +2193,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                       aria-label={sugerir.isPending ? 'A IA está escrevendo a sugestão' : 'Sugerir resposta com IA'}
                       title="Sugerir resposta: a IA escreve um rascunho lendo a conversa e os scripts da empresa. Nada é enviado sozinho: confira e envie."
                       onClick={async () => {
-                        const antes = draft;
+                        const antes = draftRef.current;
                         try {
                           const texto = await sugerir.mutateAsync({ conversaId: current.id });
                           setDraft(texto); setSugestaoDe({ texto, antes });

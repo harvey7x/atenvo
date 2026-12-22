@@ -19,7 +19,7 @@ import { BotaoPrimario, BotaoSec, CardVidro, EstadoErro, Input, Skeleton } from 
 import { DEMO_MODE } from '@/lib/demo';
 import { seedWa } from './whatsappSeed';
 import { nomeExibicao, situacaoDe, tierEspera } from '../lib/waUi';
-import { WA_REAL, useWaConversations, useWaMensagens } from '@/data/whatsapp';
+import { WA_REAL, useListaInteira, useWaConversations, useWaMensagens } from '@/data/whatsapp';
 import { useOrgUsuarios } from '@/data/atendimento';
 import { useMensagensTotal, usePendenciasAbertas } from '@/data/posvenda';
 import type { WaContact } from '@/data/whatsappDemo';
@@ -80,6 +80,7 @@ export default function PosVendaV2() {
   const nav = useNavigate();
   const agora = Date.now();
   const live = useWaConversations();
+  useListaInteira(true);   // carteira de fechados: precisa também das conversas antigas (alcanceLista.ts)
   const usuariosQ = useOrgUsuarios();
   // Carteira = SÓ os fechados (mesma régua da aba Fechados do inbox: situação 'ganho')
   const demo = useMemo(() => (DEMO_MODE ? seedWa() : []), []);

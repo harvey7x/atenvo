@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { WA_REAL, useWaConversations, useWaMensagens } from '@/data/whatsapp';
+import { WA_REAL, useListaInteira, useWaConversations, useWaMensagens } from '@/data/whatsapp';
 import type { WaContact, WaMessage } from '@/data/whatsappDemo';
 import { useOrgUsuarios } from '@/data/atendimento';
 import { spHoje } from '@/data/relatorios';
@@ -144,6 +144,7 @@ export interface EquipeAoVivo {
 /** A equipe e a carteira de cada um, ao vivo. */
 export function useEquipeAoVivo(): EquipeAoVivo {
   const qConv = useWaConversations();
+  useListaInteira(true);   // conta a carteira toda de cada um: precisa também das antigas
   const qUsu = useOrgUsuarios();
   const demo = useDemo();
   const lista = SUPERVISAO_REAL ? qConv.data : demo?.conversas;

@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { buscarKeysetEmFaixas } from '@/data/paginacao';
 import { publicarProgresso } from '@/data/progressoCarga';
+import { TETO_MUDANCAS, desdeDaMarca, maiorMarca, mesclarMudancas, precisaCheia, type MarcaKanban } from '@/data/kanbanIncremental';
 import { useOrg } from '@/context/OrgContext';
 import { useVisibilidade } from '@/lib/visibilidade';
 
@@ -371,6 +372,11 @@ function funilGuardado(org: string): { id: string; nome: string } | undefined {
 /** Canal do progresso da 1ª carga dos cards (tela "Carregando o Kanban", ver progressoCarga.ts). */
 export const PROGRESSO_KANBAN = 'kanban';
 
+/** card do quadro — a MESMA seleção na leitura completa e na do que mudou */
+const SELECT_LEADS = 'id, coluna_id, contato_id, conversa_origem_id, canal_origem_id, contato_nome, titulo, telefone, responsavel_id, valor_estimado, origem, etiquetas, observacoes, lembrete, ordem, criado_em, atualizado_em, entrada_em, movimentado_em, prioridade, status, fechado_em, motivo_perda, motivo_nao_elegivel, responsavel_no_fechamento_id, tipo_beneficio, tipo_servico, status_cancelamento, status_ressarcimento, numero_beneficio, instituicao, tipo_desconto, data_inicio_desconto, valor_desconto_mensal, valor_ressarcimento_estimado, valor_ressarcido, contatos(nome, telefone, email, etiquetas), responsavel:usuarios!oportunidades_responsavel_id_fkey(nome), canal_origem:canais(tipo, nome_interno, numero_conectado)';
+/** por consulta do quadro: até onde já leu e quando foi a última leitura completa */
+const MARCAS = new Map<string, MarcaKanban>();
+
 /** Núcleo do Kanban: funil + colunas + leads (oportunidades em andamento) + ações + realtime. */
 export function useKanban() {
   const { currentOrg } = useOrg();
@@ -410,7 +416,32 @@ export function useKanban() {
       // 1ª carga (tela vazia): 8 faixas ao mesmo tempo e progresso na tela — medido 30/10 com 7.813
       // cards: 1 por vez 10,4 s · 6 → 2,7 s · 8 → 2,2 s · 16 → 2,0 s (o banco satura; não compensa).
       // Atualização de fundo (a cada 8 s / realtime), com o quadro já na tela: 2 por vez (~5,6 s).
-      const primeira = qc.getQueryData(chaveLeads) === undefined;
+      const atual = qc.getQueryData<KLead[]>(chaveLeads);
+      const primeira = atual === undefined;
+      const chaveMarca = chaveLeads.join('|');
+      const marca = MARCAS.get(chaveMarca);
+      // KANBAN LEVE (21/12): com o quadro na tela, baixa só os cards mexidos desde a última vez (sem filtro de dono nem
+      // de status: é assim que se vê o card que SAIU). Ver kanbanIncremental.ts.
+      const mudados = (desde: string, tam: number, sinal?: AbortSignal) => {
+        let q = supabase!.from('oportunidades').select(SELECT_LEADS)
+          .eq('organizacao_id', org).eq('funil_id', funilId!).gte('atualizado_em', desde)
+          .order('atualizado_em', { ascending: false }).limit(tam);
+        if (sinal) q = q.abortSignal(sinal);
+        return q;
+      };
+      if (atual && marca && !precisaCheia(marca, true, !!qc.getQueryState(chaveLeads)?.isInvalidated, Date.now())) {
+        const { data, error } = await mudados(desdeDaMarca(marca.marca), TETO_MUDANCAS, signal);
+        if (error) throw new Error(error.message);
+        const novos = ((data as unknown as DbLead[]) ?? []).map(mapLead);
+        if (novos.length < TETO_MUDANCAS) {
+          MARCAS.set(chaveMarca, { ...marca, marca: maiorMarca(marca.marca, novos) });
+          return mesclarMudancas(qc.getQueryData<KLead[]>(chaveLeads) ?? atual, novos, soDe ?? null);
+        }
+      }
+      // a marca é lida ANTES da leitura completa: o que mudar durante ela volta na próxima busca
+      const inicio = await mudados('1970-01-01T00:00:00Z', 1, signal);
+      if (inicio.error) throw new Error(inicio.error.message);
+      const marcaInicio = (inicio.data as unknown as DbLead[] | null)?.[0]?.atualizado_em ?? '';
       if (primeira) publicarProgresso(PROGRESSO_KANBAN, { feitas: 0, total: 16, itens: 0 });
       // PAGINAÇÃO (18/09): sem paginar, o PostgREST corta em 1000 (db-max-rows) e CARDS SOMEM do
       // quadro (o funil passa de 1000 com em_andamento+ganho+perdido). KEYSET por id (imutável);
@@ -419,7 +450,7 @@ export function useKanban() {
       const linhas = await buscarKeysetEmFaixas<DbLead & { id: string }>(
         (faixa, cursor, tam, sinal) => {
           let q = supabase!.from('oportunidades')
-            .select('id, coluna_id, contato_id, conversa_origem_id, canal_origem_id, contato_nome, titulo, telefone, responsavel_id, valor_estimado, origem, etiquetas, observacoes, lembrete, ordem, criado_em, atualizado_em, entrada_em, movimentado_em, prioridade, status, fechado_em, motivo_perda, motivo_nao_elegivel, responsavel_no_fechamento_id, tipo_beneficio, tipo_servico, status_cancelamento, status_ressarcimento, numero_beneficio, instituicao, tipo_desconto, data_inicio_desconto, valor_desconto_mensal, valor_ressarcimento_estimado, valor_ressarcido, contatos(nome, telefone, email, etiquetas), responsavel:usuarios!oportunidades_responsavel_id_fkey(nome), canal_origem:canais(tipo, nome_interno, numero_conectado)')
+            .select(SELECT_LEADS)
             .eq('organizacao_id', org).eq('funil_id', funilId!).in('status', ['em_andamento', 'ganho', 'perdido'])
             .order('id', { ascending: false }).limit(tam);
           if (soDe) q = q.eq('responsavel_id', soDe);
@@ -435,6 +466,7 @@ export function useKanban() {
           aoAvancar: primeira ? (feitas, total, itens) => publicarProgresso(PROGRESSO_KANBAN, { feitas, total, itens }) : undefined,
         },
       );
+      MARCAS.set(chaveMarca, { marca: marcaInicio, cheiaEm: Date.now() });
       // reproduz .order('ordem', asc).order('criado_em', asc) — ordem asc com NULLS LAST (padrão Postgres)
       linhas.sort((a, b) => {
         const oa = a.ordem ?? Number.POSITIVE_INFINITY, ob = b.ordem ?? Number.POSITIVE_INFINITY;
@@ -445,11 +477,17 @@ export function useKanban() {
     },
   });
 
+  // busca SÓ o que mudou, já (sem marcar a consulta como inválida, que pede a leitura completa); em voo, não cancela
+  const buscarMudancas = useCallback(() => qc.refetchQueries({ queryKey: ['kanban-leads', org], type: 'active' }, { cancelRefetch: false }), [org, qc]);
   useEffect(() => {
     if (!KANBAN_REAL) return;
+    let timer: number | null = null;   // rajada de eventos = uma busca
     const ch = supabase!
       .channel(`kanban-${org}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'oportunidades', filter: `organizacao_id=eq.${org}` }, () => qc.invalidateQueries({ queryKey: ['kanban-leads', org] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'oportunidades', filter: `organizacao_id=eq.${org}` }, (p) => {
+        if (p.eventType === 'DELETE') { void qc.invalidateQueries({ queryKey: ['kanban-leads', org] }); return; }
+        if (timer === null) timer = window.setTimeout(() => { timer = null; void buscarMudancas(); }, 500);
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'funil_colunas', filter: `organizacao_id=eq.${org}` }, () => qc.invalidateQueries({ queryKey: ['kanban-colunas', org] }))
       // tabela fora da publication supabase_realtime derruba o pedido INTEIRO e o erro só chega
       // aqui (channel segue SUBSCRIBED) — sem este log o Kanban fica sem realtime em silêncio.
@@ -457,12 +495,13 @@ export function useKanban() {
         if (msg?.status === 'error') console.error('[kanban] realtime postgres_changes recusado:', msg?.message);
       })
       .subscribe();
-    return () => { supabase!.removeChannel(ch); };
-  }, [org, qc]);
+    return () => { if (timer !== null) window.clearTimeout(timer); supabase!.removeChannel(ch); };
+  }, [org, qc, buscarMudancas]);
 
   const colunas = colunasQ.data ?? [];
   const leads = leadsQ.data ?? [];
-  const invalida = () => { qc.invalidateQueries({ queryKey: ['kanban-colunas', org] }); qc.invalidateQueries({ queryKey: ['kanban-leads', org] }); };
+  // toda ação daqui grava em `oportunidades` (atualizado_em novo): a busca do que mudou já a enxerga, na hora
+  const invalida = () => { void qc.invalidateQueries({ queryKey: ['kanban-colunas', org] }); void qc.refetchQueries({ queryKey: ['kanban-leads', org], type: 'active' }); };
 
   async function criarColuna(input: { nome: string; cor: string }) {
     const ordem = (colunas.reduce((m, c) => Math.max(m, c.ordem), 0)) + 1;

@@ -14,6 +14,7 @@ import {
 import { buscarKeyset, buscarKeysetEmFaixas, ehAbortado, lancarSeAbortado } from '@/data/paginacao';
 import { publicarProgresso } from '@/data/progressoCarga';
 import { ehCelular } from '@/lib/celular';
+import { JANELA_RECENTES_MS, cargaInteira, chaveAlcance, filtroRecentes, lerAlcance, manterAntigas, marcarInteira, pedirInteira, termoSeguro, useAlcance } from '@/data/alcanceLista';
 import { garantirParaLigar, paraLigar } from '@/lib/paraLigar';
 import { definirEscopoLista, escopoLista, useVisibilidade } from '@/lib/visibilidade';
 
@@ -428,12 +429,23 @@ export const iaSessoesEstrito = (orgId: string, signal?: AbortSignal | null) => 
 const LOTE_ALVO = 100;   // ≤ 200 pedidos; 100 UUIDs mantêm a URL longe do teto (~4 KB de filtro)
 /** CELULAR: quantas conversas ativas (as mais recentes) a lista carrega. */
 const TETO_CEL = 400;
+/** até quantos contatos a etapa/IA é pedida por lotes; acima disso (admin) sai mais barato ler a org inteira */
+const TETO_LOTES = 3500;
+/** lotes de LOTE_ALVO, no máximo 6 pedidos ao mesmo tempo */
+async function emLotes<T>(ids: string[], pedir: (lote: string[]) => Promise<T[]>): Promise<T[]> {
+  const lotes: string[][] = [];
+  for (let i = 0; i < ids.length; i += LOTE_ALVO) lotes.push(ids.slice(i, i + LOTE_ALVO));
+  const partes: T[][] = [];
+  let prox = 0;
+  await Promise.all(Array.from({ length: Math.min(6, lotes.length) }, async () => {
+    while (prox < lotes.length) { const n = prox++; partes[n] = await pedir(lotes[n]!); }
+  }));
+  return partes.flat();
+}
 async function etapasDosContatos(orgId: string, contatoIds: string[], signal?: AbortSignal | null): Promise<Map<string, EtapaContato>> {
   // 14/12 (dono: "faz ficar mais rápido"): os lotes vão JUNTOS (antes um atrás do outro: 4 idas e voltas
   // em fila na abertura). Mesma consulta, mesmo resultado; só a espera encolhe.
-  const lotes: string[][] = [];
-  for (let i = 0; i < contatoIds.length; i += LOTE_ALVO) lotes.push(contatoIds.slice(i, i + LOTE_ALVO));
-  const partes = await Promise.all(lotes.map((lote) => buscarKeyset<OppLinha>(
+  const linhas = await emLotes(contatoIds, (lote) => buscarKeyset<OppLinha>(
       (cursor, tam, sig) => {
         let q = supabase!
           .from('oportunidades')
@@ -448,15 +460,13 @@ async function etapasDosContatos(orgId: string, contatoIds: string[], signal?: A
       },
       (r) => r.id,
       { rotulo: 'oportunidades (alvo)', signal },
-    )));
-  return etapasDeOportunidades(partes.flat());
+    ));
+  return etapasDeOportunidades(linhas);
 }
 async function iaDasConversas(orgId: string, conversaIds: string[], signal?: AbortSignal | null): Promise<Map<string, IaEstadoLista>> {
   const map = new Map<string, IaEstadoLista>();
   const canais = await canaisComIa(orgId);
-  const lotes: string[][] = [];
-  for (let i = 0; i < conversaIds.length; i += LOTE_ALVO) lotes.push(conversaIds.slice(i, i + LOTE_ALVO));
-  const partes = await Promise.all(lotes.map((lote) => buscarKeyset<RowIa>(
+  const linhas = await emLotes(conversaIds, (lote) => buscarKeyset<RowIa>(
       (cursor, tam, sig) => {
         let q = supabase!
           .from('ia_sessoes')
@@ -471,8 +481,8 @@ async function iaDasConversas(orgId: string, conversaIds: string[], signal?: Abo
       },
       (r) => r.conversa_id,
       { rotulo: 'ia_sessoes (alvo)', signal },
-    )));
-  for (const r of partes.flat()) if (r.conversa_id) map.set(r.conversa_id, iaDaLinha(r, canais));
+    ));
+  for (const r of linhas) if (r.conversa_id) map.set(r.conversa_id, iaDaLinha(r, canais));
   return map;
 }
 
@@ -677,6 +687,42 @@ export function ordenarListaConversas(arr: WaContact[]): WaContact[] {
   });
 }
 
+/** Busca da lista (nome ou telefone) direto no banco, para achar também as conversas ANTIGAS que a lista leve não baixou.
+ *  As achadas entram no cache pela busca-alvo. Devolve quantas achou (`cheio` = pode haver mais). */
+const TETO_BUSCA = 60;
+export async function buscarNasAntigas(orgId: string, termo: string): Promise<{ achadas: number; cheio: boolean }> {
+  const t = termoSeguro(termo);
+  if (!supabase || t.length < 3) return { achadas: 0, cheio: false };
+  const resp = escopoLista(orgId);
+  let q = supabase.from('conversas').select('id, canais!conversas_canal_id_fkey!inner(tipo), contatos!inner(nome, telefone, responsavel_id)')
+    .eq('organizacao_id', orgId).eq('canais.tipo', 'whatsapp')
+    .or(`nome.ilike.*${t}*,telefone.ilike.*${t.replace(/\D/g, '').length >= 3 ? t.replace(/\D/g, '') : t}*`, { referencedTable: 'contatos' });
+  if (resp !== null) q = q.eq('contatos.responsavel_id', resp || SEM_DONO_POSSIVEL);
+  const { data, error } = await q.order('ultima_interacao_em', { ascending: false, nullsFirst: false }).limit(TETO_BUSCA);
+  if (error) throw new Error(error.message);
+  const ids = ((data as unknown as { id: string }[]) ?? []).map((r) => r.id);
+  if (ids.length) await buscarConversasAgora(orgId, { ids });
+  return { achadas: ids.length, cheio: ids.length >= TETO_BUSCA };
+}
+
+/** Quanto da carteira está na tela. `inteira` = as antigas já vieram; `pedir()` manda buscá-las (uma vez).
+ *  `sempre` = a tela precisa de todas desde o começo (Pós-venda, Supervisão). No celular nada muda. */
+export function useListaInteira(sempre = false): { inteira: boolean; buscando: boolean; pedir: () => void } {
+  const { currentOrg } = useOrg();
+  const orgId = currentOrg.id;
+  const qc = useQueryClient();
+  const vis = useVisibilidade();
+  const chave = chaveAlcance(orgId, vis.veTodos || vis.veEquipe ? null : vis.uid ?? '');
+  const a = useAlcance(chave);
+  const naoSeAplica = !WA_REAL || ehCelular();
+  const pedir = useCallback(() => {
+    if (naoSeAplica) return;
+    if (pedirInteira(chave)) void qc.invalidateQueries({ queryKey: ['wa-conversas', orgId] });
+  }, [naoSeAplica, chave, qc, orgId]);
+  useEffect(() => { if (sempre) pedir(); }, [sempre, pedir]);
+  return { inteira: naoSeAplica || a.tudoEm > 0, buscando: !naoSeAplica && a.querTudo && !a.tudoEm, pedir };
+}
+
 /* ===================== Hooks ===================== */
 export function useWaConversations() {
   const { currentOrg } = useOrg();
@@ -737,6 +783,10 @@ export function useWaConversations() {
         // etapa e a IA só delas — uma consulta, segundos. Conversas mais antigas chegam pelo realtime quando
         // o cliente escreve (busca-alvo) ou pelo deep-link; a aba Arquivadas fica vazia no celular.
         const cel = ehCelular();
+        // LISTA LEVE (21/12): no computador, só as RECENTES; a carteira inteira quando alguém pediu (alcanceLista.ts)
+        const chaveAlc = chaveAlcance(orgId, escopoLista(orgId));
+        const inteira = !cel && cargaInteira(lerAlcance(chaveAlc), Date.now(), qc.getQueryData(['wa-conversas', orgId]) === undefined);
+        const corteMs = Date.now() - JANELA_RECENTES_MS;
         // 14/12: na partida a frio do computador os satélites COMPLETOS (todas as oportunidades e sessões de IA da
         // org, várias páginas) só partem DEPOIS que a etapa 0 pintou a lista — antes disputavam a internet com ela
         // e a tela ficava no "Carregando" bem mais tempo (com internet fraca, dezenas de segundos).
@@ -751,7 +801,7 @@ export function useWaConversations() {
           etapasPromise.catch(() => undefined);
           iaPromise.catch(() => undefined);
         };
-        if (!cel && !primeiraCarga) dispararSatelites();
+        if (inteira && !primeiraCarga) dispararSatelites();
         // Select e embeds (só a última mensagem real + a última de qualquer tipo, não mais as 10
         // últimas): ver SELECT_CONVERSAS / consultaListaConversas — fonte única, também da busca-alvo.
         // PAGINAÇÃO (18/09): sem paginar, o PostgREST corta em 1000 linhas (db-max-rows) — com 2,6k+
@@ -767,12 +817,13 @@ export function useWaConversations() {
         // pesar no banco no pico (a query mais pesada do sistema — ver o comentário do refetch).
         const primeira = qc.getQueryData(['wa-conversas', orgId]) === undefined;
         if (primeira) publicarProgresso(PROGRESSO_WA, { feitas: 0, total: 16, itens: 0 });
-        const faixas = (arquivadas: 'sem' | 'so' | 'todas', simultaneas: number, progresso: boolean) => buscarKeysetEmFaixas<DbConv>(
+        const faixas = (arquivadas: 'sem' | 'so' | 'todas' | 'recentes', simultaneas: number, progresso: boolean) => buscarKeysetEmFaixas<DbConv>(
           (faixa, cursor, tam, sig) => {
             let q = consultaListaConversas(orgId)
               .order('id', { ascending: false })
               .limit(tam);
             if (arquivadas === 'sem') q = q.is('arquivada_em', null);
+            else if (arquivadas === 'recentes') q = q.is('arquivada_em', null).or(filtroRecentes(corteMs));
             else if (arquivadas === 'so') q = q.not('arquivada_em', 'is', null);
             if (faixa.de) q = q.gte('id', faixa.de);
             if (faixa.ate) q = q.lt('id', faixa.ate);
@@ -795,6 +846,16 @@ export function useWaConversations() {
         let linhas: DbConv[];
         let etapas: Awaited<typeof etapasPromise>;
         let iaEstados: Awaited<typeof iaPromise>;
+        /** só as recentes, com a etapa e a IA só delas */
+        const lerRecentes = async (simultaneas: number, progresso: boolean) => {
+          linhas = await faixas('recentes', simultaneas, progresso);
+          linhas.push(...await conversasParaEuLigar(orgId, linhas.map((c) => c.id), signal));
+          const contatos = [...new Set(linhas.map((c) => c.contatos?.id).filter((x): x is string => !!x))];
+          [etapas, iaEstados] = await Promise.all(contatos.length > TETO_LOTES
+            ? [etapasPorContato(orgId, signal), iaSessoesPorConversa(orgId, signal)]
+            : [etapasDosContatos(orgId, contatos, signal), iaDasConversas(orgId, linhas.map((c) => c.id), signal)]);
+        };
+        linhas = []; etapas = new Map(); iaEstados = new Map();
         if (cel) {
           if (primeira) publicarProgresso(PROGRESSO_WA, { feitas: 0, total: 1, itens: 0 });
           let q = consultaListaConversas(orgId)
@@ -838,6 +899,8 @@ export function useWaConversations() {
           } catch (e) {
             if (ehAbortado(e)) throw e;
           }
+          if (!inteira) await lerRecentes(4, true);
+          else {
           dispararSatelites();   // 14/12: a lista já está na tela; agora sim o resto
           // ABERTURA EM DUAS ETAPAS (dono 27/11: "faz a abertura mais rápida"): na CAF, 31% das conversas
           // estão ARQUIVADAS (2.431 de 6.770) e ninguém precisa delas para começar a atender. Partida a
@@ -855,8 +918,12 @@ export function useWaConversations() {
           qc.setQueryData<WaContact[]>(['wa-conversas', orgId], soAtivas);
           const arquivadas = await faixas('so', 2, false);
           linhas = [...ativas, ...arquivadas];
+          }
+        } else if (!inteira) {
+          await lerRecentes(2, false);
         } else {
-          linhas = await faixas('todas', 2, false);
+          // pedida agora (alguém está esperando a aba abrir): 4 por vez; conferência de fundo: 2
+          linhas = await faixas('todas', lerAlcance(chaveAlc).tudoEm ? 2 : 4, false);
           linhas.push(...await conversasParaEuLigar(orgId, linhas.map((c) => c.id), signal));
           etapas = await etapasPromise;
           iaEstados = await iaPromise;
@@ -867,7 +934,9 @@ export function useWaConversations() {
         // cache do que aqui — o item fica com a versão do cache e ganha uma busca-alvo nova; conversa
         // que chegou por busca-alvo e ainda não está nesta carga não some.
         const atual = qc.getQueryData<WaContact[]>(['wa-conversas', orgId]);
-        const { lista: arr, tocados } = pousarCargaCompleta(atual, carga, rt.carimbos, marco);
+        const { lista: pousada, tocados } = pousarCargaCompleta(atual, carga, rt.carimbos, marco);
+        const arr = cel || inteira ? pousada : manterAntigas(atual, pousada, corteMs);
+        if (inteira) marcarInteira(chaveAlc);
         if (atual && !primeira) {
           // métrica do caminho incremental: o que os patches/buscas-alvo deixaram de refletir
           // (na partida a frio o cache é só a 1ª etapa — as arquivadas "faltando" não são divergência)
