@@ -11,7 +11,7 @@ import { BalaoAllana } from '../components/MascoteAllana';
 import { CampoAllana, ConversaAllana, usePerguntasAllana } from './AllanaPerguntas';
 import { AllanaPassagem, AllanaSaldoAviso } from './AllanaPassagem';
 import {
-  haQuanto, lerResumo, ordenarNovos, paraAgora, resumoEquipe, ROTULO_ETIQUETA, tomEspera, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useAvisoVisto, useAvisoSaldo, useAvisoSaldoVisto, useBaixaLigacao, type AvisoAllana, type Baixa,
+  ehAlerta, haQuanto, lerResumo, ordenarNovos, paraAgora, TITULO_ALERTA, resumoEquipe, ROTULO_ETIQUETA, tomEspera, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useAvisoVisto, useAvisoSaldo, useAvisoSaldoVisto, useBaixaLigacao, type AvisoAllana, type Baixa,
 } from '@/data/allanaDia';
 
 type Aba = 'novos' | 'ligacoes' | 'visitas' | 'esperando';
@@ -125,13 +125,14 @@ export function AllanaDoDia({ aberto, setAberto, aoContar }: { aberto: boolean; 
   const dar = (id: string, status: Baixa) => baixa.mutate({ id, status });
 
   const linhaCliente = (c: { conversa_id: string; cliente: string; resumo: string | null; desde: string }, ao: () => void, novo = false, falha = false) => {
-    const et = falha || (c as { tipo?: string }).tipo === 'respondeu' ? [] : lerResumo(c.resumo).etiquetas;
+    const tipo = (c as { tipo?: string }).tipo;
+    const et = falha || tipo === 'respondeu' || ehAlerta(tipo) ? [] : lerResumo(c.resumo).etiquetas;
     return (
       <li key={c.conversa_id}>
         <button type="button" className="cp-lin" onClick={ao}>
           <span className="cp-lin-topo">{novo && <i className="cp-lin-novo" aria-label="Novo" />}<b>{c.cliente}</b><small data-espera={tomEspera(c.desde, agora)}>{haQuanto(c.desde, agora)}</small></span>
           {et.length > 0 && <span className="cp-lin-et">{et.map((x) => <em key={x} data-et={x}>{ROTULO_ETIQUETA[x]}</em>)}</span>}
-          {(c.resumo || falha) && <span className="cp-lin-txt">{falha ? `A Allana não conseguiu continuar. ${c.resumo ?? ''}` : (c as { tipo?: string }).tipo === 'respondeu' ? `Respondeu: ${c.resumo}` : c.resumo}</span>}
+          {(c.resumo || falha) && <span className="cp-lin-txt">{falha ? `A Allana não conseguiu continuar. ${c.resumo ?? ''}` : tipo === 'respondeu' ? `Respondeu: ${c.resumo}` : ehAlerta(tipo) ? `${TITULO_ALERTA[tipo]}: ${c.resumo}` : c.resumo}</span>}
         </button>
       </li>
     );

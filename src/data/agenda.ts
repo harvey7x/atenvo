@@ -183,6 +183,8 @@ export function useSalvarReuniao() {
       const { data, error } = await q;
       // 16/12: 15 minutos entre uma ligação e outra do mesmo atendente (o servidor confere e diz o próximo livre)
       if (error?.message === 'horario_ocupado') throw new Error(`Já tem uma ligação a menos de 15 minutos desse horário. O próximo livre é ${error.details}.`);
+      // (22/12) feriado, recesso ou fim de semana: o banco recusa e diz o dia
+      if (error?.message === 'dia_fechado') throw new Error(`Nesse dia${error.details ? ` (${error.details})` : ''} não tem atendimento. Escolha outro dia.`);
       if (error) throw new Error(/row-level|permission/i.test(error.message) ? 'Você não pode marcar nesta conversa.' : 'Não deu para salvar agora. Tente de novo.');
       return (data as { id: string }).id;
     },

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BotaoPrimario, BotaoSec, CardVidro, EstadoErro, EstadoVazio, ModalV2 } from '../../components';
 import {
-  FILTRO_VAZIO, INTERVALOS, RITMO_PADRAO, previaTexto, useCancelarDisparo, useCriarDisparo, useDisparos, useEstimativaDisparo, useNumerosDisparo,
+  FILTRO_VAZIO, INTERVALOS, JANELA_MAX, JANELA_MIN, RITMO_PADRAO, previaTexto, useCancelarDisparo, useCriarDisparo, useDisparos, useEstimativaDisparo, useNumerosDisparo,
   usePreviaDisparo, validarDisparo, type Disparo, type FiltroDisparo, type MensagemDisparo, type RitmoDisparo,
 } from '@/data/disparos';
 import { usePessoasEEtapas } from '@/data/avisosEquipe';
@@ -115,13 +115,13 @@ function JanelaDisparo({ aoFechar, aoAvisar }: { aoFechar: () => void; aoAvisar:
   const inicioIso = quandoComeca === 'depois' && inicio ? new Date(inicio).toISOString() : null;
   const est = useEstimativaDisparo(total, r, inicioIso);
   const numero = numeros.find((n) => n.id === canal);
-  const intervalo = INTERVALOS.find((i) => i.min === r.intervalo_min_s && i.max === r.intervalo_max_s)?.valor ?? '90-180';
+  const intervalo = INTERVALOS.find((i) => i.min === r.intervalo_min_s && i.max === r.intervalo_max_s)?.valor ?? '180-300';
   const tog = <T,>(l: T[], x: T) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
   const setFiltro = (p: Partial<FiltroDisparo>) => { setF((x) => ({ ...x, ...p })); setConfirmo(false); setErro(''); };
   const etapas = pe?.etapas ?? []; const pessoas = pe?.pessoas ?? [];
 
   const ir = async () => {
-    const e = validarDisparo({ nome, canalId: canal || null, mensagem: m, total }); if (e) { setErro(e); return; }
+    const e = validarDisparo({ nome, canalId: canal || null, mensagem: m, total, ritmo: r }); if (e) { setErro(e); return; }
     if (numero && !numero.pronto) { setErro(`Esse número está ${numero.motivo}.`); return; }
     if (!confirmo) { setErro('Marque a confirmação antes de criar.'); return; }
     try {
@@ -210,8 +210,8 @@ function JanelaDisparo({ aoFechar, aoAvisar }: { aoFechar: () => void; aoAvisar:
             <div className="frm-dias">{DIAS_SEMANA.map((d) => <button key={d.n} type="button" aria-pressed={r.dias.includes(d.n)} className={'frm-dia' + (r.dias.includes(d.n) ? ' on' : '')} onClick={() => { setR({ ...r, dias: tog(r.dias, d.n).sort() }); setConfirmo(false); }}>{d.r}</button>)}</div>
           </div>
           <div className="frm-tres">
-            <label className="pn-us-campo"><span>Das</span><input className="inp" type="time" value={r.janela_inicio} onChange={(e) => { setR({ ...r, janela_inicio: e.target.value }); setConfirmo(false); }} /></label>
-            <label className="pn-us-campo"><span>Até</span><input className="inp" type="time" value={r.janela_fim} onChange={(e) => { setR({ ...r, janela_fim: e.target.value }); setConfirmo(false); }} /></label>
+            <label className="pn-us-campo"><span>Das</span><input className="inp" type="time" min={JANELA_MIN} max={JANELA_MAX} value={r.janela_inicio} onChange={(e) => { setR({ ...r, janela_inicio: e.target.value }); setConfirmo(false); }} /></label>
+            <label className="pn-us-campo"><span>Até</span><input className="inp" type="time" min={JANELA_MIN} max={JANELA_MAX} value={r.janela_fim} onChange={(e) => { setR({ ...r, janela_fim: e.target.value }); setConfirmo(false); }} /></label>
             <label className="pn-us-campo"><span>No máximo por dia</span>
               <select className="inp" value={String(r.max_por_dia)} onChange={(e) => { setR({ ...r, max_por_dia: Number(e.target.value) }); setConfirmo(false); }}>
                 {[30, 50, 80, 100, 150, 200, 300].map((n) => <option key={n} value={n}>{n}</option>)}

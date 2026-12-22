@@ -21,12 +21,14 @@ export interface Disparo {
 }
 export interface NumeroDisparo { id: string; nome: string; numero: string | null; pronto: boolean; motivo: string | null }
 
-export const RITMO_PADRAO: RitmoDisparo = { intervalo_min_s: 90, intervalo_max_s: 180, janela_inicio: '08:00', janela_fim: '20:00', dias: [1, 2, 3, 4, 5, 6], max_por_dia: 150 };
+export const RITMO_PADRAO: RitmoDisparo = { intervalo_min_s: 180, intervalo_max_s: 300, janela_inicio: '08:00', janela_fim: '20:00', dias: [1, 2, 3, 4, 5, 6], max_por_dia: 150 };
 export const FILTRO_VAZIO: FiltroDisparo = { etapas: [], etiquetas: [], responsaveis: [], semResponsavel: false, todos: false, semConversaDias: null };
+/** (22/12, itens dos 52) no mínimo 3 min entre uma mensagem e outra (20 por hora em cada número), das 8h às 20h: o banco recusa menos que isso */
+export const INTERVALO_MIN_S = 180;
+export const JANELA_MIN = '08:00';
+export const JANELA_MAX = '20:00';
 export const INTERVALOS = [
-  { valor: '60-120', rotulo: '1 a 2 min (mais rápido)', min: 60, max: 120 },
-  { valor: '90-180', rotulo: '1 min e meio a 3 min (recomendado)', min: 90, max: 180 },
-  { valor: '180-300', rotulo: '3 a 5 min (mais seguro)', min: 180, max: 300 },
+  { valor: '180-300', rotulo: '3 a 5 min (recomendado)', min: 180, max: 300 },
   { valor: '300-600', rotulo: '5 a 10 min (número novo)', min: 300, max: 600 },
 ];
 
@@ -36,7 +38,10 @@ export function previaTexto(t: string, nome = 'Maria Aparecida Souza'): string {
   const p = primeiro ? primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase() : 'tudo bem';
   return t.split('{{nome}}').join(p).split('{{nome_completo}}').join(nome);
 }
-export function validarDisparo(d: { nome: string; canalId: string | null; mensagem: MensagemDisparo; total: number }): string | null {
+export function validarDisparo(d: { nome: string; canalId: string | null; mensagem: MensagemDisparo; total: number; ritmo?: RitmoDisparo }): string | null {
+  if (d.ritmo && d.ritmo.intervalo_min_s < INTERVALO_MIN_S) return 'O intervalo mínimo é de 3 minutos entre uma mensagem e outra.';
+  if (d.ritmo && (d.ritmo.janela_inicio < JANELA_MIN || d.ritmo.janela_fim > JANELA_MAX)) return 'Os disparos só saem das 8h às 20h.';
+  if (d.ritmo && d.ritmo.janela_inicio >= d.ritmo.janela_fim) return 'O horário de início precisa ser antes do fim.';
   if (!d.nome.trim()) return 'Dê um nome ao disparo (só a equipe vê).';
   if (d.nome.trim().length > 80) return 'O nome vai até 80 letras.';
   if (d.total === 0) return 'Ninguém entra com esse filtro.';

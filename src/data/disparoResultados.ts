@@ -90,3 +90,30 @@ export function useDisparos(dias: number) {
     },
   });
 }
+
+/* ENTREGA (22/12, itens dos 52): se a mensagem do disparo chegou mesmo no celular do cliente. "Um risco" = saiu do número,
+   mas passadas 2 h ainda não chegou (o WhatsApp do cliente só mostra um risquinho): número bloqueado ou cliente sem WhatsApp.
+   Sai da função do banco disparo_entrega (só o administrador). */
+export interface EntregaDisparo { numero: string; disparo: string; clientes: number; chegaram: number; umRisco: number; falharam: number; pctUmRisco: number | null }
+export function useEntregaDisparos(org: string | undefined, dias: number, ligado: boolean) {
+  return useQuery({
+    queryKey: ['disparo-entrega', org, dias],
+    enabled: ligado && !!org,
+    staleTime: 60_000,
+    refetchInterval: 300_000,
+    placeholderData: (anterior) => anterior,
+    retry: false,
+    queryFn: async (): Promise<EntregaDisparo[]> => {
+      if (!WA_REAL) return [
+        { numero: 'ANTONIO 2.0', disparo: 'margem-natal', clientes: 420, chegaram: 371, umRisco: 38, falharam: 11, pctUmRisco: 9 },
+        { numero: 'DIEGO', disparo: 'margem-natal', clientes: 380, chegaram: 362, umRisco: 12, falharam: 6, pctUmRisco: 3.2 },
+      ];
+      const { data, error } = await supabase!.rpc('disparo_entrega', { p_org: org, p_dias: dias });
+      if (error) throw new Error(/sem_acesso/.test(error.message) ? 'sem_acesso' : error.message);
+      return ((data ?? []) as Cru[]).map((r) => ({
+        numero: String(r.numero ?? 'Sem número'), disparo: String(r.disparo ?? ''), clientes: num(r.clientes), chegaram: num(r.chegaram),
+        umRisco: num(r.um_risco), falharam: num(r.falharam), pctUmRisco: r.pct_um_risco == null ? null : num(r.pct_um_risco),
+      }));
+    },
+  });
+}

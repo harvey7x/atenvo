@@ -23,6 +23,8 @@ import {
 } from './allanaUi';
 import { ResumoDisparos } from './DisparosAllana';
 import { FluxoKanban } from './FluxoKanbanAllana';
+import { useOrg } from '@/context/OrgContext';
+import { useParadosCredito, type ParadoCredito } from '@/data/allanaDia';
 
 /* ---------------------------------------------------------------- contas da tela */
 /** o gasto dos dias de `de` a `ate` pelo extrato; null quando o intervalo começa antes da série (antes da Allana ou além
@@ -93,8 +95,37 @@ const definicoes = (inicio: string): [string, string][] => [
   ['Período anterior', `o mesmo número de dias logo antes do período escolhido; quando o período inclui hoje, o anterior vai só até a mesma hora. Se a Allana ainda não existia nele, não há comparação.${inicio ? ` A Allana começou em ${diaCurto(inicio)}.` : ''}`],
 ];
 
+const COL_PAR = 'minmax(170px, 1.6fr) minmax(110px, 1fr) 120px 130px minmax(120px, 1fr) 110px';
+const quandoParou = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+/** (22/12) quem ficou esperando porque o crédito da Allana acabou: só aparece quando tem alguém */
+function ParadosCredito({ lista, abrir }: { lista: ParadoCredito[]; abrir: (id: string) => void }) {
+  return (
+    <Cartao semPad titulo={`Parados por falta de crédito (${fmt(lista.length)})`} dica="O crédito da Allana acabou e estes clientes ficaram sem resposta. Ela volta sozinha depois da recarga; quem tem visita ou ligação hoje, vale chamar antes.">
+      <div className="al-tab-rolar" style={{ marginTop: 8 }}>
+        <div className="al-tab" role="table" aria-label="Parados por falta de crédito">
+          <div className="al-tl al-tcab" role="row" style={{ gridTemplateColumns: COL_PAR }}>
+            <span role="columnheader">Cliente</span><span role="columnheader">Atendente</span><span role="columnheader">Parado desde</span>
+            <span role="columnheader">Recebeu o aviso</span><span role="columnheader">Combinado hoje</span><span role="columnheader">Conversa</span>
+          </div>
+          {lista.map((p) => (
+            <div key={p.conversa_id} className="al-tl" role="row" style={{ gridTemplateColumns: COL_PAR }}>
+              <span role="cell" className="al-t-forte">{p.cliente}</span>
+              <span role="cell" className="al-t-mudo">{p.atendente ?? 'Sem atendente'}</span>
+              <span role="cell" className="al-num">{quandoParou(p.parado_desde)}</span>
+              <span role="cell">{p.avisado ? <Selo tom="info">Sim</Selo> : <Selo tom="alerta">Não</Selo>}</span>
+              <span role="cell">{p.combinado_hoje ? <Selo tom="ruim">{p.combinado_hoje}</Selo> : <span className="al-t-mudo">—</span>}</span>
+              <span role="cell"><button type="button" className="al-btn" onClick={() => abrir(p.conversa_id)}>Abrir</button></span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Cartao>
+  );
+}
+
 export default function PainelAllana() {
   const nav = useNavigate();
+  const parados = useParadosCredito(useOrg().currentOrg?.id).data ?? [];
   const per = usePeriodoAllana();
   const q = useResultadosAllana(per.de, per.ate);
   const qc = useCustoPeriodoAllana(per.de, per.ate);
@@ -207,6 +238,8 @@ export default function PainelAllana() {
             : <Vazio icone="calendario" texto="Escolha 7 dias, 30 dias ou outras datas para ver as barras dia a dia." />}
         </div>
       </Cartao>
+
+      {parados.length > 0 && <ParadosCredito lista={parados} abrir={(id) => nav(`/whatsapp?conversa=${encodeURIComponent(id)}`)} />}
 
       {/* ---- os números principais ---- */}
       <div className="al-grade al-g3">

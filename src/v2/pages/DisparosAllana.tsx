@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOrg } from '@/context/OrgContext';
-import { tempoAte, useDisparos, type Disparo, type Respondente, type Situacao } from '@/data/disparoResultados';
+import { tempoAte, useDisparos, useEntregaDisparos, type Disparo, type EntregaDisparo, type Respondente, type Situacao } from '@/data/disparoResultados';
 import { diaCurto, fmt, fmtPct, pct } from '@/data/painelAllana';
 import { BarrasDia, Cabecalho, Cartao, Carregando, Erro, Funil, Icone, Kpi, Seg, Selo, Vazio, type TomSelo } from './allanaUi';
 
@@ -167,11 +167,47 @@ function Detalhe({ d, respondentes }: { d: Disparo; respondentes: Respondente[] 
   );
 }
 
+const COL_ENT = 'minmax(140px, 1.3fr) minmax(130px, 1.3fr) 90px 90px 100px 90px minmax(110px, 1fr)';
+/** (22/12) a mensagem chegou mesmo? Por número e disparo; "um risco" alto = número bloqueado ou cliente sem WhatsApp */
+function EntregaPorNumero({ linhas, sel }: { linhas: EntregaDisparo[]; sel: string }) {
+  const max = Math.max(1, ...linhas.map((l) => l.pctUmRisco ?? 0));
+  return (
+    <Cartao semPad titulo="Chegou no celular do cliente?" dica="Um risco = a mensagem saiu do número, mas depois de 2 horas ainda não chegou. Muito disso indica número bloqueado.">
+      {!linhas.length ? <Vazio texto="Sem envios neste período." /> : (
+        <div className="al-tab-rolar" style={{ marginTop: 8 }}>
+          <div className="al-tab" role="table" aria-label="Entrega por número">
+            <div className="al-tl al-tcab" role="row" style={{ gridTemplateColumns: COL_ENT }}>
+              <span role="columnheader">Número</span><span role="columnheader">Disparo</span><span role="columnheader">Enviadas</span><span role="columnheader">Chegaram</span>
+              <span role="columnheader">Um risco</span><span role="columnheader">Falharam</span><span role="columnheader">% com um risco</span>
+            </div>
+            {linhas.map((l) => {
+              const p = l.pctUmRisco ?? 0;
+              return (
+                <div key={`${l.numero}|${l.disparo}`} className="al-tl" role="row" style={{ gridTemplateColumns: COL_ENT, ...(l.disparo === sel ? { background: 'var(--al-sel, transparent)' } : {}) }}>
+                  <span role="cell" className="al-t-forte">{l.numero}</span>
+                  <span role="cell" className="al-t-mudo">{l.disparo || '—'}</span>
+                  <span role="cell" className="al-num">{fmt(l.clientes)}</span>
+                  <span role="cell" className="al-num">{fmt(l.chegaram)}</span>
+                  <span role="cell" className="al-num">{l.umRisco ? <Selo tom={p >= 10 ? 'ruim' : 'alerta'}>{fmt(l.umRisco)}</Selo> : '0'}</span>
+                  <span role="cell" className="al-num">{fmt(l.falharam)}</span>
+                  <span role="cell" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="al-hbar" style={{ flex: 1 }}><i style={{ width: `${(p / max) * 100}%` }} /></span><span className="al-num al-t-mudo" style={{ fontSize: 11.5, width: 40, textAlign: 'right' }}>{l.pctUmRisco == null ? '—' : `${String(p).replace('.', ',')}%`}</span></span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </Cartao>
+  );
+}
+
 export default function DisparosAllana() {
   const nav = useNavigate();
   const admin = useOrg().currentOrg?.role !== 'gestor';
   const [dias, setDias] = useState<'7' | '30' | '90'>('30');
   const q = useDisparos(Number(dias));
+  const org = useOrg().currentOrg?.id;
+  const ent = useEntregaDisparos(org, Number(dias), admin);
   const [escolhido, setEscolhido] = useState('');
   const dados = q.data;
   const ds = useMemo(() => dados?.disparos ?? [], [dados]);
@@ -204,6 +240,7 @@ export default function DisparosAllana() {
         <>
           <ListaDisparos ds={ds} sel={sel?.disparo ?? ''} aoEscolher={setEscolhido} />
           {sel && <Detalhe key={sel.disparo} d={sel} respondentes={dados.respondentes.filter((r) => r.disparo === sel.disparo)} />}
+          {admin && ent.data && <EntregaPorNumero linhas={ent.data} sel={sel?.disparo ?? ''} />}
         </>
       )}
     </div>

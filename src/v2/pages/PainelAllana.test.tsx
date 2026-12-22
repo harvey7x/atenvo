@@ -22,6 +22,11 @@ vi.mock('@/data/allanaCustos', async (importOriginal) => ({
   useCustoPeriodoAllana: () => pronto(CUSTO),
   useConversaPrevia: () => pronto(undefined),
 }));
+vi.mock('@/context/OrgContext', () => ({ useOrg: () => ({ currentOrg: { id: 'org-teste', role: 'admin' } }) }));
+vi.mock('@/data/allanaDia', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/data/allanaDia')>()),
+  useParadosCredito: () => ({ data: [] }),
+}));
 vi.mock('@/data/disparoResultados', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../data/disparoResultados')>()),
   useDisparos: () => pronto({ agora: '2026-12-18T12:00:00Z', disparos: [], respondentes: [] }),

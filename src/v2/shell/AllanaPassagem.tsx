@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 
 const SOME_MS = 9_000;
-import type { AvisoAllana, AvisoSaldo } from '@/data/allanaDia';
+import { ehAlerta, TITULO_ALERTA, type AvisoAllana, type AvisoSaldo } from '@/data/allanaDia';
 
 const CHAVE = 'atenvo.allana.avisos.fechados';
 const ler = (): string[] => { try { const v = JSON.parse(localStorage.getItem(CHAVE) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -32,7 +32,9 @@ export function AllanaPassagem({ avisos, abrirCliente, abrirLista }: { avisos: A
   return (
     <div className="cp-novo" role="status">
       <button type="button" className="cp-novo-abre" onClick={() => (novos.length === 1 ? abrirCliente(ultimo) : abrirLista())}>
-        {novos.length === 1 && ultimo.tipo === 'respondeu'
+        {novos.length === 1 && ehAlerta(ultimo.tipo)
+          ? <><b>{TITULO_ALERTA[ultimo.tipo]}: {ultimo.cliente}</b><small>{ultimo.resumo || 'Toque para abrir a conversa'}</small></>
+          : novos.length === 1 && ultimo.tipo === 'respondeu'
           ? <><b>{ultimo.cliente} respondeu</b><small>{ultimo.resumo || 'Toque para abrir a conversa'}</small></>
           : <><b>{novos.length === 1 ? 'Cliente novo' : `${novos.length} avisos novos`}</b>
               <small>{novos.length === 1 ? ultimo.cliente : `O último: ${ultimo.cliente}${ultimo.tipo === 'respondeu' ? ' respondeu' : ''}`}</small></>}

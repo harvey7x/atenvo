@@ -228,6 +228,7 @@ const ERRO: Record<string, string> = {
   sem_permissao: 'Só quem ficou com esta ligação (ou o administrador) pode marcar o resultado.',
   ja_registrada: 'Outra pessoa já marcou o resultado desta ligação.', cancelada: 'Esta ligação foi cancelada.',
   ja_tem_outra: 'Este cliente já tem outra ligação marcada.',
+  dia_fechado: 'Nesse dia não tem atendimento. Escolha outro dia.', fora_do_horario: 'As ligações são das 9h às 17h. Escolha outro horário.',
 };
 export function useResultadoLigacao() {
   const qc = useQueryClient();

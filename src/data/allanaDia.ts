@@ -151,7 +151,11 @@ export async function novaConversaAllana(org: string): Promise<void> {
 /* ---------- a Allana passou um cliente para você (dono 16/12): uma notificação pequena no ícone, sem voz ---------- */
 
 /** 'respondeu' (22/12): o cliente que a pessoa pediu para a Allana vigiar escreveu */
-export interface AvisoAllana { id: string; conversa_id: string; cliente: string; tipo: 'passou' | 'falha' | 'respondeu'; resumo: string | null; criado_em: string }
+export interface AvisoAllana { id: string; conversa_id: string; cliente: string; tipo: 'passou' | 'falha' | 'respondeu' | TipoAlerta; resumo: string | null; criado_em: string }
+/** (22/12) alertas que a Allana manda pela ponte: pedem atenção do atendente na conversa */
+export type TipoAlerta = 'urgente' | 'visita_sem_agenda' | 'robo';
+export const TITULO_ALERTA: Record<TipoAlerta, string> = { urgente: 'Urgente', visita_sem_agenda: 'Visita fora da agenda', robo: 'Robô de outra empresa' };
+export const ehAlerta = (t: string | undefined): t is TipoAlerta => t === 'urgente' || t === 'visita_sem_agenda' || t === 'robo';
 let demoAvisos: AvisoAllana[] | null = null;
 const avisosDemo = () => (demoAvisos ??= [
   { id: 'a1', conversa_id: 'c5', cliente: 'Terezinha Alves', tipo: 'passou', criado_em: new Date(Date.now() - 60_000).toISOString(), resumo: 'Terezinha, de Canoas, recebe aposentadoria do INSS e tem empréstimo na Crefisa. Mandou identidade, conta de luz e a senha do gov.br. Pode receber a ligação a qualquer hora.' },
@@ -267,4 +271,24 @@ export function resumoEquipe(d: DiaAllana, agora: number): LinhaEquipe[] {
   for (const p of d.presenciais) de(p.atendente);
   for (const p of d.respondidos ?? []) de(p.atendente);
   return [...m.values()].sort((a, b) => b.novos - a.novos || b.atrasadas - a.atrasadas || b.esperando - a.esperando || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/* PARADOS POR FALTA DE CRÉDITO (22/12, itens dos 52): quando a parte da Allana na Anthropic zera, ela só manda "instabilidade" e os clientes
+   ficam esperando. A função do banco allana_parados_credito lista quem está nessa situação (o administrador vê todos; o atendente, os dele),
+   se o cliente já recebeu o aviso e se tem visita ou ligação combinada para hoje. */
+export interface ParadoCredito { conversa_id: string; cliente: string; atendente: string | null; parado_desde: string | null; avisado: boolean; combinado_hoje: string | null }
+export function useParadosCredito(org: string | undefined) {
+  return useQuery({
+    queryKey: ['allana-parados-credito', org],
+    enabled: !!org,
+    staleTime: 60_000,
+    refetchInterval: 180_000,
+    retry: false,
+    queryFn: async (): Promise<ParadoCredito[]> => {
+      if (!supabase) return [];
+      const { data, error } = await supabase.rpc('allana_parados_credito', { p_org: org });
+      if (error) { if (/sem_acesso/.test(error.message)) return []; throw new Error(error.message); }
+      return ((data ?? []) as ParadoCredito[]).map((r) => ({ ...r, cliente: r.cliente || 'Cliente', avisado: !!r.avisado }));
+    },
+  });
 }
