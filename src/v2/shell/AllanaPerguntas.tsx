@@ -2,12 +2,13 @@
    por isso o limite por dia (a função devolve quantas restam). A conversa fica só nesta tela e no servidor por 30 min. */
 import { useEffect, useRef, useState } from 'react';
 import { useOrg } from '@/context/OrgContext';
-import { perguntarAllana, novaConversaAllana } from '@/data/allanaDia';
+import { perguntarAllana, novaConversaAllana, type RespostaPreparada } from '@/data/allanaDia';
+import { useSendWaMessage } from '@/data/whatsapp';
 import { useAuth } from '@/context/AuthContext';
 import { vozLiberadaPara } from '../components/AssistenteBalao';
 import { Texto } from './BalaoAllanaCanto';
 
-export type FalaAllana = { de: 'eu' | 'allana'; texto: string; botoes?: { rotulo: string; conversa: string }[] };
+export type FalaAllana = { de: 'eu' | 'allana'; texto: string; botoes?: { rotulo: string; conversa: string }[]; confirmar?: RespostaPreparada[] };
 /** [o que aparece no botão, o que é perguntado]: curtas, para caberem as duas na linha */
 const SUGESTOES = [['Quem ligar hoje?', 'Quem eu tenho que ligar hoje?'], ['Quantos fechei no mês?', 'Quantos eu fechei neste mês?']];
 
@@ -26,7 +27,7 @@ export function usePerguntasAllana() {
     try {
       const r = await perguntarAllana(currentOrg.id, texto, voz);
       if (minha !== vez.current) return;
-      setFalas((f) => [...f, { de: 'allana', texto: r.texto, botoes: r.botoes }]);
+      setFalas((f) => [...f, { de: 'allana', texto: r.texto, botoes: r.botoes, confirmar: r.confirmar }]);
       if (typeof r.restam === 'number') setRestam(r.restam);
     } catch {
       if (minha === vez.current) setFalas((f) => [...f, { de: 'allana', texto: 'Não consegui responder agora. Tente de novo em instantes.' }]);
@@ -34,6 +35,40 @@ export function usePerguntasAllana() {
   };
   const limpar = () => { vez.current++; setFalas([]); setPensando(false); if (currentOrg?.id) void novaConversaAllana(currentOrg.id); };
   return { falas, pensando, restam, perguntar, limpar };
+}
+
+/* (22/12, dono: "responder cliente" por voz) a Allana PREPARA a mensagem; nada sai sem o toque em Enviar.
+   O envio é o mesmo da tela de conversas (assinatura, número e travas do servidor iguais), em nome de quem tocou. */
+function CartaoResposta({ c, abrir }: { c: RespostaPreparada; abrir: (conversa: string) => void }) {
+  const enviar = useSendWaMessage();
+  const [texto, setTexto] = useState(c.mensagem);
+  const [estado, setEstado] = useState<'pronta' | 'enviada' | 'cancelada' | 'erro'>('pronta');
+  const [erro, setErro] = useState('');
+  const mandar = () => {
+    if (!texto.trim() || enviar.isPending) return;
+    enviar.mutate({ conversaId: c.conversa_id, text: texto.trim() }, {
+      onSuccess: () => setEstado('enviada'),
+      onError: (e) => { setEstado('erro'); setErro(String((e as Error)?.message ?? 'Não foi possível enviar.')); },
+    });
+  };
+  return (
+    <div className="cp-allana-resp" data-estado={estado}>
+      <span className="cp-allana-resp-topo"><b>Para {c.cliente}</b>
+        <button type="button" className="cp-allana-resp-abrir" onClick={() => abrir(c.conversa_id)}>Abrir conversa</button></span>
+      {estado === 'pronta' || estado === 'erro'
+        ? <textarea value={texto} maxLength={600} rows={3} onChange={(e) => setTexto(e.target.value)} aria-label={`Mensagem para ${c.cliente}`} />
+        : <p>{texto}</p>}
+      {estado === 'erro' && <small className="cp-allana-resp-erro">{erro}</small>}
+      {(estado === 'pronta' || estado === 'erro') && (
+        <span className="cp-allana-resp-acoes">
+          <button type="button" onClick={() => setEstado('cancelada')} disabled={enviar.isPending}>Cancelar</button>
+          <button type="button" className="cp-allana-resp-enviar" onClick={mandar} disabled={!texto.trim() || enviar.isPending}>{enviar.isPending ? 'Enviando…' : 'Enviar'}</button>
+        </span>
+      )}
+      {estado === 'enviada' && <small className="cp-allana-resp-ok">Enviada</small>}
+      {estado === 'cancelada' && <small className="cp-allana-resp-fim">Não enviada</small>}
+    </div>
+  );
 }
 
 export function ConversaAllana({ p, abrir }: { p: ReturnType<typeof usePerguntasAllana>; abrir: (conversa: string) => void }) {
@@ -44,6 +79,7 @@ export function ConversaAllana({ p, abrir }: { p: ReturnType<typeof usePerguntas
       {p.falas.map((f, i) => (
         <div key={i} className={`cp-allana-fala ${f.de}`}>
           <Texto t={f.texto} />
+          {f.confirmar?.map((c) => <CartaoResposta key={c.conversa_id} c={c} abrir={abrir} />)}
           {!!f.botoes?.length && <div className="cp-dia-botoes">{f.botoes.map((b) => <button key={b.conversa} type="button" onClick={() => abrir(b.conversa)}>{b.rotulo}</button>)}</div>}
         </div>
       ))}

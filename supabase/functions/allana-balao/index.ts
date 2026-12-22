@@ -102,12 +102,24 @@ Deno.serve(async (req) => {
       ...(b.voz === true ? { voz: true } : {}),
       usuario: { nome: ctx.ator.nome, papel: ctx.ator.admin ? 'administrador' : 'atendente' },
     };
+    // (22/12) respostas preparadas pela Allana: a tela mostra o cartão e só envia no toque da pessoa (pelo envio normal da tela)
+    const confirmar: { conversa_id: string; cliente: string; mensagem: string }[] = [];
     const consultar = async (nome: string, args: Any): Promise<{ resultado: unknown; erro?: string }> => {
       try {
         if (nome === 'meu_dia') return { resultado: higienizarResultado(await rpc('allana_dia_para', { p_org: org, p_ator: ator })) };
         if (NOMES_ACOES.includes(nome)) {
           if (!acoes) return { resultado: { erro: 'isso ainda não está liberado para esta pessoa' } };
           if (nome === 'avisos_combinados') return { resultado: await rpc('allana_vigiar_listar', { p_org: org, p_ator: ator }) };
+          if (nome === 'responder_cliente') {
+            if (!ehUuid(args?.conversa_id)) return { resultado: { erro: 'use o conversa_id de buscar_cliente' } };
+            const msg = String(args?.mensagem ?? '').trim().slice(0, 600);
+            if (!msg) return { resultado: { erro: 'escreva a mensagem' } };
+            const { data: cv } = await db.from('conversas').select('id, organizacao_id, contatos(nome)').eq('id', args.conversa_id).maybeSingle();
+            if (!cv || cv.organizacao_id !== org) return { resultado: { erro: 'conversa não encontrada' } };
+            const cliente = String((cv as Any).contatos?.nome ?? '').trim() || 'Cliente';
+            confirmar.splice(0, confirmar.length, ...confirmar.filter((x) => x.conversa_id !== cv.id), { conversa_id: cv.id, cliente, mensagem: msg });
+            return { resultado: { preparada: true, cliente, aviso: 'ainda NÃO foi enviada: a pessoa confere o cartão e toca em Enviar' } };
+          }
           if (!ehUuid(args?.conversa_id)) return { resultado: { erro: 'use o conversa_id de buscar_cliente' } };
           return { resultado: await rpc(nome === 'avisar_quando_responder' ? 'allana_vigiar_criar' : 'allana_vigiar_cancelar', { p_org: org, p_ator: ator, p_conversa: args.conversa_id }) };
         }
@@ -157,7 +169,7 @@ Deno.serve(async (req) => {
       if (error) console.error('allana-balao sessao', error.message);
     }
     await db.from('assistente_log').insert({ organizacao_id: org, usuario_id: ator, pergunta, resposta: texto, ferramentas: registros, erro: falha, ms: Date.now() - t0 });
-    return json({ texto: texto || 'Não achei nada sobre isso.', botoes: botoes(vistos, texto), restam: Math.max(0, cfg.perguntas_limite_dia - usadas) });
+    return json({ texto: texto || (confirmar.length ? 'Confira a mensagem e toque em Enviar.' : 'Não achei nada sobre isso.'), botoes: botoes(vistos, texto), restam: Math.max(0, cfg.perguntas_limite_dia - usadas), ...(confirmar.length ? { confirmar } : {}) });
   } catch (e) {
     console.error('allana-balao', String((e as Error)?.message ?? e).slice(0, 300));
     return json({ erro: 'Não consegui pensar agora. Tente de novo em instantes.' }, 500);

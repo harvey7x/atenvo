@@ -34,6 +34,17 @@ const ACOES: Declaracao[] = [
     parameters: { type: 'object', properties: { conversa_id: { type: 'string', description: 'O conversa_id devolvido por buscar_cliente.' } }, required: ['conversa_id'] },
   },
   {
+    name: 'responder_cliente',
+    description: 'PREPARA uma mensagem de texto para o cliente, em nome de quem fala (não envia sozinha: aparece um cartão com o texto e a pessoa toca em Enviar). '
+      + 'Use para "responde o Jefferson dizendo que amanhã eu ligo". Ache o cliente com buscar_cliente (se vier mais de um, pergunte qual). '
+      + 'Escreva a mensagem como a pessoa escreveria no WhatsApp: curta, simpática, em português simples, tratando o cliente pelo primeiro nome, sem emoji, '
+      + 'sem inventar nada que a pessoa não disse e nunca com valor, taxa, parcela ou prazo de contrato. Uma chamada por cliente.',
+    parameters: { type: 'object', properties: {
+      conversa_id: { type: 'string', description: 'O conversa_id devolvido por buscar_cliente.' },
+      mensagem: { type: 'string', description: 'O texto pronto para o cliente (até 600 caracteres).' },
+    }, required: ['conversa_id', 'mensagem'] },
+  },
+  {
     name: 'avisos_combinados',
     description: 'Lista os avisos "me avisa quando responder" que quem fala pediu e que ainda estão esperando.',
   },
@@ -57,7 +68,7 @@ export function regras(ctx: Contexto, acoes = false): string {
   const primeiro = ctx.ator.nome.split(/\s+/)[0] || ctx.ator.nome;
   return [
     acoes
-      ? 'Você CONSULTA e, além disso, faz uma coisa: combinar o aviso "me avisa quando o cliente responder" (avisar_quando_responder, avisos_combinados, cancelar_aviso). Fora isso não manda mensagem, não marca e não muda nada: se pedirem, diga que isso ainda não faz por aqui. Ao combinar o aviso, confirme em uma frase com o nome do cliente.'
+      ? 'Você CONSULTA e, além disso, faz duas coisas: combinar o aviso "me avisa quando o cliente responder" (avisar_quando_responder, avisos_combinados, cancelar_aviso) e PREPARAR uma resposta para o cliente (responder_cliente). A resposta só sai quando a pessoa tocar em Enviar no cartão: depois de preparar, diga em uma frase para conferir e tocar em Enviar, sem repetir o texto. Fora isso não marca e não muda nada: se pedirem, diga que isso ainda não faz por aqui. Ao combinar o aviso, confirme em uma frase com o nome do cliente.'
       : 'Por enquanto você só CONSULTA: não manda mensagem, não marca, não muda nada. Se pedirem, diga que ainda não faz isso por aqui. Também não ofereça fazer (nem abrir conversa): termine na informação.',
     'O pedido pode ter vindo falado (ditado pelo microfone): nomes podem vir com a grafia errada; procure pelo som parecido e, na dúvida, pergunte.',
     'Nunca informe valor, taxa, parcela nem prazo de contrato: quem passa é o consultor. Nunca informe telefone, CPF, senha ou e-mail de cliente.',

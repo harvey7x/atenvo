@@ -129,7 +129,9 @@ export function useBaixaLigacao() {
 
 /* ---------- perguntas à Allana (parte 2): função allana-balao, cobrada do saldo da Allana ---------- */
 
-export interface RespostaAllana { texto: string; botoes: { rotulo: string; conversa: string }[]; restam?: number }
+/** confirmar (22/12): respostas que a Allana preparou para o cliente; só saem no toque em Enviar */
+export interface RespostaPreparada { conversa_id: string; cliente: string; mensagem: string }
+export interface RespostaAllana { texto: string; botoes: { rotulo: string; conversa: string }[]; restam?: number; confirmar?: RespostaPreparada[] }
 
 export async function perguntarAllana(org: string, mensagem: string, voz = false): Promise<RespostaAllana> {
   if (!ALLANA_DIA_REAL) {
