@@ -254,9 +254,9 @@ html[data-capsula][data-capsula][data-capsula][data-capsula][data-capsula]:not(#
 .v2 .cp-orbe .mc-allana { width: 74%; height: 74%; }
 .v2 .cp-orbe.g { width: 72px; height: 72px; }
 @keyframes cp-orbe { 50% { box-shadow: inset 0 0 0 1px rgba(var(--allana-verde-rgb), .5), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 30px -2px rgba(var(--allana-verde-rgb), .75); transform: translateY(-2px); } }
-.mc-allana { display: block; overflow: visible; filter: drop-shadow(0 0 6px rgba(181, 226, 78, .45)); }
+.mc-allana { display: block; overflow: visible; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--cap-acento, #B5E24E) 45%, transparent)); }
 .mc-allana .mc-visor { fill: #0E100B; }
-.mc-allana .mc-olho { fill: #F4FBE4; transform-box: fill-box; transform-origin: center; animation: mc-allana-pisca 5.2s infinite; }
+.mc-allana .mc-olho { fill: #FFFFFF; transform-box: fill-box; transform-origin: center; animation: mc-allana-pisca 5.2s infinite; }
 .mc-allana .mc-olho.r { animation-delay: .04s; }
 @keyframes mc-allana-pisca { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.08); } }
 /* na barra: só a cor do item (o visor recorta na cor do fundo do item) */

@@ -218,7 +218,9 @@ export function mapMensagens(rows: DbMsg[]): WaMessage[] {
       time: hhmm(m.enviada_em || m.recebida_em || m.criado_em),
       viaTelefone: m.origem === 'telefone',
       origemBot: m.origem === 'bot' || undefined,
-      agenteIa: (() => { const a = (m.metadados as { agente?: string } | null)?.agente; return a === 'iris' || a === 'henrique' || a === 'helena' ? a : undefined; })(),
+      agenteIa: (() => { const { agente: a, fluxo } = (m.metadados as { agente?: string; fluxo?: string } | null) ?? {};
+        if (fluxo === 'allana' && m.direcao === 'saida' && m.tipo !== 'nota_interna') return 'lana' as const;   // (22/12) o rosto dela ao lado da mensagem
+        return a === 'iris' || a === 'henrique' || a === 'helena' ? a : undefined; })(),
       transcricao: (m.metadados as { transcricao?: string } | null)?.transcricao || undefined,
       doc: docDosMetadados(m.metadados as Record<string, unknown> | null) ?? undefined,
       minhaReacao: ((m.metadados as { minha_reacao?: string } | null)?.minha_reacao) || undefined,
@@ -1215,7 +1217,11 @@ export function useSendWaMessage() {
     // do sistema (keyset de todas as conversas, picos de ~8s) e era refeita inteira a CADA envio de
     // CADA atendente — disputando o banco com o próprio envio. A mensagem nova já chega na lista
     // pelo realtime (patch na hora + busca-alvo da conversa em useWaConversations).
-    onSettled: (_d, _e, input) => qc.invalidateQueries({ queryKey: ['wa-msgs', currentOrg.id, input.conversaId] }),
+    onSettled: (_d, erro, input) => {
+      // recusado porque a Allana assumiu nesse meio-tempo: a tela trava na hora
+      if (erro) void qc.invalidateQueries({ queryKey: ['allana-assumido', input.conversaId] });
+      return qc.invalidateQueries({ queryKey: ['wa-msgs', currentOrg.id, input.conversaId] });
+    },
   });
 }
 
@@ -1953,13 +1959,18 @@ function traduzErroAgendamento(msg: string): string {
 }
 
 /* ---------- (21/12, dono) "Assumir cliente": a equipe fica com o cliente e a Allana não manda mais NADA ---------- */
-export type AllanaAssumido = { assumido: boolean; por_nome?: string | null; em?: string | null; allana?: string | null };
+/* (22/12, dono) `atendendo` = a Allana está com a conversa agora: a caixa de escrever fica travada até alguém interromper.
+   `reativada_em` = voltou agora e só responde quando o cliente escrever. */
+export type AllanaAssumido = { assumido: boolean; por_nome?: string | null; em?: string | null; allana?: string | null; atendendo?: boolean; reativada_em?: string | null };
+/* demonstração: o estado mora na memória da página */
+const allanaDemo = new Map<string, AllanaAssumido>([['wa-ivone', { assumido: false, allana: 'ativa', atendendo: true }], ['wa-antonio', { assumido: false, allana: 'equipe' }]]);
 export function useAllanaAssumido(conversaId: string | null | undefined) {
   return useQuery({
     queryKey: ['allana-assumido', conversaId ?? ''],
-    enabled: WA_REAL && !!conversaId,
+    enabled: (WA_REAL || DEMO_MODE) && !!conversaId,
     refetchInterval: 30_000,
     queryFn: async (): Promise<AllanaAssumido> => {
+      if (DEMO_MODE) return allanaDemo.get(conversaId!) ?? { assumido: false };
       const { data, error } = await supabase!.rpc('allana_assumido_estado', { p_conversa: conversaId! });
       if (error) throw new Error(error.message);
       return (data as AllanaAssumido) ?? { assumido: false };
@@ -1969,11 +1980,26 @@ export function useAllanaAssumido(conversaId: string | null | undefined) {
 export function useAllanaAssumir() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ conversaId, devolver }: { conversaId: string; devolver?: boolean }) => {
-      const { data, error } = await supabase!.rpc(devolver ? 'allana_devolver_cliente' : 'allana_assumir_cliente', { p_conversa: conversaId });
+    mutationFn: async ({ conversaId }: { conversaId: string }) => {
+      if (DEMO_MODE) { allanaDemo.set(conversaId, { assumido: true, por_nome: 'Você', em: new Date().toISOString(), allana: 'equipe' }); return { ok: true }; }
+      const { data, error } = await supabase!.rpc('allana_assumir_cliente', { p_conversa: conversaId });
       if (error) throw new Error(error.message === 'sem_permissao' ? 'Você não tem permissão nesta conversa.' : error.message);
       return data as { ok: boolean };
     },
     onSettled: (_d, _e, v) => { qc.invalidateQueries({ queryKey: ['allana-assumido', v.conversaId] }); },
+  });
+}
+/** reativa a Allana: com `mensagem`, ela manda exatamente aquele texto agora; sem, só volta quando o cliente escrever */
+export function useAllanaReativar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ conversaId, mensagem }: { conversaId: string; mensagem: string | null }) => {
+      if (DEMO_MODE) { allanaDemo.set(conversaId, { assumido: false, allana: 'ativa', atendendo: true, reativada_em: new Date().toISOString() }); return { ok: true }; }
+      return invoke<{ ok: boolean }>('allana-ponte/reativar', { conversa_id: conversaId, mensagem });
+    },
+    onSettled: (_d, _e, v) => {
+      qc.invalidateQueries({ queryKey: ['allana-assumido', v.conversaId] });
+      qc.invalidateQueries({ queryKey: ['wa-msgs'] });
+    },
   });
 }

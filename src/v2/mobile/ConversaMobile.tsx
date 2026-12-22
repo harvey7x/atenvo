@@ -22,6 +22,7 @@ import { VisualizadorImagem } from '../components/VisualizadorImagem';
 import { useScriptsResumoEtapas } from '../hooks/scriptsResumo';
 import { BotaoMini, ConfirmDialogV2, EstadoErro, Skeleton } from '../components';
 import { Bolha } from '../components/BolhaWa';
+import { FaixaAllana, ReativarAllana, TravaAllana, useAllanaNaConversa } from '../components/AllanaAtendimento';
 import { nomeExibicao } from '../lib/waUi';
 import { useInboxMobile } from './MobileShell';
 
@@ -161,15 +162,17 @@ export default function ConversaMobile() {
   // Estado de bloqueio do composer só vale com a seleção sincronizada (`selecionada`):
   // no 1º frame após navegar, inbox.* ainda descreve a conversa ANTERIOR (flash errado).
   const optout = inbox.optout;
+  // (22/12, dono) com a Allana atendendo, ninguém escreve: primeiro interrompe e assume (mesma regra do computador)
+  const allana = useAllanaNaConversa(selecionada ? conversaId ?? null : null, aoAvisar);
   const optoutTexto = 'Contato marcado como não incomodar — mensagens bloqueadas.';
-  const composerBloqueado = selecionada && (inbox.canalIndisponivel || inbox.semDestino || inbox.canalRestrito || inbox.higieneBloqueia || optout);
+  const composerBloqueado = selecionada && (inbox.canalIndisponivel || inbox.semDestino || inbox.canalRestrito || inbox.higieneBloqueia || optout || allana.atendendo);
   const placeholder = !selecionada ? 'Digite sua mensagem...'
     : optout ? 'Envio bloqueado: contato pediu para não ser incomodado'
     : inbox.semDestino ? 'Vincule um número para responder'
     : inbox.canalIndisponivel ? 'Envio bloqueado: número desconectado'
     : inbox.canalRestrito ? 'Envio bloqueado: número com restrição no WhatsApp'
     : (textoBloqueio(inbox.higiene) ?? 'Digite sua mensagem...');
-  const sendDisabled = draft.trim() === '' || !selecionada || inbox.semDestino || optout || (WA_REAL && (!conv?.id || !inbox.canalConectado));
+  const sendDisabled = draft.trim() === '' || !selecionada || allana.atendendo || inbox.semDestino || optout || (WA_REAL && (!conv?.id || !inbox.canalConectado));
   const enviar = () => {
     if (optout) { aoAvisar({ tom: 'erro', texto: optoutTexto }); return; }
     inbox.sendMsg(draft, assinaturaNome || null, () => setDraft(''));
@@ -205,7 +208,7 @@ export default function ConversaMobile() {
      agendarDisabled) + a guarda `selecionada` que o composer mobile já usa */
   const midiaDisabled = !selecionada || composerBloqueado || (WA_REAL && (!conv.id || !inbox.canalConectado));
   const canaisAgendaveis = inbox.realCanais.filter((c) => canalValidoParaEnvio({ id: c.id, status_integracao: c.status, envio_restrito: c.envioRestrito, conflito_com: c.conflitoCom, ativo: true }).ok);
-  const agendarDisabled = !selecionada || inbox.semDestino || inbox.higieneBloqueia || optout || (WA_REAL && (!conv.id || canaisAgendaveis.length === 0));
+  const agendarDisabled = !selecionada || allana.atendendo || inbox.semDestino || inbox.higieneBloqueia || optout || (WA_REAL && (!conv.id || canaisAgendaveis.length === 0));
   const qScript = buscaScript.trim().toLocaleLowerCase('pt-BR');
   const scriptsFiltrados = scripts
     .filter((s) => !qScript || s.titulo.toLocaleLowerCase('pt-BR').includes(qScript) || (s.tags ?? []).some((t) => t.toLocaleLowerCase('pt-BR').includes(qScript)))
@@ -224,6 +227,12 @@ export default function ConversaMobile() {
         </div>
       </header>
 
+      {selecionada && allana.estado && !allana.atendendo && (
+        <FaixaAllana estado={allana.estado} assumindo={allana.assumindo} aoInterromper={() => void allana.interromper()} aoReativar={allana.abrirReativar} />
+      )}
+      {selecionada && conv && allana.reativarAberto && (
+        <ReativarAllana conversaId={conv.id} nome={conv.name} msgs={conv.msgs} aoFechar={allana.fecharReativar} aoAvisar={aoAvisar} />
+      )}
       {selecionada && optout && <div className="m-banner bloq"><b>Não incomodar</b> — este contato pediu para não receber mensagens</div>}
       {selecionada && bloqueioDono && (
         <div className="m-banner">
@@ -322,6 +331,8 @@ export default function ConversaMobile() {
               {inbox.pausandoIa ? 'Pausando…' : inbox.iaTravaIris ? 'Pausar a Iris e responder' : 'Pausar a IA e responder'}
             </button>
           </div>
+        ) : allana.atendendo ? (
+          <TravaAllana assumindo={allana.assumindo} aoInterromper={() => void allana.interromper()} />
         ) : (<>
         {/* barra de ferramentas — as mesmas funções do composer desktop */}
         <div className="m-tools">

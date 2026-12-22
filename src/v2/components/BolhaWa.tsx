@@ -1,4 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MascoteAllana } from './MascoteAllana';
+import './allanaAtendimento.css';
 import { urlAssinadaMidiaWa, urlDownloadMidiaWa } from '@/data/whatsapp';
 import { nomeArquivoMidia, rotuloBaixarMidia } from '@/data/midiaNome';
 import type { WaMessage } from '@/data/whatsappDemo';
@@ -100,6 +102,7 @@ export const Bolha = memo(function Bolha({ m, demo, nomeCliente, retryId, remove
   // enquanto a URL assinada não resolveu (anexo presente) é CARREGANDO, não "indisponível" (v1 não pisca)
   const carregandoMidia = precisaUrl && !url && !urlErro;
   const ack = m.dir === 'out' ? ackOf(m.status) : null;
+  const daAllana = m.dir === 'out' && m.agenteIa === 'lana' && !m.nota;
   const falhou = m.dir === 'out' && m.status === 'falhou';   // só saída falha (v1); inbound nunca é "não enviado"
 
   // Baixar a mídia recebida/enviada com o nome/extensão corretos (URL assinada curta com Content-Disposition).
@@ -131,7 +134,9 @@ export const Bolha = memo(function Bolha({ m, demo, nomeCliente, retryId, remove
   );
 
   return (
-    <div ref={raizRef} data-mid={m.id} className={'bolha ' + (m.dir === 'out' ? 'env2' : 'rec') + (falhou ? ' falha' : '') + (m.origemBot ? ' bot' : '')}>
+    <div ref={raizRef} data-mid={m.id} className={'bolha ' + (m.dir === 'out' ? 'env2' : 'rec') + (falhou ? ' falha' : '') + (m.origemBot ? ' bot' : '') + (daAllana ? ' da-allana' : '')}>
+      {/* (22/12, dono) o rosto da Allana ao lado do que ela mandou: dá para ver de longe quem falou */}
+      {daAllana && <span className="al-rosto" title="Mensagem da Allana"><MascoteAllana tam={19} /></span>}
       {m.id && !semDestino && (
         <button type="button" className="resp-btn" title="Responder" aria-label="Responder" onClick={() => aoResponder(m)}><IcReply /></button>
       )}
@@ -164,7 +169,8 @@ export const Bolha = memo(function Bolha({ m, demo, nomeCliente, retryId, remove
           rolando o fio fica óbvio o que foi o bot vs um humano. Sem caixa; acento na borda da
           bolha via classe .bot (nunca preencher a bolha de cor). */}
       {/* 28/11: com metadados.agente o selo diz QUAL IA falou (Iris, Henrique no remarketing, Helena no pós-venda) */}
-      {m.origemBot && (() => { const nomeIa = m.agenteIa === 'henrique' ? 'Henrique' : m.agenteIa === 'helena' ? 'Helena' : m.agenteIa === 'iris' ? 'Iris' : 'Matheo'; return <div className="bt-tag ia" title={`Mensagem enviada automaticamente pela IA (${nomeIa}). Mensagens sem esta marca foram escritas por uma pessoa.`}><span className="glifo" aria-hidden><IcBot /></span>{nomeIa}<span className="suf">· IA</span></div>; })()}
+      {daAllana && <div className="bt-tag ia" title="Mensagem mandada pela Allana. As mensagens sem o rosto dela foram escritas por uma pessoa.">Allana</div>}
+      {m.origemBot && !daAllana && (() => { const nomeIa = m.agenteIa === 'henrique' ? 'Henrique' : m.agenteIa === 'helena' ? 'Helena' : m.agenteIa === 'iris' ? 'Iris' : 'Matheo'; return <div className="bt-tag ia" title={`Mensagem enviada automaticamente pela IA (${nomeIa}). Mensagens sem esta marca foram escritas por uma pessoa.`}><span className="glifo" aria-hidden><IcBot /></span>{nomeIa}<span className="suf">· IA</span></div>; })()}
       {m.quoted && (
         <div className="mq">
           <div className="rem">{m.quoted.remetente || (m.dir === 'out' ? 'Você' : nomeCliente)}</div>

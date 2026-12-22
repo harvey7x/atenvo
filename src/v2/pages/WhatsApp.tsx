@@ -2,7 +2,7 @@ import { AllanaCarregando } from '../components/MascoteAllana';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { WA_REAL, buscarNasAntigas, useListaInteira, useAllanaAssumido, useAllanaAssumir, mascararNumero, waRecarregarAudio, waValidarNumero, waVincularNumero, useWaAtividades, useMensagensAgendadas, useAgendarSequencia, useEditarAgendamento, useCancelarAgendamento, normalizeWaPhone } from '@/data/whatsapp';
+import { WA_REAL, buscarNasAntigas, useListaInteira, mascararNumero, waRecarregarAudio, waValidarNumero, waVincularNumero, useWaAtividades, useMensagensAgendadas, useAgendarSequencia, useEditarAgendamento, useCancelarAgendamento, normalizeWaPhone } from '@/data/whatsapp';
 import type { WaContact, WaMessage } from '@/data/whatsappDemo';
 import { FIXAR_MINHA_LIGADO, useFixarParaMim, useMinhasFixadas } from '@/data/fixadasMinhas';
 import { useStatusDefs, useEtiquetas, useOrgUsuarios, useAtendimentoActions } from '@/data/atendimento';
@@ -44,6 +44,7 @@ import { useIaEstadoConversa, useIaToggle, useIaRecomecar, type IaEstadoConversa
 import { PROGRESSO_WA } from '@/data/whatsapp';
 import { pctProgresso, useProgressoCarga } from '@/data/progressoCarga';
 import { mensagemAssumir, useAlertasLeadQuente } from '@/data/alertasLeadQuente';
+import { useAllanaAssumir } from '@/data/whatsapp';
 import { AlertaLeadQuenteModal } from '../components/AlertaLeadQuenteModal';
 import { useIrisCarteira } from '../hooks/useEhIris';
 import { useAcessoFila } from '../hooks/useAcessoFila';
@@ -66,6 +67,7 @@ import { useIaDisponivel, useSugerirResposta } from '@/data/iaPropria';
 import { midiasDaConversa, type AbaMidia, type ItemMidia } from '../lib/midiasConversa';
 import { AgendarMensagemModalV2 } from './AgendarMensagemModalV2';
 import { CLASSE_RAIZ_PORTAL } from '../components/portal';
+import { FaixaAllana, ReativarAllana, TravaAllana, useAllanaNaConversa } from '../components/AllanaAtendimento';
 import { BotaoMini, BotaoPrimario, BotaoSec, ConfirmDialogV2, EstadoErro, FotoCliente, ModalV2, Segmentado, Skeleton } from '../components';
 import { IcNota } from '../components/NotaInterna';
 import { useCriarNota, useNotasLocais, mesclarNotas, mencaoEmCurso, filtrarMembros, inserirMencao, juntarNomes, validarNota, EQUIPE_DEMO_NOTAS, NOTA_MAX, type Membro } from '@/data/notasInternas';
@@ -516,11 +518,14 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   // envia a mensagem fixa pelo transporte do canal da conversa (evolution-send).
   const alertasLq = useAlertasLeadQuente();
   const alertaLq = demo ? null : alertasLq.fila[0] ?? null;
+  const pararAllana = useAllanaAssumir();
   const assumirLeadQuente = async () => {
     if (!alertaLq) return { ok: false as const, motivo: 'erro' as const };
     const r = await alertasLq.assumir(alertaLq.id);
     if (r.ok) {
       inbox.selecionarPorDeepLink(r.conversaId);
+      // (22/12) com a Allana atendendo, o envio é recusado: assumir o aviso também a interrompe
+      await pararAllana.mutateAsync({ conversaId: r.conversaId }).catch(() => null);
       const primeiro = (user?.name ?? '').trim().split(/\s+/)[0] ?? '';
       sendMut.mutate({ conversaId: r.conversaId, text: mensagemAssumir(primeiro) });
       void alertasLq.recarregar();
@@ -895,18 +900,9 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
   const iaEstado = iaEstadoQ.data;
   const iaToggle = useIaToggle();
   const iaRecomecar = useIaRecomecar();
-  // (21/12, dono) "Assumir cliente": a Allana para de vez nesta conversa até alguém devolver
-  const assumidoQ = useAllanaAssumido(WA_REAL ? idVisivel || null : null);
-  const assumido = assumidoQ.data;
-  const assumirMut = useAllanaAssumir();
-  async function assumirCliente(devolver = false) {
-    if (!currentId || assumirMut.isPending) return;
-    if (devolver && !window.confirm('Devolver este cliente para a Allana?\n\nEla volta a poder responder pelas regras normais.')) return;
-    try {
-      await assumirMut.mutateAsync({ conversaId: currentId, devolver });
-      aoAvisar({ tom: 'ok', texto: devolver ? 'Cliente devolvido para a Allana.' : 'Cliente assumido. A Allana não manda mais mensagem para ele.' });
-    } catch (e) { aoAvisar({ tom: 'erro', texto: (e as Error).message || 'Não deu para assumir o cliente' }); }
-  }
+  // (21 e 22/12, dono) a Allana atende OU a equipe atende: para escrever, interrompe e assume; para voltar, reativa sabendo o que ela vai falar
+  const allana = useAllanaNaConversa(WA_REAL || demo ? idVisivel || null : null, aoAvisar);
+  const allanaTrava = allana.atendendo;
   const iaAtiva = !!iaEstado?.existe && iaEstado.status === 'ativa' && !iaEstado.desativado_manual;
   async function alternarIa() {
     if (!currentId || iaToggle.isPending) return;
@@ -1208,7 +1204,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
 
   /* ---------- envio / composer ---------- */
   const optoutTexto = 'Contato marcado como não incomodar — mensagens bloqueadas.';
-  const composerBloqueado = inbox.canalIndisponivel || inbox.semDestino || inbox.canalRestrito || inbox.higieneBloqueia || optout;
+  const composerBloqueado = inbox.canalIndisponivel || inbox.semDestino || inbox.canalRestrito || inbox.higieneBloqueia || optout || allanaTrava;
   // Acesso rápido aos scripts: abrir o painel glass ancorado no botão; selecionar reusa
   // EXATAMENTE o caminho da tira antiga (setScriptSeq → ScriptSequenceModal), com a mesma
   // trava de opt-out. Nada de envio cego nem inserção no composer.
@@ -1236,6 +1232,7 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     : inbox.canalRestrito ? 'Envio bloqueado: número com restrição no WhatsApp'
     : (textoBloqueio(inbox.higiene) ?? 'Digite sua mensagem...');
   const enviar = () => {
+    if (allanaTrava) return;
     if (optout) { aoAvisar({ tom: 'erro', texto: optoutTexto }); return; }
     inbox.sendMsg(draftRef.current, assinaturaNome || null, () => setDraft(''));
   };
@@ -1247,10 +1244,10 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
     ta.style.height = 'auto';
     ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
   }, [draft, draftNota, modoNota]);
-  const sendDisabled = draft.trim() === '' || inbox.semDestino || optout || (WA_REAL && (!current.id || !inbox.canalConectado));
-  const midiaDisabled = inbox.semDestino || inbox.canalRestrito || inbox.higieneBloqueia || optout || (WA_REAL && (!current.id || !inbox.canalConectado));
+  const sendDisabled = draft.trim() === '' || allanaTrava || inbox.semDestino || optout || (WA_REAL && (!current.id || !inbox.canalConectado));
+  const midiaDisabled = allanaTrava || inbox.semDestino || inbox.canalRestrito || inbox.higieneBloqueia || optout || (WA_REAL && (!current.id || !inbox.canalConectado));
   const canaisAgendaveis = inbox.realCanais.filter((c) => canalValidoParaEnvio({ id: c.id, status_integracao: c.status, envio_restrito: c.envioRestrito, conflito_com: c.conflitoCom, ativo: true }).ok);
-  const agendarDisabled = inbox.semDestino || inbox.higieneBloqueia || optout || (WA_REAL && (!current.id || canaisAgendaveis.length === 0));
+  const agendarDisabled = allanaTrava || inbox.semDestino || inbox.higieneBloqueia || optout || (WA_REAL && (!current.id || canaisAgendaveis.length === 0));
 
   /* ---------- NOTA INTERNA com @ (25/11, migration 99) ----------
      O compositor troca entre "Mensagem" (vai para o cliente) e "Nota interna" (fica na conversa só para a equipe).
@@ -1892,20 +1889,11 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                 "Assumir" grava o responsável mas NÃO para o bot sozinho (ele só para quando o
                 atendente manda mensagem ou desliga a IA no menu ⋮ da conversa). */}
             {/* (21/12, dono) ASSUMIR CLIENTE — "esse botão fica bem visto": a Allana para de vez; só volta se alguém devolver */}
-            {WA_REAL && !!current.id && assumido && (
-              assumido.assumido ? (
-                <div className="wa-assumido sim" role="status">
-                  <span className="dot" aria-hidden />
-                  <b>Cliente com {assumido.por_nome || 'a equipe'}</b>
-                  <span className="det">{assumido.em ? 'desde ' + new Date(assumido.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' : ''}a Allana não manda mensagem</span>
-                  <span className="acts"><BotaoMini disabled={assumirMut.isPending} onClick={() => void assumirCliente(true)}>Devolver para a Allana</BotaoMini></span>
-                </div>
-              ) : (
-                <div className="wa-assumido" role="status">
-                  <span className="det">{assumido.allana === 'ativa' ? 'A Allana está atendendo este cliente.' : 'A Allana pode entrar nesta conversa.'}</span>
-                  <span className="acts"><BotaoPrimario mini disabled={assumirMut.isPending} title="A Allana para de vez: não responde, não retoma, não manda lembrete nem recado" onClick={() => void assumirCliente()}>{assumirMut.isPending ? 'Assumindo…' : 'Assumir cliente'}</BotaoPrimario></span>
-                </div>
-              )
+            {!!current.id && allana.estado && (
+              <FaixaAllana estado={allana.estado} assumindo={allana.assumindo} aoInterromper={() => void allana.interromper()} aoReativar={allana.abrirReativar} />
+            )}
+            {allana.reativarAberto && (
+              <ReativarAllana conversaId={current.id} nome={current.name} msgs={current.msgs} aoFechar={allana.fecharReativar} aoAvisar={aoAvisar} />
             )}
             {iaBarSinal && (
               <div className={'wa-iabar ' + iaBarSinal.cls} role="status">
@@ -2122,6 +2110,8 @@ export default function WhatsAppV2({ modo = 'atendimento' }: { modo?: 'atendimen
                 </div>
                   );
                 })()
+              ) : allanaTrava && !notaAtiva ? (
+                <TravaAllana assumindo={allana.assumindo} aoInterromper={() => void allana.interromper()} />
               ) : (
               <div className={'cmsg' + (notaAtiva ? ' cmsg-nota' : '') + (celFerr ? ' cel-ferr' : '')}>
                 <button type="button" className={'wa-cel-mais' + (celFerr ? ' on' : '')} aria-label={celFerr ? 'Fechar as opções' : 'Mais opções: mídia, scripts, agendar, nota'}

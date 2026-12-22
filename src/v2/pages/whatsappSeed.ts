@@ -79,7 +79,7 @@ export function seedWa(): WaContact[] {
       last: 'Ah, que bom! Obrigada, meu filho', lastInter: 'há 18 min', tags: ['Revisão de contrato'],
       msgs: [
         IN('Boa tarde! Quero ver isso dos descontos no meu benefício', '13:50', { tsISO: iso(agora - 32 * min), id: 'wi-1' }),
-        OUT('Boa tarde, dona Ivone! Aqui é o Matheo, da Alfa Group. Para eu conferir os descontos, a senhora tem acesso ao Meu INSS (gov.br)?', '13:52', { tsISO: iso(agora - 30 * min), id: 'wi-2', origemBot: true }),
+        OUT('Boa tarde, dona Ivone! Aqui é a Allana, da Alfa Group. Para eu conferir os descontos, a senhora tem acesso ao Meu INSS (gov.br)?', '13:52', { tsISO: iso(agora - 30 * min), id: 'wi-2', origemBot: true, agenteIa: 'lana' }),
         IN('Nunca usei isso de gov, meu filho. Não tenho senha não', '13:55', { tsISO: iso(agora - 27 * min), id: 'wi-3' }),
         OUT('Dona Ivone, aqui é o Henrique, da equipe da Alfa. Pode deixar que sigo com a senhora daqui — vamos criar o acesso juntos, passo a passo.', '14:02', { tsISO: iso(agora - 20 * min), id: 'wi-4' }),
         IN('Ah, que bom! Obrigada, meu filho', '14:04', { tsISO: iso(agora - 18 * min), id: 'wi-5' }),

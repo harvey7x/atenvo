@@ -45,7 +45,7 @@ export interface WaMessage {
   /** v2 (aditivo): mensagem do bot de atendimento (origem 'bot') — selo "◈ Matheo". */
   origemBot?: boolean;
   /** 28/11: qual IA falou (Iris, Henrique, Helena) — metadados.agente gravado pelo ia-sdr; sem ele o selo é o de sempre */
-  agenteIa?: 'iris' | 'henrique' | 'helena';
+  agenteIa?: 'iris' | 'henrique' | 'helena' | 'lana';
   /** v2 (aditivo): transcrição do áudio quando o backend gravar metadados.transcricao. */
   transcricao?: string;
   /** reações (26/11): a nossa (metadados.minha_reacao) e a do cliente (metadados.reacao_cliente) */

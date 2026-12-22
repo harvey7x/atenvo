@@ -1,5 +1,6 @@
 /* A MASCOTE DA ALLANA (dono 14/12: "o ícone que fica ali embaixo quando a gente aperta nela… na cor verde"):
    o balão com o visor escuro e os dois olhos que piscam — o mesmo desenho do botão da Allana, pintado de VERDE.
+   (22/12, dono: "o ícone sempre tem que ser na cor que tá o sistema") o verde fixo virou a cor de destaque (--cap-acento).
    mono = só o contorno na cor do texto (para o item da barra). */
 import { useEffect, useId, useRef } from 'react';
 
@@ -11,8 +12,8 @@ export function MascoteAllana({ tam = 30, mono = false }: { tam?: number; mono?:
         <defs>
           <linearGradient id={`${id}g`} x1="18" y1="14" x2="82" y2="88" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#FFFFFF" />
-            <stop offset="0.5" stopColor="#E4F7B4" />
-            <stop offset="1" stopColor="#B5E24E" />
+            <stop offset="0.5" style={{ stopColor: 'color-mix(in srgb, var(--cap-acento, #B5E24E) 42%, #ffffff)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--cap-acento, #B5E24E)' }} />
           </linearGradient>
         </defs>
       )}

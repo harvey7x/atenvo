@@ -182,11 +182,12 @@ async function agendaLigacao(db: SupabaseClient, convId: string): Promise<Any> {
   if (error) console.error('agenda_ligacao', error.message);
   return (data as Any)?.livres?.length ? { agenda_ligacao: data } : {};
 }
+const NOTA_REATIVADA = 'Uma pessoa da equipe estava atendendo este cliente e devolveu a conversa para você. Leia tudo o que foi conversado, inclusive o que a equipe escreveu, e continue de onde parou: responda a última mensagem do cliente, sem recomeçar o roteiro, sem se apresentar de novo e sem repetir pergunta que ele já respondeu. O que a equipe combinou com ele vale.';
 async function entrada(db: SupabaseClient, mensagemId: string): Promise<Any> {
   const { data: m } = await db.from('mensagens').select('id, conversa_id, organizacao_id, direcao, tipo, conteudo, autor_id, origem, metadados, criado_em')
     .eq('id', mensagemId).maybeSingle();
   if (!m) return { ok: true, nada: 'mensagem_nao_existe' };
-  const { data: ac } = await db.from('allana_conversas').select('conversa_id, status, origem').eq('conversa_id', m.conversa_id).maybeSingle();
+  const { data: ac } = await db.from('allana_conversas').select('conversa_id, status, origem, reativada_pendente').eq('conversa_id', m.conversa_id).maybeSingle();
   if (!ac || ac.status !== 'ativa') return { ok: true, nada: 'fora_da_lana' };
   if (m.tipo === 'nota_interna') return { ok: true, nada: 'nota' };
 
@@ -220,6 +221,31 @@ async function entrada(db: SupabaseClient, mensagemId: string): Promise<Any> {
   if (escrito) {
     const { error } = await db.from('contatos').update({ email: escrito }).eq('id', (ct as Any).contato_id).is('email', null);
     if (error) console.error('email_contato', error.message); else email = escrito;
+  }
+  // (22/12, dono) a equipe REATIVOU a Allana: na 1ª mensagem do cliente ela lê a conversa inteira (inclusive o que a equipe
+  // escreveu enquanto estava com ele) e continua dali. O update com filtro garante que só uma mensagem faz isso.
+  if (ac.reativada_pendente) {
+    const { data: minha } = await db.from('allana_conversas').update({ reativada_pendente: false }).eq('conversa_id', m.conversa_id).eq('reativada_pendente', true).select('conversa_id');
+    if (minha?.length) {
+      const hist = await historico(db, m.conversa_id);
+      const esta = midia ? hist.find((h) => h.id === `atv-${m.id}`) : null;
+      if (esta && !esta.midia) esta.midia = { tipo, url: midia.url, mime: midia.mime };
+      const pedido = {
+        contato: { id: m.conversa_id, nome: nomeReal((ct as Any)?.contatos?.nome), ...(email ? { email } : {}) },
+        historico: hist, tipo: 'assumir', nota: NOTA_REATIVADA,
+        ...await agendaLigacao(db, m.conversa_id), docs: await docsProntos(db, m.conversa_id),
+      };
+      let v = await allana('retomar', pedido);
+      if (!(v.ok && v.data?.ok)) v = await allana('retomar', pedido);
+      if (v.ok && v.data?.ok) return { ok: true, reativada: true };
+      // a Allana não conseguiu voltar: o cliente não fica esperando calado, a equipe é avisada
+      console.error('[allana-ponte] reativada', m.conversa_id, v.status, JSON.stringify(v.data).slice(0, 160));
+      await db.from('allana_conversas').update({ status: 'equipe', ultimo_erro: `reativada: ${JSON.stringify(v.data).slice(0, 160)}`, atualizado_em: new Date().toISOString() }).eq('conversa_id', m.conversa_id);
+      const conv = { id: m.conversa_id, organizacao_id: m.organizacao_id, contato_id: (ct as Any)?.contato_id };
+      await nota(db, conv, 'A Allana foi reativada, mas não conseguiu responder agora. O cliente está esperando: responda por aqui.');
+      await avisarAtendente(db, conv, 'falha', 'Reativada, mas não conseguiu responder').catch(() => null);
+      return { ok: false, erro: 'reativada_nao_chegou' };
+    }
   }
   const r = await allana('mensagens', {
     contato: { id: m.conversa_id, nome: nomeReal((ct as Any)?.contatos?.nome), ...(email ? { email } : {}) },
@@ -770,6 +796,41 @@ async function areaAllana(req: Request, rota: string): Promise<Response> {
   return jsonCors({ codigo: r.data.codigo });
 }
 
+// (22/12, dono: "eu tenho que saber o que ela vai falar quando ela for reativada") POST /reativar (login): manda EXATAMENTE
+// o texto que a pessoa viu e confirmou na tela, assinado pela Allana, e devolve a conversa para ela. Sem texto, ela não manda
+// nada agora. Nos dois casos ela só volta a responder quando o cliente escrever (reativada_pendente, na entrada).
+const ERROS_REATIVAR: Record<string, string> = {
+  sem_permissao: 'Você não tem acesso a esta conversa.', allana_desligada: 'A Allana está desligada no momento.',
+  cliente_fechado: 'Cliente fechado: a Allana não fala mais com ele.', nao_incomodar: 'Este contato pediu para não receber mensagens.',
+  allana_nao_conhece: 'A Allana ainda não atendeu este cliente.', ja_esta_atendendo: 'A Allana já está atendendo este cliente.',
+  conversa_nao_encontrada: 'Conversa não encontrada.',
+};
+async function reativar(req: Request): Promise<Response> {
+  const db = admin();
+  const uid = await logado(req);
+  if (!uid) return jsonCors({ error: 'Entre de novo no sistema.' }, 401);
+  const b: Any = await req.json().catch(() => ({}));
+  const convId = String(b?.conversa_id ?? '');
+  const texto = String(b?.mensagem ?? '').trim();
+  if (!/^[0-9a-f-]{36}$/.test(convId)) return jsonCors({ error: 'Conversa não encontrada.' }, 400);
+  if (texto.length > 1000) return jsonCors({ error: 'A mensagem ficou longa demais. Use até 1000 letras.' }, 400);
+  const { data: erro, error } = await db.rpc('allana_reativar_pode', { p_conversa: convId, p_usuario: uid });
+  if (error) { console.error('[allana-ponte] reativar pode', error.message); return jsonCors({ error: 'Não deu para reativar agora. Tente de novo.' }, 500); }
+  if (erro) return jsonCors({ error: ERROS_REATIVAR[String(erro)] ?? 'Não deu para reativar.', code: erro }, 409);
+  if (texto) {
+    const r = await enviar(db, { conversa_id: convId, text: texto });
+    if (!r.ok) return jsonCors({ error: `A mensagem não saiu, então a Allana não foi reativada: ${r.erro}` }, 502);
+    if (r.id) {
+      const { data: row } = await db.from('mensagens').select('metadados').eq('id', r.id).maybeSingle();
+      await db.from('mensagens').update({ origem: 'bot', metadados: { ...(row?.metadados ?? {}), fluxo: 'allana', agente: 'lana', reativacao: true } }).eq('id', r.id);
+    }
+  }
+  const { error: eg } = await db.rpc('allana_reativar_gravar', { p_conversa: convId, p_usuario: uid, p_mensagem: texto || null });
+  if (eg) { console.error('[allana-ponte] reativar gravar', eg.message); return jsonCors({ error: texto ? 'A mensagem saiu, mas a Allana não foi reativada. Avise o administrador.' : 'Não deu para reativar agora. Tente de novo.' }, 500); }
+  console.log('[allana-ponte] reativada', convId.slice(0, 8), texto ? 'com mensagem' : 'sem mensagem');
+  return jsonCors({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const rota = new URL(req.url).pathname.split('/').filter(Boolean).at(-1);
@@ -778,6 +839,9 @@ Deno.serve(async (req) => {
     try { return await areaAllana(req, rota); } catch (e) { console.error('[allana-ponte]', rota, (e as Error)?.message); return jsonCors({ erro: 'erro_interno' }, 500); }
   }
   if (req.method !== 'POST') return json({ erro: 'metodo' }, 405);
+  if (rota === 'reativar') {
+    try { return await reativar(req); } catch (e) { console.error('[allana-ponte] reativar', (e as Error)?.message); return jsonCors({ error: 'Não deu para reativar agora. Tente de novo.' }, 500); }
+  }
   const db = admin();
   if (!ALLANA_URL || !ALLANA_CHAVE || !ALLANA_SEGREDO) return json({ erro: 'ponte_sem_configuracao' }, 503);
 

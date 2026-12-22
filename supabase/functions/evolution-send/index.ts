@@ -71,6 +71,7 @@ function sanitizeWaText(s: string): string {
 // Traduz o erro técnico do provider/storage em mensagem clara ao usuário (cru fica no log).
 function traduzMidiaErro(tipo: string, m: string): string {
   const c = (m || '').toLowerCase();
+  if (/timeout|não respondeu/.test(c)) return 'O servidor do WhatsApp não respondeu a tempo. Confira se o arquivo chegou antes de reenviar.';
   if (/not |connect|close|logout/.test(c)) return 'O WhatsApp deste canal desconectou. Reconecte em Integrações.';
   if (/too large|payload|413|excede|grande/.test(c)) return tipo === 'audio' ? 'O áudio excede o tamanho permitido.' : 'O arquivo excede o tamanho permitido.';
   if (/download|fetch| url|access|not found|404/.test(c)) return tipo === 'audio' ? 'Não foi possível acessar o arquivo de áudio.' : 'Não foi possível acessar o arquivo.';
@@ -118,7 +119,7 @@ Deno.serve(async (req) => {
     }
     if (!user && !serviceMode) return json({ error: 'Não autenticado.' }, 401);
 
-    const { action, conversa_id, text, canal_id, assinatura_nome, retry_mensagem_id, midia_path, midia_tipo, midia_mime, midia_nome, midia_tamanho, vinc_numero, vinc_jid, audio_diag, origem_audio, ator_id, agendamento_id, reply_to_id, reply_to_id_ext, reply_to_from_me, reply_preview, contato_nome, contato_telefone } = await req.json().catch(() => ({}));
+    const { action, conversa_id, text, canal_id, retry_mensagem_id, midia_path, midia_tipo, midia_mime, midia_nome, midia_tamanho, vinc_numero, vinc_jid, audio_diag, origem_audio, ator_id, sem_assinatura, agendamento_id, reply_to_id, reply_to_id_ext, reply_to_from_me, reply_preview, contato_nome, contato_telefone } = await req.json().catch(() => ({}));
     // Resposta a uma mensagem específica (quoted reply). `respostaCols` grava o link local
     // (respondida_a_id); o objeto `quoted` (montado após resolver o destino) vai à Evolution.
     const respostaCols: Record<string, unknown> = (typeof reply_to_id === 'string' && reply_to_id) ? { respondida_a_id: reply_to_id } : {};
@@ -126,6 +127,8 @@ Deno.serve(async (req) => {
     // Autor da mensagem: usuário logado (fluxo manual) OU, no modo service, quem agendou (ator_id).
     // NUNCA usar user.id direto nos INSERTs — no modo service user é null e estouraria APÓS o envio.
     const autorId: string | null = user?.id ?? (typeof ator_id === 'string' ? ator_id : null);
+    // Iris (agendada com sem_assinatura): a mensagem é da IA, não de uma pessoa — sem autor, para nenhuma trava tratá-la como "humano assumiu".
+    const autorMsg: string | null = (serviceMode && sem_assinatura === true) ? null : autorId;
     const temTexto = !!text?.toString().trim();
     // Cartão de contato (vCard): nome + telefone com DDI+DDD. Validação dura aqui — o
     // provider recusaria depois com erro obscuro.
@@ -136,13 +139,49 @@ Deno.serve(async (req) => {
     if (!conversa_id) return json({ error: 'conversa_id é obrigatório.' }, 400);
     if (!action && (!temTexto && !midia_path && !retry_mensagem_id && !temContato)) return json({ error: 'conversa_id e conteúdo (texto ou mídia) são obrigatórios.' }, 400);
     const corr = (globalThis.crypto?.randomUUID?.() ?? String(Date.now())).slice(0, 8);
+    // VELOCIDADE (20/10): medido no ar ~5,5s por envio, tudo em fila. Consultas que não dependem
+    // umas das outras agora saem JUNTAS (Promise.all); a ORDEM das checagens e as respostas de erro
+    // são as mesmas de antes. `marca()` registra o tempo de cada fase numa linha de log.
+    const t0 = Date.now(); const fases: string[] = [];
+    const marca = (n: string) => fases.push(`${n}=${Date.now() - t0}`);
+    // Pós-envio que NÃO muda a resposta (carimbo de último canal na conversa): roda DEPOIS da
+    // gravação da mensagem, como antes, mas a resposta ao atendente não espera por ele.
+    const depoisDaResposta = (p: PromiseLike<unknown>) => {
+      const pr = Promise.resolve(p).then(() => console.log(`[send] corr=${corr} tempos ${fases.join(' ')} fim=${Date.now() - t0}`), (e) => console.error(`[send] corr=${corr} pos-envio falhou:`, (e as Error)?.message));
+      const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+      if (rt?.waitUntil) { rt.waitUntil(pr); return Promise.resolve(); }
+      return pr;
+    };
+    // 09/12 (dono: "mandei e não tá aparecendo no sistema, mas no WhatsApp tá"): a mensagem JÁ SAIU pelo WhatsApp —
+    // a gravação não pode falhar calada. Tenta de novo; se o eco do webhook gravou antes (mesma id_externo), assume a
+    // linha dele (autor/assinatura da equipe) em vez de perder o envio.
+    const SEL_ENVIO = 'id, conteudo, enviada_em, direcao, status';
+    const gravarEnvio = async (row: Record<string, unknown>) => {
+      for (let i = 0; i < 3; i++) {
+        const { data, error } = await admin.from('mensagens').insert(row).select(SEL_ENVIO).single();
+        if (!error) return data;
+        if ((error as { code?: string }).code === '23505' && row.id_externo) {
+          const { data: ex } = await admin.from('mensagens').select(SEL_ENVIO + ', origem, autor_id').eq('id_externo', row.id_externo as string).maybeSingle();
+          if (ex) {
+            const e2 = ex as unknown as { id: string; origem?: string | null; autor_id?: string | null };
+            if (e2.origem !== 'atenvo' || !e2.autor_id) {
+              await admin.from('mensagens').update({ origem: 'atenvo', autor_id: row.autor_id ?? null, ...(row.assinatura_nome ? { assinatura_nome: row.assinatura_nome } : {}), ...(row.texto_original ? { texto_original: row.texto_original } : {}) }).eq('id', e2.id);
+            }
+            return ex;
+          }
+        }
+        console.error(`[send] corr=${corr} GRAVAR FALHOU (tentativa ${i + 1}) id_externo=${row.id_externo}:`, error.message);
+        await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+      }
+      return null;
+    };
 
     // Guard de troca de senha obrigatória (só no fluxo de usuário; o cron não tem usuário).
-    if (user) {
-      const { data: perfil } = await admin.from('usuarios').select('deve_trocar_senha').eq('id', user.id).maybeSingle();
-      if (perfil?.deve_trocar_senha) return json({ error: 'Troque sua senha temporária antes de usar o sistema.', code: 'troca_senha_obrigatoria' }, 403);
-    }
-    const { data: conv } = await admin.from('conversas').select('id, organizacao_id, contato_id, canal_id').eq('id', conversa_id).maybeSingle();
+    const [{ data: perfil }, { data: conv }] = await Promise.all([
+      user ? admin.from('usuarios').select('deve_trocar_senha').eq('id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+      admin.from('conversas').select('id, organizacao_id, contato_id, canal_id').eq('id', conversa_id).maybeSingle(),
+    ]);
+    if (user && perfil?.deve_trocar_senha) return json({ error: 'Troque sua senha temporária antes de usar o sistema.', code: 'troca_senha_obrigatoria' }, 403);
     if (!conv) return json({ error: 'Conversa não encontrada.' }, 404);
 
     // IDEMPOTÊNCIA (modo service/agendamento) — vale p/ TEXTO E MÍDIA: se este agendamento JÁ teve mensagem
@@ -159,10 +198,20 @@ Deno.serve(async (req) => {
 
     // RETRY: reaproveita a MESMA mensagem falhada (sem duplicar). Só vale p/ mensagem de saída desta conversa/org com status 'falhou'.
     let retryMsg: { id: string; conteudo: string | null; texto_original: string | null; assinatura_nome: string | null; tipo: string | null; metadados: Record<string, unknown> | null } | null = null;
+    // CANAL: usa EXATAMENTE o canal escolhido em "Responder por" (canal_id). Sem fallback implícito ao canal da conversa.
+    const canalId = (canal_id as string) || (conv.canal_id as string);
+    const vinculoDe = user ? user.id : (serviceMode && ator_id ? ator_id as string : null);
+    const [{ data: rm }, { data: memVinc }, { data: canal }] = await Promise.all([
+      retry_mensagem_id
+        ? admin.from('mensagens').select('id, conversa_id, organizacao_id, direcao, status, conteudo, texto_original, assinatura_nome, tipo, metadados').eq('id', retry_mensagem_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      vinculoDe
+        ? admin.from('organizacao_usuarios').select('status').eq('organizacao_id', conv.organizacao_id).eq('usuario_id', vinculoDe).maybeSingle()
+        : Promise.resolve({ data: null }),
+      admin.from('canais').select('id, instancia_externa, status_integracao, numero_conectado, provider, envio_restrito, transporte, cloud_phone_number_id, prende_conversa').eq('id', canalId).eq('organizacao_id', conv.organizacao_id).maybeSingle(),
+    ]);
+    marca('base');
     if (retry_mensagem_id) {
-      const { data: rm } = await admin.from('mensagens')
-        .select('id, conversa_id, organizacao_id, direcao, status, conteudo, texto_original, assinatura_nome, tipo, metadados')
-        .eq('id', retry_mensagem_id).maybeSingle();
       if (!rm || rm.conversa_id !== conversa_id || rm.organizacao_id !== conv.organizacao_id || rm.direcao !== 'saida' || rm.status !== 'falhou')
         return json({ error: 'Mensagem para retentativa inválida.' }, 422);
       retryMsg = { id: rm.id as string, conteudo: rm.conteudo as string | null, texto_original: rm.texto_original as string | null, assinatura_nome: rm.assinatura_nome as string | null, tipo: rm.tipo as string | null, metadados: (rm.metadados as Record<string, unknown> | null) ?? null };
@@ -172,17 +221,30 @@ Deno.serve(async (req) => {
     // (quem agendou) é validado contra a org DA CONVERSA — o envio segue mesmo que essa pessoa
     // tenha saído depois (decisão do dono: follow-up agendado não se perde), mas nunca cruza org.
     if (user) {
-      const { data: mem } = await admin.from('organizacao_usuarios').select('status').eq('organizacao_id', conv.organizacao_id).eq('usuario_id', user.id).maybeSingle();
-      if (!mem || mem.status !== 'ativo') return json({ error: 'Sem acesso a esta organização.' }, 403);
+      if (!memVinc || memVinc.status !== 'ativo') return json({ error: 'Sem acesso a esta organização.' }, 403);
     } else if (serviceMode && ator_id) {
-      const { data: memAtor } = await admin.from('organizacao_usuarios').select('status').eq('organizacao_id', conv.organizacao_id).eq('usuario_id', ator_id).maybeSingle();
-      console.log(`[send] service corr=${corr} conv=${conversa_id} ator=${ator_id} ator_vinculo=${memAtor?.status ?? 'nenhum'}`);
+      console.log(`[send] service corr=${corr} conv=${conversa_id} ator=${ator_id} ator_vinculo=${memVinc?.status ?? 'nenhum'}`);
     }
 
-    // CANAL: usa EXATAMENTE o canal escolhido em "Responder por" (canal_id). Sem fallback implícito ao canal da conversa.
-    const canalId = (canal_id as string) || (conv.canal_id as string);
-    const { data: canal } = await admin.from('canais').select('id, instancia_externa, status_integracao, numero_conectado, provider, envio_restrito, transporte, cloud_phone_number_id').eq('id', canalId).eq('organizacao_id', conv.organizacao_id).maybeSingle();
+    // (22/12, dono) enquanto a Allana atende, a equipe não escreve: primeiro interrompe o atendimento dela ("Assumir cliente").
+    // Só para PESSOA mandando pela tela; robô, agendadas e a própria Allana (modo service) seguem. Se a conferência falhar, não trava.
+    if (user && !action) {
+      const { data: atendendo, error: eAt } = await admin.rpc('allana_atendendo', { p_conversa: conversa_id });
+      if (eAt) console.error(`[send] corr=${corr} allana_atendendo:`, eAt.message);
+      if (atendendo === true) return json({ error: 'A Allana está atendendo este cliente. Para escrever, interrompa o atendimento dela (botão "Assumir cliente", no alto da conversa).', code: 'allana_atendendo' }, 409);
+    }
     if (!canal) return json({ error: 'Canal de WhatsApp selecionado não encontrado.' }, 404);
+    // CANAL PRESO (migration canal_preso_conversa): canal que prende marca a conversa nele; só o
+    // ATENDENTE AO VIVO no painel a solta ao responder por outro número. Bot, cron e agendamento
+    // rodam em modo service e NUNCA soltam — senão um nudge automático no oficial roubaria de
+    // volta o atendimento que já está com o chip do Murillo.
+    const patchPreso: Record<string, unknown> = canal.prende_conversa
+      ? { canal_preso_id: canal.id, canal_preso_em: new Date().toISOString() }
+      : (user ? { canal_preso_id: null, canal_preso_em: null } : {});
+    // CANAL QUE ENVIOU: carimbado em metadados de TODA saída (sucesso e falha). A tabela `mensagens`
+    // não tem canal_id e `conversas.canal_id` é o canal de ORIGEM da conversa — usar aquele para medir
+    // saúde de envio atribuía a falha ao chip errado. Aqui sabemos qual chip despachou de fato.
+    const metaCanal = { canal_envio_id: canal.id, ...((serviceMode && sem_assinatura === true) ? { abertura: true, autor: 'iris' } : {}) }; // Iris: a ia-sdr reconhece a abertura no histórico
     // Bloco 3 — DISPATCHER: o canal decide o transporte (Evolution QR x Cloud API oficial).
     // Daqui para baixo o código NÃO sabe qual é: `tx` tem a mesma interface nos dois casos.
     const tx = enviadorDe(canal);
@@ -192,6 +254,28 @@ Deno.serve(async (req) => {
     if (canal.envio_restrito) return json({ error: 'O número deste canal está com restrição no WhatsApp e está indisponível para envio. Selecione outro canal.', code: 'canal_restrito' }, 409);
     const instancia = (canal.instancia_externa ?? '') as string;
     console.log(`[send] corr=${corr} canalSel=${canal_id ?? '-'} canalUsado=${canal.id} inst=${instancia} de=${digits(canal.numero_conectado)?.slice(0, 6) ?? '-'}`);
+
+    // Disparadas JÁ, consumidas mais abaixo no MESMO ponto de antes (só leitura — nada é enviado
+    // nem gravado antes das checagens). onWhatsApp roda junto com o estado da instância.
+    const destinoP = Promise.all([
+      admin.from('contatos').select('telefone').eq('id', conv.contato_id).maybeSingle(),
+      admin.from('contato_identidades').select('valor_normalizado, valor').eq('contato_id', conv.contato_id).eq('tipo', 'whatsapp').maybeSingle(),
+    ]).then(([{ data: ct }, { data: ident }]) => {
+      const tel = digits(ct?.telefone);
+      const idn = digits(ident?.valor_normalizado) ?? digits(ident?.valor);
+      return [...new Set([idn, tel].filter((x): x is string => !!x))]; // identidade primeiro
+    });
+    destinoP.catch(() => {}); // consumida abaixo; evita rejeição "não tratada" se sairmos antes
+    const chkP: Promise<unknown> = (tx.ehCloud || action)
+      ? Promise.resolve(null)
+      : destinoP.then((c) => (c.length ? evolution.whatsappNumbers(instancia, c) : null)).catch(() => ({ falhou: true }));
+    const assinaturaP = autorId
+      ? Promise.all([
+        admin.from('usuarios').select('nome').eq('id', autorId).maybeSingle(),
+        admin.from('organizacoes').select('assinatura_marca').eq('id', conv.organizacao_id).maybeSingle(),
+      ])
+      : Promise.resolve(null);
+    assinaturaP.catch(() => {});
 
     // estado real da instância — SÓ para Evolution. A Cloud API não tem sessão/QR: não há
     // "instância conectada" para consultar, e o próprio envio já devolve o erro da Meta.
@@ -255,6 +339,24 @@ Deno.serve(async (req) => {
       return json({ ok: true, vinculado: true, numero_mascarado: mascarado, rpc });
     }
 
+    // ===== ASSINATURA OBRIGATÓRIA (28/08) — toda mensagem de GENTE sai carimbada. =====
+    // `*Nome – MARCA:*` na 1ª linha (ex.: `*Matheus – Atendimento CAF:*` — formato batido pelo
+    // dono em 28/08, travessão e sem emoji): painel/mobile/scripts (JWT) e agendadas (ator_id de quem
+    // agendou). Bot/IA/disparo/cron NÃO passam por esta function (enviam direto pelo transporte) —
+    // continuam sem carimbo. O nome vem do BANCO (usuarios.nome), NUNCA do payload: front velho em
+    // cache não fura o padrão, e o modo "sem assinatura" deixou de existir. A marca é curta e por
+    // organização (organizacoes.assinatura_marca); sem ela, assina só o nome. vCard e nota de voz
+    // não têm campo de texto — seguem sem carimbo.
+    let assinaturaTexto = '';
+    // `sem_assinatura` só vale no modo service (Iris: a abertura não leva o carimbo do atendente).
+    if (autorId && !(serviceMode && sem_assinatura === true)) {
+      const [{ data: aut }, { data: orgAss }] = (await assinaturaP)!;
+      const nomeAutor = (aut?.nome ?? '').toString().trim();
+      const marca = (orgAss?.assinatura_marca ?? '').toString().trim();
+      if (nomeAutor) assinaturaTexto = `${nomeAutor}${marca ? ` – ${marca}` : ''}`;
+    }
+    const prefixoAssinatura = assinaturaTexto ? `*${assinaturaTexto}:*\n` : '';
+
     // ===== JANELA DE 24H (Bloco 5) — SÓ Cloud API. A Evolution não tem esta regra e não é tocada. =====
     // A Meta só aceita texto/mídia livre dentro de 24h contadas da ÚLTIMA MENSAGEM DO CLIENTE
     // (conversas.ultima_entrada_em, mantida por trigger). Fora disso ela recusa com 131047.
@@ -278,12 +380,15 @@ Deno.serve(async (req) => {
     // A IDENTIDADE WhatsApp (valor_normalizado, derivada do JID real do inbound) tem PRIORIDADE sobre o
     // telefone do CRM (contatos.telefone), que pode estar malformado/divergente. Validamos no onWhatsApp e
     // enviamos para o candidato que EXISTE — nunca para um número exists:false (que o provider recusa/ERROR).
-    const { data: ct } = await admin.from('contatos').select('telefone').eq('id', conv.contato_id).maybeSingle();
-    const { data: ident } = await admin.from('contato_identidades').select('valor_normalizado, valor').eq('contato_id', conv.contato_id).eq('tipo', 'whatsapp').maybeSingle();
-    const tel = digits(ct?.telefone);
-    const idn = digits(ident?.valor_normalizado) ?? digits(ident?.valor);
-    const candidatos = [...new Set([idn, tel].filter((x): x is string => !!x))]; // identidade primeiro
-    if (!candidatos.length) return json({ error: 'Esta conversa foi recebida por uma identidade protegida do WhatsApp e ainda não possui um número confirmado para resposta.', code: 'SEM_NUMERO_CONFIRMADO' }, 422);
+    const candidatos = await destinoP;
+    // 17/12: número escondido pelo WhatsApp (@lid) e sem telefone → responde pelo identificador oculto, como a Iris já fazia.
+    let alvoOculto: string | null = null;
+    if (!candidatos.length && !tx.ehCloud) {
+      const { data: oc } = await admin.from('contato_identidades').select('valor').eq('contato_id', conv.contato_id).like('valor', '%@lid').limit(1).maybeSingle();
+      const v = String(oc?.valor ?? '').replace(/:\d+(?=@)/, '');
+      if (/^\d{6,20}@lid$/.test(v)) alvoOculto = v;
+    }
+    if (!candidatos.length && !alvoOculto) return json({ error: 'Esta conversa foi recebida por uma identidade protegida do WhatsApp e ainda não possui um número confirmado para resposta.', code: 'SEM_NUMERO_CONFIRMADO' }, 422);
 
     // BLOQUEIO DE AUTOENVIO: não enviar do número do canal para ele mesmo.
     const senderNum = digits(canal.numero_conectado);
@@ -293,14 +398,14 @@ Deno.serve(async (req) => {
     }
 
     // Valida no WhatsApp e escolhe o candidato que EXISTE (jid canônico). Se NENHUM existe -> 422 claro.
-    let alvo = candidatos[0];
+    let alvo = alvoOculto ?? candidatos[0];
     // A validação prévia é EXCLUSIVA da Evolution (onWhatsApp). A Cloud API não expõe nada
     // equivalente: o destino é o wa_id que a própria Meta nos entregou no inbound, e um número
     // inválido só é reportado depois, no `statuses` (failed) — que o cloud-webhook já persiste.
-    if (!tx.ehCloud) {
+    if (!tx.ehCloud && !alvoOculto) {
       try {
-        const chk = await evolution.whatsappNumbers(instancia, candidatos);
-        const arr = Array.isArray(chk) ? chk : [];
+        const chk = await chkP;
+        const arr = Array.isArray(chk) ? chk as Array<{ exists?: boolean; jid?: string }> : [];
         const existe = arr.find((h) => h?.exists === true && !!h?.jid);
         if (existe?.jid) {
           alvo = digits(String(existe.jid).split('@')[0]) ?? alvo;
@@ -310,12 +415,13 @@ Deno.serve(async (req) => {
         // resultado inconclusivo -> mantém a identidade (candidatos[0]) como destino (fail-open).
       } catch { /* fail-open: usa a identidade */ }
     }
+    marca('pronto');
     console.log(`[send] corr=${corr} cands=${candidatos.length} alvo=${alvo.slice(0, 6)}`);
 
     // QUOTED (resposta a mensagem específica): monta o contexto que a Evolution usa para citar.
     // Requer o id externo da mensagem citada + se ela é fromMe (saída) + o jid do chat (o alvo).
     const quoted = (typeof reply_to_id_ext === 'string' && reply_to_id_ext)
-      ? { key: { id: reply_to_id_ext, remoteJid: `${alvo}@s.whatsapp.net`, fromMe: !!reply_to_from_me }, message: { conversation: (replyPrev?.texto ?? '').toString().slice(0, 300) } }
+      ? { key: { id: reply_to_id_ext, remoteJid: alvoOculto ?? `${alvo}@s.whatsapp.net`, fromMe: !!reply_to_from_me }, message: { conversation: (replyPrev?.texto ?? '').toString().slice(0, 300) } }
       : undefined;
 
     // ===== CARTÃO DE CONTATO (vCard) — o atendente compartilha um contato na conversa. =====
@@ -328,7 +434,7 @@ Deno.serve(async (req) => {
       const telCt = temContato ? contatoTel : (digits(retryContato!.telefone) ?? '');
       if (!nomeCt || telCt.length < 10) return json({ error: 'Contato inválido para reenvio.' }, 422);
       const conteudoCartao = `📇 ${nomeCt} · +${telCt}`;
-      const metaContato = { contato: { nome: nomeCt, telefone: telCt }, ...(agendamento_id ? { agendamento_id } : {}) };
+      const metaContato = { contato: { nome: nomeCt, telefone: telCt }, ...metaCanal, ...(agendamento_id ? { agendamento_id } : {}) };
       const nowIso = new Date().toISOString();
       let sent: { key?: { id?: string } };
       try {
@@ -339,7 +445,7 @@ Deno.serve(async (req) => {
         if (retryMsg) await admin.from('mensagens').update({ status: 'falhou', erro_envio: emsg.slice(0, 200) }).eq('id', retryMsg.id);
         else await admin.from('mensagens').insert({
           conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo: 'texto',
-          conteudo: conteudoCartao, origem: 'atenvo', autor_id: autorId,
+          conteudo: conteudoCartao, origem: 'atenvo', autor_id: autorMsg,
           status: 'falhou', erro_envio: emsg.slice(0, 200), metadados: metaContato, ...respostaCols,
         });
         return json({ error: emsg.slice(0, 200) || 'O WhatsApp não confirmou o envio do contato. Tente novamente.' }, 502);
@@ -349,7 +455,7 @@ Deno.serve(async (req) => {
         if (retryMsg) await admin.from('mensagens').update({ status: 'falhou', erro_envio: 'sem_id_externo' }).eq('id', retryMsg.id);
         else await admin.from('mensagens').insert({
           conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo: 'texto',
-          conteudo: conteudoCartao, origem: 'atenvo', autor_id: autorId,
+          conteudo: conteudoCartao, origem: 'atenvo', autor_id: autorMsg,
           status: 'falhou', erro_envio: 'sem_id_externo', metadados: metaContato, ...respostaCols,
         });
         console.log(`[send] corr=${corr} CONTATO sem id_externo -> falhou`);
@@ -364,7 +470,7 @@ Deno.serve(async (req) => {
       } else {
         const { data } = await admin.from('mensagens').insert({
           conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo: 'texto',
-          conteudo: conteudoCartao, origem: 'atenvo', autor_id: autorId,
+          conteudo: conteudoCartao, origem: 'atenvo', autor_id: autorMsg,
           id_externo: idExternoCt, status: 'enviada', enviada_em: nowIso, metadados: metaContato, ...respostaCols,
         }).select('id, conteudo, enviada_em, direcao, status').single();
         msgCt = data;
@@ -373,6 +479,7 @@ Deno.serve(async (req) => {
         ultima_interacao_em: nowIso,
         ultimo_canal_id: canal.id, ultimo_numero: canal.numero_conectado ?? null,
         ultimo_provider: canal.provider ?? 'whatsapp', ultima_msg_canal_em: nowIso,
+        ...patchPreso,
       }).eq('id', conversa_id);
       console.log(`[send] corr=${corr} CONTATO ok id=${String(idExternoCt).slice(0, 12)}`);
       return json({ ok: true, mensagem: msgCt });
@@ -389,7 +496,11 @@ Deno.serve(async (req) => {
       const nome = (midia_nome as string) || (meta.nome as string) || (tipo === 'audio' ? 'audio' : tipo === 'video' ? 'video' : tipo === 'documento' ? 'documento' : 'imagem');
       const tamanho = (midia_tamanho as number) ?? (meta.tamanho as number) ?? null;
       // áudio é nota de voz (PTT) — sem legenda. Imagem/documento podem ter legenda.
-      const caption = tipo === 'audio' ? '' : sanitizeWaText((temTexto ? text.toString() : (retryMsg ? (retryMsg.conteudo ?? '') : '')));
+      const capBase = tipo === 'audio' ? '' : sanitizeWaText((temTexto ? text.toString() : (retryMsg ? (retryMsg.conteudo ?? '') : '')));
+      // ASSINATURA na legenda: envio novo carimba (sem legenda => a legenda É o carimbo).
+      // Retry reusa o conteúdo persistido — que já saiu carimbado — sem reassinar.
+      const caption = (tipo === 'audio' || ehMidiaRetry || !prefixoAssinatura) ? capBase
+        : (capBase ? prefixoAssinatura + capBase : `*${assinaturaTexto}:*`);
       const nowIso = new Date().toISOString();
 
       if (!TIPOS_OK.includes(tipo)) return json({ error: 'Tipo de mídia ainda não suportado (apenas imagem, áudio, vídeo e documento).' }, 422);
@@ -458,19 +569,19 @@ Deno.serve(async (req) => {
         const m = (err as Error).message || 'Falha ao enviar a mídia.';
         console.error(`[send] corr=${corr} MIDIA(${tipo}) erro provider/storage:`, m); // técnico cru no log
         // PERSISTE como FALHA (com metadados p/ retry reusar o arquivo) — evita "pendente eterno".
-        const metaFalha = { anexo_path: path, mime, tamanho, nome, ...(agendamento_id ? { agendamento_id } : {}) };
+        const metaFalha = { anexo_path: path, mime, tamanho, nome, ...metaCanal, ...(agendamento_id ? { agendamento_id } : {}) };
         if (retryMsg) await admin.from('mensagens').update({ status: 'falhou', erro_envio: m.slice(0, 200) }).eq('id', retryMsg.id);
-        else await admin.from('mensagens').insert({ conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo, conteudo: caption || null, origem: 'atenvo', autor_id: autorId, status: 'falhou', erro_envio: m.slice(0, 200), metadados: metaFalha });
+        else await admin.from('mensagens').insert({ conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo, conteudo: caption || null, origem: 'atenvo', autor_id: autorMsg, status: 'falhou', erro_envio: m.slice(0, 200), metadados: metaFalha });
         return json({ error: traduzMidiaErro(tipo, m) }, 502);
       }
       const idExterno = sent?.key?.id ?? null;
       // carimba agendamento_id p/ idempotência (modo service) e a prévia do quoted (contexto da resposta).
-      const metadados = { anexo_path: path, mime, tamanho, nome, ...(agendamento_id ? { agendamento_id } : {}), ...(replyPrev ? { quoted: replyPrev } : {}) };
+      const metadados = { anexo_path: path, mime, tamanho, nome, ...metaCanal, ...(agendamento_id ? { agendamento_id } : {}), ...(replyPrev ? { quoted: replyPrev } : {}) };
 
       // CRITÉRIO DE ACEITE: sem key.id, a Evolution não aceitou — marca FALHA (não "enviada").
       if (!idExterno) {
         if (retryMsg) await admin.from('mensagens').update({ status: 'falhou', erro_envio: 'sem_id_externo' }).eq('id', retryMsg.id);
-        else await admin.from('mensagens').insert({ conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo, conteudo: caption || null, origem: 'atenvo', autor_id: autorId, status: 'falhou', erro_envio: 'sem_id_externo', metadados });
+        else await admin.from('mensagens').insert({ conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo, conteudo: caption || null, origem: 'atenvo', autor_id: autorMsg, status: 'falhou', erro_envio: 'sem_id_externo', metadados });
         console.log(`[send] corr=${corr} MIDIA(${tipo}) sem id_externo -> falhou`);
         return json({ error: 'A Evolution não confirmou o envio (sem identificador de mensagem).' }, 502);
       }
@@ -479,17 +590,17 @@ Deno.serve(async (req) => {
         const { data } = await admin.from('mensagens').update({ status: 'enviada', id_externo: idExterno, erro_envio: null, enviada_em: nowIso }).eq('id', retryMsg.id).select('id, conteudo, enviada_em, direcao, status').single();
         msg = data;
       } else {
-        const { data } = await admin.from('mensagens').insert({ conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo, conteudo: caption || null, origem: 'atenvo', autor_id: autorId, id_externo: idExterno, status: 'enviada', enviada_em: nowIso, metadados, ...respostaCols }).select('id, conteudo, enviada_em, direcao, status').single();
-        msg = data;
+        msg = await gravarEnvio({ conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo, conteudo: caption || null, origem: 'atenvo', autor_id: autorMsg, id_externo: idExterno, status: 'enviada', enviada_em: nowIso, metadados, ...respostaCols });
       }
-      await admin.from('conversas').update({ ultima_interacao_em: nowIso, ultimo_canal_id: canal.id, ultimo_numero: canal.numero_conectado ?? null, ultimo_provider: canal.provider ?? 'whatsapp', ultima_msg_canal_em: nowIso }).eq('id', conversa_id);
+      marca('gravado');
+      await depoisDaResposta(admin.from('conversas').update({ ultima_interacao_em: nowIso, ultimo_canal_id: canal.id, ultimo_numero: canal.numero_conectado ?? null, ultimo_provider: canal.provider ?? 'whatsapp', ultima_msg_canal_em: nowIso, ...patchPreso }).eq('id', conversa_id));
       return json({ ok: true, mensagem: msg });
     }
 
-    // ----- #4 ASSINATURA: aplica *Nome:*\n; guarda anti-dupla-assinatura em retentativa. -----
+    // ----- #4 ASSINATURA (obrigatória; resolvida no bloco lá no topo, NUNCA do payload). -----
     // RETRY: usa o corpo já assinado/persistido da mensagem original (não reassina, não duplica).
     const raw = retryMsg ? (retryMsg.texto_original ?? retryMsg.conteudo ?? text.toString()) : text.toString();
-    const assinatura = retryMsg ? (retryMsg.assinatura_nome ?? '').toString().trim() : (assinatura_nome ?? '').toString().trim();
+    const assinatura = retryMsg ? (retryMsg.assinatura_nome ?? '').toString().trim() : assinaturaTexto;
     const prefixo = assinatura ? `*${assinatura}:*\n` : '';
     const jaAssinado = assinatura ? raw.startsWith(`*${assinatura}:*`) : false;
     const corpoBruto = retryMsg ? (retryMsg.conteudo ?? raw) : ((assinatura && !jaAssinado) ? prefixo + raw : raw);
@@ -505,6 +616,7 @@ Deno.serve(async (req) => {
     let sent: { key?: { id?: string } };
     try {
       sent = await tx.sendText(alvo, corpoEnviado, quoted);
+      marca('whatsapp');
     } catch (err) {
       const emsg = (err as Error).message || 'Falha ao enviar pela Evolution.';
       console.error(`[send] corr=${corr} TEXTO erro provider:`, emsg); // técnico cru no log
@@ -516,13 +628,20 @@ Deno.serve(async (req) => {
         await admin.from('mensagens').insert({
           conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo: 'texto',
           conteudo: corpoEnviado, texto_original: rawLimpo, assinatura_nome: assinatura || null, origem: 'atenvo',
-          autor_id: autorId, status: 'falhou', erro_envio: emsg.slice(0, 200),
+          autor_id: autorMsg, status: 'falhou', erro_envio: emsg.slice(0, 200), metadados: metaCanal,
         });
       }
       const m = emsg.toLowerCase();
-      const amigavel = /not |connect|close/.test(m) ? 'O WhatsApp deste canal desconectou. Reconecte em Integrações.'
-        : /bad request|400|invalid|unsupported/.test(m) ? 'Não foi possível enviar este texto. Tente reescrever a mensagem.'
-        : 'O WhatsApp não confirmou o envio. Tente novamente.';
+      // NUNCA culpar o texto. Um 400 da Evolution é quase sempre sessão ou destino, não conteúdo: as
+      // falhas reais (~0,2% dos envios) traziam textos triviais e a 2ª tentativa passava segundos depois.
+      // "Reescreva a mensagem" mandava o atendente mexer no que estava certo. O detalhe cru vai junto
+      // (agora com o response.message da Evolution) para relato e depuração.
+      // Timeout/servidor fora do ar vem PRIMEIRO: num timeout o texto pode ter saído, então não mandar reenviar às cegas.
+      const amigavel = /timeout|não respondeu/.test(m) ? 'O servidor do WhatsApp não respondeu a tempo. Confira se a mensagem chegou antes de reenviar.'
+        : /exists|not in whatsapp|jid|number/.test(m) ? 'O WhatsApp não reconheceu o número deste contato. Confira o DDD e o nono dígito.'
+        : /not connect|disconnect|desconect|close|logout/.test(m) ? 'O WhatsApp deste canal desconectou. Reconecte em Integrações.'
+        : /rate|429|limit/.test(m) ? 'Limite temporário de envio atingido. Tente novamente em alguns minutos.'
+        : `O WhatsApp não aceitou este envio agora — costuma passar na segunda tentativa. Detalhe: ${emsg.slice(0, 120)}`;
       return json({ error: amigavel }, 502);
     }
     const idExterno = sent?.key?.id ?? null;
@@ -537,7 +656,7 @@ Deno.serve(async (req) => {
         await admin.from('mensagens').insert({
           conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo: 'texto',
           conteudo: corpoEnviado, texto_original: rawLimpo, assinatura_nome: assinatura || null, origem: 'atenvo',
-          autor_id: autorId, status: 'falhou', erro_envio: 'sem_id_externo',
+          autor_id: autorMsg, status: 'falhou', erro_envio: 'sem_id_externo', metadados: metaCanal,
         });
       }
       console.log(`[send] corr=${corr} SEM id_externo -> falhou`);
@@ -554,24 +673,25 @@ Deno.serve(async (req) => {
       }).eq('id', retryMsg.id).select('id, conteudo, enviada_em, direcao, status').single();
       msg = data;
     } else {
-      // metadados: idempotência do agendamento (modo service) + prévia do quoted (resposta). Só grava se houver algo.
-      const metaTexto = { ...(agendamento_id ? { agendamento_id } : {}), ...(replyPrev ? { quoted: replyPrev } : {}) };
-      const { data } = await admin.from('mensagens').insert({
+      // metadados: canal que enviou + idempotência do agendamento (modo service) + prévia do quoted.
+      const metaTexto = { ...metaCanal, ...(agendamento_id ? { agendamento_id } : {}), ...(replyPrev ? { quoted: replyPrev } : {}) };
+      msg = await gravarEnvio({
         conversa_id, organizacao_id: conv.organizacao_id, direcao: 'saida', tipo: 'texto',
         conteudo: corpoEnviado, texto_original: rawLimpo, assinatura_nome: assinatura || null, origem: 'atenvo',
-        autor_id: autorId, id_externo: idExterno, status: 'enviada', enviada_em: nowIso,
+        autor_id: autorMsg, id_externo: idExterno, status: 'enviada', enviada_em: nowIso,
         ...(Object.keys(metaTexto).length ? { metadados: metaTexto } : {}),
         ...respostaCols,
-      }).select('id, conteudo, enviada_em, direcao, status').single();
-      msg = data;
+      });
     }
 
+    marca('gravado');
     // #6 após envio aceito: registra último canal/número/provider usado nesta conversa (mantém histórico das mensagens).
-    await admin.from('conversas').update({
+    await depoisDaResposta(admin.from('conversas').update({
       ultima_interacao_em: nowIso,
       ultimo_canal_id: canal.id, ultimo_numero: canal.numero_conectado ?? null,
       ultimo_provider: canal.provider ?? 'whatsapp', ultima_msg_canal_em: nowIso,
-    }).eq('id', conversa_id);
+      ...patchPreso,
+    }).eq('id', conversa_id));
     return json({ ok: true, mensagem: msg });
   } catch (e) {
     return json({ error: (e as Error).message ?? 'Erro inesperado.' }, 500);
