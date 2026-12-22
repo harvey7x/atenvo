@@ -286,6 +286,14 @@ async function resposta(db: SupabaseClient, b: Any): Promise<Any> {
     if (!cfg.ativo) return { ok: false, erro: 'ponte_desligada' };
     if (!ac || (ac.status !== 'ativa' && !(ac.status === 'equipe' && await despedidaDaPassagem(db, convId)))) return { ok: false, erro: 'conversa_fora_da_lana' };
     const m = b?.mensagem ?? {};
+    // (22/12, item dos 52) o motor agora tenta de novo quando o número cai, sempre com o MESMO id (allana-<id>):
+    // se essa mensagem já saiu, responde ok com o id dela e não manda de novo
+    const allanaId = typeof m.id === 'string' && /^allana-[\w-]{8,80}$/.test(m.id) ? m.id : null;
+    if (allanaId) {
+      const { data: ja } = await db.from('mensagens').select('id').eq('conversa_id', convId).eq('direcao', 'saida')
+        .eq('metadados->>allana_id', allanaId).limit(1).maybeSingle();
+      if (ja) return { ok: true, id: (ja as Any).id, nada: 'repetida' };
+    }
     // 20/12: trava única de saída — a mesma fala (texto ou áudio, pela transcrição) não vai duas vezes ao mesmo cliente em 10 min
     // (19/12 16h: rajada do cliente gerou o mesmo áudio 3–5 vezes em 5 conversas). Só para falas longas (>25 letras): "Combinado!" pode repetir.
     const fala = (m.texto ?? '').toString().trim();
@@ -310,7 +318,7 @@ async function resposta(db: SupabaseClient, b: Any): Promise<Any> {
       r = await enviar(db, { conversa_id: convId, midia_path: path, midia_tipo: 'audio', midia_mime: 'audio/ogg', midia_nome: 'lana.ogg', midia_tamanho: bytes.length, origem_audio: 'gravado' });
       if (r.ok && r.id) {
         const { data: row } = await db.from('mensagens').select('metadados').eq('id', r.id).maybeSingle();
-        await db.from('mensagens').update({ origem: 'bot', metadados: { ...(row?.metadados ?? {}), fluxo: 'allana', agente: 'lana', transcricao: (m.texto ?? '').toString() || undefined } }).eq('id', r.id);
+        await db.from('mensagens').update({ origem: 'bot', metadados: { ...(row?.metadados ?? {}), fluxo: 'allana', agente: 'lana', transcricao: (m.texto ?? '').toString() || undefined, ...(allanaId ? { allana_id: allanaId } : {}) } }).eq('id', r.id);
       }
     } else {
       const texto = (m.texto ?? '').toString().trim();
@@ -318,7 +326,7 @@ async function resposta(db: SupabaseClient, b: Any): Promise<Any> {
       r = await enviar(db, { conversa_id: convId, text: texto });
       if (r.ok && r.id) {
         const { data: row } = await db.from('mensagens').select('metadados').eq('id', r.id).maybeSingle();
-        await db.from('mensagens').update({ origem: 'bot', metadados: { ...(row?.metadados ?? {}), fluxo: 'allana', agente: 'lana' } }).eq('id', r.id);
+        await db.from('mensagens').update({ origem: 'bot', metadados: { ...(row?.metadados ?? {}), fluxo: 'allana', agente: 'lana', ...(allanaId ? { allana_id: allanaId } : {}) } }).eq('id', r.id);
       }
     }
     await db.from('allana_conversas').update({ ultima_resposta_em: new Date().toISOString(), ultimo_erro: r.ok ? null : `envio: ${r.erro}`, atualizado_em: new Date().toISOString() }).eq('conversa_id', convId);
@@ -363,6 +371,26 @@ async function resposta(db: SupabaseClient, b: Any): Promise<Any> {
     await nota(db, conv, `🤖 Allana passou este cliente para a equipe${naoEntregue ? ' (a mensagem dela não chegou ao cliente: confira se o WhatsApp deste número está conectado)' : falha ? ' (a IA não conseguiu responder: veja a conversa)' : ''}.${movido ? `\nCard movido para "${movido}".` : ''}${resumo ? `\nResumo: ${resumo}` : ''}${(lig as Any)?.ok ? `\n📞 Ligação na agenda: ${(lig as Any).quando}.` : ''}`);
     await avisarAtendente(db, conv, falha ? 'falha' : 'passou', resumo).catch((e) => console.error('allana-ponte aviso', String(e).slice(0, 200)));
     if (ac) await db.from('allana_conversas').update({ status: 'equipe', atualizado_em: new Date().toISOString() }).eq('conversa_id', convId);
+    return { ok: true };
+  }
+  // (22/12, itens dos 52) número da empresa caído: aviso pequeno no sino para os administradores (no máximo 1 a cada 2 h, quem controla é o motor)
+  if (evento === 'numero_fora') {
+    const texto = String(b?.texto ?? '').trim().slice(0, 400) || 'Mensagens da Allana não estão saindo: o WhatsApp de um número parece desconectado.';
+    const { data: adms } = await db.from('organizacao_usuarios').select('usuario_id').eq('organizacao_id', conv.organizacao_id).eq('papel', 'admin').eq('status', 'ativo');
+    if (adms?.length) await db.from('notificacoes').insert((adms as Any[]).map((a) => ({ organizacao_id: conv.organizacao_id, usuario_id: a.usuario_id, tipo: 'allana_numero_fora',
+      titulo: 'Número do WhatsApp fora do ar', corpo: texto })));
+    await nota(db, conv, `⚠️ ${texto}`);
+    return { ok: true };
+  }
+  // alerta de uma conversa (urgente, visita combinada que não está na agenda, robô de outra empresa): nota na conversa + aviso no ícone do atendente
+  if (evento === 'alerta') {
+    const tipo = String(b?.tipo ?? '');
+    if (!['urgente', 'visita_sem_agenda', 'robo'].includes(tipo)) return { ok: true, ignorado: `alerta_${tipo.slice(0, 30)}` };
+    const texto = String(b?.texto ?? '').trim().slice(0, 600);
+    await nota(db, conv, `${tipo === 'urgente' ? '🚨' : '⚠️'} ${texto || 'A Allana pediu atenção nesta conversa.'}`);
+    const { count } = await db.from('allana_avisos').select('id', { count: 'exact', head: true }).eq('conversa_id', conv.id).eq('tipo', tipo)
+      .gte('criado_em', new Date(Date.now() - 6 * 3600000).toISOString());
+    if (!count) await db.from('allana_avisos').insert({ organizacao_id: conv.organizacao_id, conversa_id: conv.id, tipo, resumo: texto || null });
     return { ok: true };
   }
   if (evento === 'etapa_mudou') {
@@ -539,11 +567,13 @@ async function tick(db: SupabaseClient): Promise<Any> {
   if (dentroLote) await db.rpc('presencial_faltou_insistir', { p_executar: true }).then(({ error }) => error && console.error('allana-ponte faltou-2', error.message));
   // SALDO (16/12): sem saldo a Allana fica muda. Então não tira ninguém do robô gratuito: a fila espera e anda sozinha após a recarga
   const saldo = await saldoAllana(db, cfg);
-  if (saldo !== null && saldo < 1) return { ok: true, nada: 'sem_saldo', saldo, vigia: vigia ? { candidatos: vigia.candidatos } : null };
+  // (22/12) sem saldo, só a confirmação de visita continua: quem marcou não pode ficar sem o lembrete
+  const semSaldo = saldo !== null && saldo < 1;
   let q = db.from('allana_fila').select('id, conversa_id, canal_id, tipo, nota, prioridade, lote').eq('status', 'agendada')
     .lte('agendar_para', new Date().toISOString());
   if (!dentroLote) q = q.in('tipo', h >= 8 && h < 20 ? ['assumir', 'confirmar', 'levar', 'ligar'] : ['assumir', 'confirmar', 'levar']);
-  if (!dentroVigia && !dentroLote) q = q.gte('prioridade', 22);
+  if (semSaldo) q = q.in('tipo', ['confirmar', 'levar']);
+  else if (!dentroVigia && !dentroLote) q = q.gte('prioridade', 22);
   else if (soFaltou) q = q.in('tipo', cfg.faltou_ativo === false ? ['assumir', 'confirmar', 'levar', 'ligar'] : ['faltou', 'pos_presencial', 'assumir', 'confirmar', 'levar', 'ligar']);
   // "faltou" (prioridade 10) passa na frente da retomada em lote
   // olha a fila inteira (não só os 20 primeiros): com muitos de um número na frente, os outros números ficavam parados
