@@ -131,14 +131,14 @@ export function useBaixaLigacao() {
 
 export interface RespostaAllana { texto: string; botoes: { rotulo: string; conversa: string }[]; restam?: number }
 
-export async function perguntarAllana(org: string, mensagem: string): Promise<RespostaAllana> {
+export async function perguntarAllana(org: string, mensagem: string, voz = false): Promise<RespostaAllana> {
   if (!ALLANA_DIA_REAL) {
     await new Promise((r) => setTimeout(r, 700));
     return /ligar|liga/i.test(mensagem)
       ? { texto: 'Você tem **2 ligações** hoje:\n- Antônio Pereira, às 10h (já passou da hora)\n- Maria Aparecida Souza, às 12h', botoes: [{ rotulo: 'Antônio Pereira', conversa: 'c1' }, { rotulo: 'Maria Aparecida Souza', conversa: 'c2' }], restam: 29 }
       : { texto: 'Terezinha Alves está em **Documentos**. Ela já mandou a identidade, a conta de luz e a senha do gov.br.\n\nFalta combinar a ligação com o consultor.', botoes: [{ rotulo: 'Terezinha Alves', conversa: 'c5' }], restam: 28 };
   }
-  const { data, error } = await supabase!.functions.invoke('allana-balao', { body: { org, mensagem, tela: window.location.pathname } });
+  const { data, error } = await supabase!.functions.invoke('allana-balao', { body: { org, mensagem, tela: window.location.pathname, ...(voz ? { voz: true } : {}) } });
   if (error || !data?.texto) throw new Error((data as { erro?: string } | null)?.erro ?? 'falhou');
   return { texto: data.texto, botoes: data.botoes ?? [], restam: data.restam };
 }
@@ -148,7 +148,8 @@ export async function novaConversaAllana(org: string): Promise<void> {
 
 /* ---------- a Allana passou um cliente para você (dono 16/12): uma notificação pequena no ícone, sem voz ---------- */
 
-export interface AvisoAllana { id: string; conversa_id: string; cliente: string; tipo: 'passou' | 'falha'; resumo: string | null; criado_em: string }
+/** 'respondeu' (22/12): o cliente que a pessoa pediu para a Allana vigiar escreveu */
+export interface AvisoAllana { id: string; conversa_id: string; cliente: string; tipo: 'passou' | 'falha' | 'respondeu'; resumo: string | null; criado_em: string }
 let demoAvisos: AvisoAllana[] | null = null;
 const avisosDemo = () => (demoAvisos ??= [
   { id: 'a1', conversa_id: 'c5', cliente: 'Terezinha Alves', tipo: 'passou', criado_em: new Date(Date.now() - 60_000).toISOString(), resumo: 'Terezinha, de Canoas, recebe aposentadoria do INSS e tem empréstimo na Crefisa. Mandou identidade, conta de luz e a senha do gov.br. Pode receber a ligação a qualquer hora.' },

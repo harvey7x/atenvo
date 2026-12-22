@@ -32,8 +32,10 @@ export function AllanaPassagem({ avisos, abrirCliente, abrirLista }: { avisos: A
   return (
     <div className="cp-novo" role="status">
       <button type="button" className="cp-novo-abre" onClick={() => (novos.length === 1 ? abrirCliente(ultimo) : abrirLista())}>
-        <b>{novos.length === 1 ? 'Cliente novo' : `${novos.length} clientes novos`}</b>
-        <small>{novos.length === 1 ? ultimo.cliente : `O último: ${ultimo.cliente}`}</small>
+        {novos.length === 1 && ultimo.tipo === 'respondeu'
+          ? <><b>{ultimo.cliente} respondeu</b><small>{ultimo.resumo || 'Toque para abrir a conversa'}</small></>
+          : <><b>{novos.length === 1 ? 'Cliente novo' : `${novos.length} avisos novos`}</b>
+              <small>{novos.length === 1 ? ultimo.cliente : `O último: ${ultimo.cliente}${ultimo.tipo === 'respondeu' ? ' respondeu' : ''}`}</small></>}
       </button>
       <button type="button" className="cp-novo-x" aria-label="Fechar a notificação" onClick={fechar}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>

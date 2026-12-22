@@ -517,6 +517,11 @@ html:root .v2 :is(.wa-carr-num, .kb-carr-num) { margin-top: 12px !important; }
 .v2 .cp-allana-campo input::placeholder { color: rgba(255, 255, 255, .4); }
 .v2 .cp-allana-campo button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 0; background: var(--cap-acento); color: #0C0C0F; cursor: pointer; }
 .v2 .cp-allana-campo button:disabled { opacity: .35; cursor: default; }
+/* (22/12) microfone da Allana: discreto ao lado do enviar; ouvindo = borda pulsando na cor do sistema */
+.v2 .cp-allana-campo .cp-allana-mic { background: rgba(255, 255, 255, .08); color: #fff; }
+.v2 .cp-allana-campo .cp-allana-mic[data-ouvindo] { background: rgba(var(--cap-acento-rgb, 181, 226, 78), .18); color: var(--cap-acento); box-shadow: 0 0 0 0 rgba(var(--cap-acento-rgb, 181, 226, 78), .55); animation: cpMicPulso 1.4s ease-out infinite; }
+@keyframes cpMicPulso { to { box-shadow: 0 0 0 8px rgba(var(--cap-acento-rgb, 181, 226, 78), 0); } }
+@media (prefers-reduced-motion: reduce) { .v2 .cp-allana-campo .cp-allana-mic[data-ouvindo] { animation: none; } }
 .v2 .cp-allana-previa { margin-top: 10px; width: 100%; padding: 7px 10px; border-radius: 10px; border: 1px dashed rgba(255, 255, 255, .2); background: transparent; color: rgba(255, 255, 255, .6); font: 500 11.5px/1.2 var(--fonte); cursor: pointer; }
 .v2 .cp-allana-previa.fora { width: auto; margin-top: 0; background: #0f1019; }
 @media (max-width: 760px) { .v2 .cp-allana-chat { width: calc(100vw - 28px); } }
