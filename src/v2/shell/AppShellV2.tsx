@@ -73,7 +73,6 @@ import { ModalV2 } from '../components/ModalV2';
 import { BarraCelular, abasDoCelular } from './BarraCelular';
 import { BalaoAllanaCanto } from './BalaoAllanaCanto';
 import { AllanaDoDia } from './AllanaDoDia';
-import { AvisoLigacao } from './AvisoLigacao';
 
 /* ALFA (Reviza de verdade e a demo): barra lateral e topo no desenho da referência "Dashboard
    Sidebar" (dono 12/11) — BarraAlfa.tsx. O Atenvo (fora daqui) segue com a cápsula flutuante. */
@@ -1766,7 +1765,6 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
             no meio da tela (AvisoMarcacao). Os componentes seguem no repositório. A tela da Fila também saiu (a rota
             /fila-iris mostra a Planilha de clientes): as marcações da Fila não aparecem em nenhuma tela agora. */}
         {/* Hora de ligar (dono 16/12): o único aviso que fica na tela, sem voz, até marcar o resultado da ligação */}
-        {!isRevizaMode && temRecurso('agenda') && !acessoCarregando && <AvisoLigacao oculto={bomDia !== null} />}
         {/* Mensagem do Murillo (dono 13/11): no meio da tela de quem recebeu, em qualquer página, até o "Ok, entendi" */}
         <AvisoMensagemEquipe oculto={bomDia !== null} />
         {/* prévia da repaginada (27/10): comparador Antes/Depois, só no demo LOCAL

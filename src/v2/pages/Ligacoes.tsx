@@ -4,7 +4,8 @@
      ligação da vez e traz o resumo da Allana, o que falta de documento e os dois resultados; não atendeu, sugere quando tentar de novo.
    · Calendário: a Agenda de antes. · Controle: por atendente, quem ninguém ligou e a que horas os clientes atendem.
    15 minutos entre uma ligação e outra do mesmo atendente: quem garante é o servidor (migration 20261216220000).
-   Dados e contas: @/data/ligacoes. O aviso nas outras telas: shell/AvisoLigacao. */
+   Dados e contas: @/data/ligacoes. O aviso flutuante nas outras telas
+   (shell/AvisoLigacao) foi REMOVIDO em 30/12 a pedido do dono — a fila vive só nesta tela. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';

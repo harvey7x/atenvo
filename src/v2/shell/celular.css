@@ -12,6 +12,8 @@
      3. esqueleto de página: título, cartões, botões, campos, chips, tabelas
      4. Atendimento: lista de conversas, conversa, ficha do cliente, compositor
      5. as outras telas, uma a uma
+   GOTCHA da cápsula (30/12): no formato cápsula o .p-app marca data-barra="capsula" e a zona vai em
+   data-modo="gaveta" — por isso TODO seletor de casca aceita os dois ([data-barra="gaveta"], [data-modo="gaveta"]).
    GOTCHA de especificidade: as regras do Atendimento precisam de `.wa-pg[data-cel-painel]` para ganhar das regras
    de ≤760px do whatsappPro.css (que carrega depois desta folha).
    ===================================================================== */
@@ -86,17 +88,17 @@
   html[data-barra-alfa] .v2 .cel-aba:focus { outline: none; }
   html[data-barra-alfa] .v2 .cel-aba:focus-visible .cel-ico { outline: 2px solid var(--ba-foco); outline-offset: 2px; }
   /* o conteúdo termina acima da barra de abas */
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .principal { padding-bottom: calc(var(--cel-abas) + env(safe-area-inset-bottom)); }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .principal { padding-bottom: calc(var(--cel-abas) + env(safe-area-inset-bottom)); }
 
   /* o MENU (a gaveta da barra lateral) em tela cheia: linhas de 48px, grupos com título, a conta no pé */
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] { --ba-cheia: 100vw; }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-barra { z-index: 60; border-right: 0; }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-in { padding: calc(10px + env(safe-area-inset-top)) var(--cel-gut) calc(12px + env(safe-area-inset-bottom)); }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-item { min-height: 48px; padding: 0 12px; border-radius: 12px; font-size: var(--cel-tx); }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-ico svg { width: 20px; height: 20px; }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-grupo-rot { min-height: 36px; font-size: 11.5px; letter-spacing: .06em; }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-ws-gat { min-height: 52px; }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .ba-cab-bt { width: 40px; height: 40px; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) { --ba-cheia: 100vw; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .ba-barra { z-index: 60; border-right: 0; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .ba-in { padding: calc(10px + env(safe-area-inset-top)) var(--cel-gut) calc(12px + env(safe-area-inset-bottom)); }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .ba-item { min-height: 48px; padding: 0 12px; border-radius: 12px; font-size: var(--cel-tx); }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .ba-ico svg { width: 20px; height: 20px; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .ba-grupo-rot { min-height: 36px; font-size: 11.5px; letter-spacing: .06em; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .ba-ws-gat { min-height: 52px; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .ba-cab-bt { width: 40px; height: 40px; }
   html[data-barra-alfa] .v2 .ba-barra .ba-kbd { display: none; }
   html[data-barra-alfa] .v2 .ba-barra .ba-busca { display: none; }   /* a busca é do teclado; no celular cada tela tem a sua */
 
@@ -172,9 +174,9 @@
 
   /* ---------------------------------------------------------------- 4. ATENDIMENTO ---- */
   /* a conversa (e a ficha) aberta ocupa a tela inteira: some a barra do topo e as abas */
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"]:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) .principal { padding-bottom: 0; }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"]:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) :is(.cel-barra, .p-topbar) { display: none; }
-  html[data-barra-alfa] .v2 .p-app[data-barra="gaveta"] .pagina.cheia { border-radius: 0; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]):has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) .principal { padding-bottom: 0; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]):has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) :is(.cel-barra, .p-topbar) { display: none; }
+  html[data-barra-alfa] .v2 .p-app:is([data-barra="gaveta"], [data-modo="gaveta"]) .pagina.cheia { border-radius: 0; }
   /* com a conversa aberta, o balão do assistente não fica por cima das mensagens */
   html[data-barra-alfa] .v2.app-v2:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) :is(.ast-balao, .ast-raiz) { display: none; }
 
@@ -330,4 +332,37 @@
     border: 1px solid rgba(var(--tint), .12); background: rgba(var(--tint), .06); color: var(--txt-2);
     font-family: var(--fonte); font-size: 13px; cursor: pointer;
   }
+}
+
+/* --- 6. REVISÃO 30/12 (dono: "remove esses avisos… deixa tudo bem compacto ali para que fique igual no WhatsApp").
+   Os avisos flutuantes (cartão de ligação, cliente novo) saíram do app inteiro; aqui fica a dieta do celular. --- */
+@media (max-width: 760px) {
+  /* o topo do sistema em dieta: ficam busca, câmera (Correções), sino e conta; o resto mora no computador */
+  html[data-barra-alfa] .v2 .p-topbar :is(.meq-topo, .bd-botao, .ib[aria-label="Cores e logo"]) { display: none; }
+  /* conversa estilo WhatsApp: cabeçalho em uma faixa — voltar · foto · nome e chips roláveis · ⓘ · ⋮.
+     As ações (Transferir, Arquivar, Ver na planilha, Dados, IA) moram no menu ⋮, que sempre as tem;
+     ficam à vista só "Assumir" (o primeiro gesto de quem pega o cliente) e a pílula da ETAPA — mover o
+     card e reabrir com motivo só existem nela (o ⋮ e a ficha não movem etapa). O atalho largo
+     "Contrato fechado" sai: um toque sem querer moveria o card para ganho. */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .dir :is(.wa-acao:not(.wa-assumir), .wa-contrato) { display: none; }
+  /* a 3ª linha some quando só tem a região viva do Radar (.wa-rdr-sr, sempre montada) — como whatsapp.css já faz */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo .idw .sb-selos:not(:has(> :not(.wa-rdr-sr))) { display: none; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-ctopo { padding-bottom: 6px; }
+  /* a faixa da Allana (trava do envio) vira uma linha fina, sem perder os botões */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-assumido { padding: 6px 10px; gap: 4px 8px; font-size: 12.5px; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .wa-trava-ia { padding: 8px 10px; }
+  /* conversa e ficha de ponta a ponta: sem a moldura da página em volta */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg:is([data-cel-painel="conversa"], [data-cel-painel="ficha"]) { padding: 0; }
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg:is([data-cel-painel="conversa"], [data-cel-painel="ficha"]) :is(.wa-conv, .wa-ctx) { border-radius: 0; border-left: 0; border-right: 0; }
+  /* os botõezinhos da bolha do cliente (responder · identificar senha/e-mail) dentro da tela:
+     em pé, rente à bolha — a -70px eles saíam pela beirada */
+  /* lado a lado no alto, dentro da tela (42px cabem na margem de 16% da bolha); em coluna transbordava
+     a bolha curta e roubava o toque da mensagem de baixo */
+  html[data-barra-alfa]:not(#rv-wa) .v2 .wa-pg[data-cel-painel] .bolha .ident-btns { right: -46px; top: 4px; }
+  /* o ícone da Allana não cobre a conversa aberta — mas o aviso de saldo (.cp-novo, crítico, só
+     administrador) continua aparecendo mesmo com a conversa aberta */
+  html[data-barra-alfa] .v2:has(.wa-pg[data-cel-painel="conversa"], .wa-pg[data-cel-painel="ficha"]) .cp-allana-canto > :not(.cp-novo) { display: none; }
+  /* na lista, ele sobe para não brigar com a barra de abas; a classe dobrada ganha da regra
+     .cp-allana-canto.cp-allana-preso[data-solto] { bottom: 86px } do css da cápsula (0,4,0) */
+  html[data-barra-alfa] .v2 .cp-allana-canto.cp-allana-canto { bottom: calc(var(--cel-abas) + 14px + env(safe-area-inset-bottom)); }
 }

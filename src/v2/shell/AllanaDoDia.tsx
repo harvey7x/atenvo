@@ -1,6 +1,7 @@
 /* O ÍCONE DA ALLANA NO ATENVO (dono 16/12: "tira esses lembretes que ficam aparecendo… deixar tudo pra Allana, no ícone").
-   Parte 1: o dia da pessoa. Um número no ícone quando chega a hora. A única coisa que aparece sozinha é a
-   notificação muda de cliente novo (AllanaPassagem, pedido do dono 16/12).
+   Parte 1: o dia da pessoa. Um número no ícone quando chega a hora. NADA aparece sozinho (30/12, dono:
+   "remove esses avisos… só deixa poluída a nossa tela") — cliente novo fica no número do ícone e na lista;
+   a única exceção é o aviso de saldo (AllanaSaldoAviso), crítico e só para administradores.
    Parte 2: as perguntas (AllanaPerguntas), só para quem o servidor liberou (`perguntas`). As ações são a parte 3.
    18/12 (dono: "eu quero a Allana da Reviza nessa parte aqui [a barra]… aí tu pode remover o balãozinho dela. Quando a
    gente apertar ali na Allana vai aparecer o balão dela"): o balãozinho do canto saiu. Quem abre é a Allana grande da
@@ -9,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useNavigate } from 'react-router-dom';
 import { BalaoAllana } from '../components/MascoteAllana';
 import { CampoAllana, ConversaAllana, usePerguntasAllana } from './AllanaPerguntas';
-import { AllanaPassagem, AllanaSaldoAviso } from './AllanaPassagem';
+import { AllanaSaldoAviso } from './AllanaPassagem';
 import {
   ehAlerta, haQuanto, lerResumo, ordenarNovos, paraAgora, TITULO_ALERTA, resumoEquipe, ROTULO_ETIQUETA, tomEspera, quandoLigacao, quandoPresencial, useAllanaDia, useAvisosAllana, useAvisoVisto, useAvisoSaldo, useAvisoSaldoVisto, useBaixaLigacao, type AvisoAllana, type Baixa,
 } from '@/data/allanaDia';
@@ -110,7 +111,6 @@ export function AllanaDoDia({ aberto, setAberto, aoContar }: { aberto: boolean; 
   const naLista = { novos: total.novos, ligacoes: total.ligacoes, visitas: total.visitas, esperando: esperando.length }[vendo];
   const trocar = (x: Aba) => { setAba(x); corpo.current?.scrollTo({ top: 0 }); };
   // a aba não muda sozinha enquanto a pessoa dá baixa, e reabre onde ela parou (para ir de cliente em cliente)
-  const mostrar = (x: Aba) => { setAba(data ? x : null); setAberto(true); };
   // abriu pela Allana da barra: a aba de onde parou, se ainda tem algo; senão a mais urgente
   const antesAberto = useRef(aberto);
   useEffect(() => {
@@ -141,7 +141,6 @@ export function AllanaDoDia({ aberto, setAberto, aoContar }: { aberto: boolean; 
   return (
     <div ref={raiz} className="cp-allana-canto cp-allana-preso" data-solto={!pos || undefined} data-aberto={aberto || undefined} style={pos}>
       {!aberto && <AllanaSaldoAviso avisos={saldo} ok={(id) => saldoVisto.mutate(id)} />}
-      {!aberto && <AllanaPassagem avisos={avisos} abrirCliente={abrirNovo} abrirLista={() => { setEquipe(false); mostrar('novos'); }} />}
       {aberto && (
         <section className="cp-allana-pop cp-allana-chat cp-dia" role="dialog" aria-label="O seu dia com a Allana">
           <header>
