@@ -400,4 +400,130 @@
      identificar moram fora da bolha): no celular vira 12px e os balões aproveitam a largura. --- */
   html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-pg .conv2 { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 12px; }
   html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-pg .wa-msgs { padding: 16px 12px 12px; }
+
+  /* --- 6d. PLANILHA DE CLIENTES no celular (dono 30/12: "adapte a planilha para celular").
+     No computador é uma tabela de 1130px com a coluna do cliente presa; em 375px a coluna presa
+     cobria a tela e o resto ficava atrás, e os filtros empilhavam em ~7 linhas. Aqui: cabeçalho
+     enxuto (o topo já diz o nome da tela), busca em cima, chips em 2 linhas que rolam de lado,
+     e cada linha da tabela vira um cartão: cliente + conversa, última mensagem, horário e
+     contato lado a lado, situação e observação por inteiro. Os rótulos saem do thead (escondido)
+     e viram ::before. O reset dos td repete os :not(#pcl-a):not(#pcl-b) do planilha.css, que
+     carrega DEPOIS (chunk da página). --- */
+  html[data-barra-alfa] .v2 .fi > .fi-cab { display: none; }
+  html[data-barra-alfa] .v2 .fi { padding: 10px 0 0; gap: 10px; }
+  html[data-barra-alfa] .v2 .fi .pcl { gap: 10px; }
+  html[data-barra-alfa] .v2 .fi .pcl-topo { padding: 0 var(--cel-gut); gap: 8px 12px; }
+  html[data-barra-alfa] .v2 .fi .pcl-janela { min-height: 0; }
+  html[data-barra-alfa] .v2 .fi .pcl-quem { width: 100%; }
+  html[data-barra-alfa] .v2 .fi .pcl-quem .pcl-sel-caixa { flex: 1 1 auto; width: auto; }
+  html[data-barra-alfa] .v2 .fi .pcl-quem .pcl-sel { height: 40px; }
+  /* o cartão da planilha de ponta a ponta (vence a cápsula e o padding do vidro da seção 3) */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .fi .pcl-cartao.vidro {
+    border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; padding-left: 0; padding-right: 0;
+  }
+  /* filtros: busca em cima, chips em linhas que rolam de lado */
+  html[data-barra-alfa] .v2 .fi .pcl-cartao-cab { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding: 10px var(--cel-gut) 8px; }
+  html[data-barra-alfa] .v2 .fi .pcl-cab-esq { display: contents; }
+  html[data-barra-alfa] .v2 .fi .pcl-busca { order: -1; width: 100%; height: 40px; border-radius: 10px; }
+  html[data-barra-alfa] .v2 .fi .pcl-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  html[data-barra-alfa] .v2 .fi .pcl-chips::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa] .v2 .fi .pcl-chip { flex: none; }
+  /* a tabela vira cartões */
+  html[data-barra-alfa] .v2 .fi .pcl-rolo { overflow-x: hidden; }
+  html[data-barra-alfa] .v2 .fi :is(.pcl-tab, .pcl-tab[data-todas]) { display: block; width: 100%; min-width: 0; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab :is(colgroup, thead) { display: none; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody { display: block; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody tr {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+    padding: 12px var(--cel-gut) 14px; border-bottom: 1px solid var(--pcl-fio);
+    background: linear-gradient(var(--pcl-l), var(--pcl-l)), var(--pcl-fundo);
+  }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody tr[data-situacao="pendente"] { box-shadow: inset 3px 0 0 var(--pcl-pend-pt); }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody tr[data-situacao="falta_assinar"] { box-shadow: inset 3px 0 0 var(--pcl-ass-pt); }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody tr[data-situacao="fechado"] { box-shadow: inset 3px 0 0 var(--pcl-fec-pt); }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody tr[data-situacao="nao_deu"] { box-shadow: inset 3px 0 0 var(--pcl-nao-pt); }
+  html[data-barra-alfa] .v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) tbody td {
+    display: block; position: static; height: auto; min-width: 0; padding: 0;
+    border-bottom: 0; background: none; box-shadow: none; text-align: left;
+  }
+  /* a ordem do cartão: cliente + conversa · última mensagem · horário | contato · situação · observação */
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td.pcl-c-cli { order: 0; flex: 1 1 calc(100% - 56px); min-width: 0; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td.pcl-c-abrir { order: 1; flex: none; margin-left: auto; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) tbody td.pcl-num { order: 2; flex: 1 1 100%; display: flex; align-items: baseline; gap: 6px; font-size: 12px; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td:not([class]) { order: 3; flex: 1 1 calc(50% - 5px); min-width: 0; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td.pcl-c-sit { order: 4; flex: 1 1 100%; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td.pcl-c-obs { order: 5; flex: 1 1 100%; }
+  /* os rótulos que eram o thead */
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td.pcl-num::before { content: "Última mensagem"; font-size: 10.5px; color: var(--txt-3); }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td:not([class])::before { display: block; margin-bottom: 3px; font-size: 10.5px; color: var(--txt-3); }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td:not([class]):has(.pcl-hora, .pcl-hora-edit, .pcl-lig)::before { content: "Horário"; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td:not([class]):has(.pcl-sel):not(:has(.pcl-hora, .pcl-hora-edit, .pcl-lig))::before { content: "Contato"; }
+  /* a ligação marcada: pílula e quem liga na mesma linha */
+  html[data-barra-alfa] .v2 .fi .pcl-lig { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td:not([class]):has(.pcl-elip)::before { content: "Atendente"; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody td:not([class]):has(.pcl-elip) { flex: 1 1 100%; }
+  /* o acender do "Ver na planilha" ilumina o cartão inteiro, não cada pedaço */
+  html[data-barra-alfa] .v2 .fi .pcl-tab:not(#pcl-a):not(#pcl-b) tbody tr[data-destaque] td { animation: none; }
+  html[data-barra-alfa] .v2 .fi .pcl-tab tbody tr[data-destaque] { animation: pcl-acende 2.4s ease-out; }
+  html[data-barra-alfa] .v2 .fi .pcl-msg-hora { display: inline; }
+  html[data-barra-alfa] .v2 .fi .pcl-esperando { margin: 0; }
+  /* nome inteiro; a linha pequena (fone · parte · fase) rola de lado em vez de cortar */
+  html[data-barra-alfa] .v2 .fi .pcl-sub-linha { overflow-x: auto; scrollbar-width: none; margin-top: 3px; padding-bottom: 1px; }
+  html[data-barra-alfa] .v2 .fi .pcl-sub-linha::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa] .v2 .fi .pcl-senha.pcl-fase { flex: none; overflow: visible; }
+  html[data-barra-alfa] .v2 .fi .pcl-sub-linha .pcl-sub { flex: none; max-width: 60vw; }
+  /* campos no dedo e sem o zoom do iPhone (16px) */
+  html[data-barra-alfa] .v2 .fi :is(.pcl-sel, .pcl-in) { height: 40px; font-size: 16px; }
+  html[data-barra-alfa] .v2 .fi .pcl-obs { font-size: 16px; min-height: 40px; max-height: 76px; text-align: left; }
+  html[data-barra-alfa] .v2 .fi .pcl-hora-bt { height: 40px; max-width: 100%; }
+  html[data-barra-alfa] .v2 .fi .pcl-hora-edit { left: 0; right: 0; width: auto; top: 50%; transform: translateY(-50%); }
+  html[data-barra-alfa] .v2 .fi .pcl-abrir { width: 40px; height: 40px; }
+  html[data-barra-alfa] .v2 .fi .pcl-mais { padding: 12px var(--cel-gut) 16px; }
+
+  /* --- 6e. LIGAÇÕES no celular (dono 30/12: "e as ligações também"). Cabeçalho enxuto (o topo já
+     diz o nome), segmento Dia·Calendário·Controle numa linha com o Nova ligação, cartões quase de
+     ponta a ponta, hora e atraso na linha do nome, botões no dedo; no Calendário o mês mostra cada
+     evento como uma barrinha de cor (tocar no dia abre o Dia); no Controle a tabela rola de lado
+     com a primeira coluna presa. --- */
+  html[data-barra-alfa] .v2 .lig .pr-cab > div:not(.acoes) { display: none; }
+  html[data-barra-alfa] .v2 .lig .pr-cab { margin-bottom: 10px; }
+  html[data-barra-alfa] .v2 .lig .pr-cab .acoes { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; padding-bottom: 2px; }
+  html[data-barra-alfa] .v2 .lig .pr-cab .acoes > * { flex: none; }
+  html[data-barra-alfa] .v2 .lig .pr-cab .acoes .segm { flex: 1 1 auto; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .pagina:has(> .lig) { padding-inline: 8px; }
+  /* cartão do dia */
+  html[data-barra-alfa] .v2 .lig-dia-cab { padding: 10px 14px; min-height: 0; }
+  html[data-barra-alfa] .v2 .lig-nav { flex-wrap: wrap; row-gap: 4px; }
+  html[data-barra-alfa] .v2 .lig-nav h3 { font-size: 14.5px; }
+  html[data-barra-alfa] .v2 .lig-resumo ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; width: 100%; }
+  /* a ficha "ligue agora": hora e atraso ao lado do nome, não soltos à direita */
+  html[data-barra-alfa] .v2 .lig-ficha-cab { flex-wrap: wrap; gap: 6px 12px; padding: 14px var(--cel-gut) 12px; }
+  html[data-barra-alfa] .v2 .lig-ficha-h { flex: 1 1 100%; display: flex; align-items: baseline; gap: 8px; text-align: left; }
+  html[data-barra-alfa] .v2 .lig-ficha-h b { font-size: 22px; }
+  html[data-barra-alfa] .v2 .lig-ficha-h small { max-width: none; }
+  html[data-barra-alfa] .v2 .lig-res { min-height: 48px; }
+  html[data-barra-alfa] .v2 .lig-pe .p-btn.btn-mini { min-height: 40px; }
+  html[data-barra-alfa] .v2 .lig-lin { min-height: 56px; }
+  html[data-barra-alfa] .v2 :is(.lig-ficha-cab, .lig-res-par, .lig-sobre, .lig-horarios, .lig-dados, .lig-pe) { padding-inline: var(--cel-gut); }
+  /* calendário: controles em duas linhas; no mês cada evento vira uma barrinha de cor */
+  html[data-barra-alfa] .v2 .lig .agd-ctrl { width: 100%; gap: 8px; }
+  html[data-barra-alfa] .v2 .lig .agd-ctrl .segm { flex: 1 1 100%; order: -1; }
+  html[data-barra-alfa] .v2 .lig .agd-minhas { margin-left: auto; min-height: 36px; }
+  html[data-barra-alfa] .v2 .lig .agd-mes-dia { min-height: 52px; padding: 4px; gap: 2px; }
+  html[data-barra-alfa] .v2 .lig .agd-mes-dia .agd-ev { height: 7px; min-height: 7px; padding: 0; border-radius: 4px; border-left-width: 0; background: var(--txt-3); box-shadow: none; }
+  html[data-barra-alfa] .v2 .lig .agd-mes-dia .agd-ev :is(.h, .t, .c) { display: none; }
+  html[data-barra-alfa] .v2 .lig .agd-mes-dia .agd-ev.t-ligacao { background: var(--cor-ok-txt, var(--verde)); }
+  html[data-barra-alfa] .v2 .lig .agd-mes-dia .agd-ev.t-reuniao { background: var(--accent); }
+  html[data-barra-alfa] .v2 .lig .agd-mes-dia .mais { font-size: 10px; padding: 0; }
+  html[data-barra-alfa] .v2 .lig .agd-mes-dia .n { min-width: 26px; height: 26px; line-height: 26px; }
+  /* controle: a tabela rola de lado com a 1ª coluna presa; a coluna de barrinhas sai (repetia os números) */
+  html[data-barra-alfa] .v2 .lig-tab { min-width: 560px; }
+  html[data-barra-alfa] .v2 .lig-tab :is(th, td).ini { position: sticky; left: 0; z-index: 1; background: var(--cap-cartao, var(--bg-2)); box-shadow: 1px 0 0 var(--pr-fio); }
+  html[data-barra-alfa] .v2 .lig-tab .lig-tab-b { display: none; }
+  html[data-barra-alfa] .v2 .lig-horas { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; gap: 6px; }
+  html[data-barra-alfa] .v2 .lig-horas li { flex: 1 0 34px; }
+  html[data-barra-alfa] .v2 .lig-horas small { font-size: 10px; }
+  html[data-barra-alfa] .v2 .lig-pend li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding-block: 8px; min-height: 0; }
+  html[data-barra-alfa] .v2 .lig-pend li > .num { grid-column: 1; font-size: 12px; }
+  html[data-barra-alfa] .v2 .lig-pend li > .lig-lnk { grid-column: 2; grid-row: 1 / 3; align-self: center; }
 }
