@@ -211,7 +211,7 @@ export function AgendarMensagemModalV2({ aberto, modo, canais, temTelefone, demo
               <div className="agc-bloco-cab">
                 <strong>Mensagem {idx + 1}</strong>
                 {builder ? (
-                  <select className="inp" style={{ width: 'auto', height: 28, fontSize: 11.5 }} value={b.tipo} disabled={busy} onChange={(e) => trocarTipo(idx, e.target.value)}>
+                  <select className="inp agc-tipo-sel" style={{ width: 'auto', height: 28 }} value={b.tipo} disabled={busy} onChange={(e) => trocarTipo(idx, e.target.value)}>
                     {Object.entries(TIPO_LABEL).map(([id, lbl]) => <option key={id} value={id}>{lbl}</option>)}
                   </select>
                 ) : <span style={{ fontSize: 11.5, color: 'var(--txt-2)' }}>{TIPO_LABEL[b.tipo] ?? b.tipo}</span>}

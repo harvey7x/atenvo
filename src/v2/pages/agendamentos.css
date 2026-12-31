@@ -147,3 +147,6 @@
 .v2 .agc-chat .vazio-pv { font-size: 11.5px; color: var(--txt-3); align-self: flex-end; }
 .v2 .agc-pv-canal { font-size: 10.5px; color: var(--txt-3); margin-top: 10px; text-align: right; }
 .v2 .agc-doc { display: flex; align-items: center; gap: 7px; font-size: 11.5px; }
+
+/* o select do tipo de bloco (a fonte saiu do inline para o celular poder dar 16px) */
+.v2 .agc-tipo-sel { font-size: 11.5px; }

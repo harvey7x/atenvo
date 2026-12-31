@@ -39,8 +39,7 @@
     --lmb-base: calc(var(--cel-abas) + 78px + env(safe-area-inset-bottom));
     --rcd-base: calc(var(--cel-abas) + 14px + env(safe-area-inset-bottom));
   }
-  /* campos com 16px: o iPhone não dá zoom ao focar */
-  html[data-barra-alfa] .v2 :is(input, select, textarea) { font-size: 16px; }
+  /* campos com 16px: ver a seção 6g (a versão forte, que vence as regras de página) */
   /* o comparador Antes/Depois (só no demo local) cobria a barra de abas */
   html[data-barra-alfa] .v2 .rp-comparador { display: none; }
 
@@ -425,7 +424,7 @@
   html[data-barra-alfa] .v2 .fi .pcl-cartao-cab { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding: 10px var(--cel-gut) 8px; }
   html[data-barra-alfa] .v2 .fi .pcl-cab-esq { display: contents; }
   html[data-barra-alfa] .v2 .fi .pcl-busca { order: -1; width: 100%; height: 40px; border-radius: 10px; }
-  html[data-barra-alfa] .v2 .fi .pcl-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  html[data-barra-alfa] .v2 .fi .pcl-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; min-width: 0; width: 100%; max-width: 100%; }
   html[data-barra-alfa] .v2 .fi .pcl-chips::-webkit-scrollbar { display: none; }
   html[data-barra-alfa] .v2 .fi .pcl-chip { flex: none; }
   /* a tabela vira cartões */
@@ -564,4 +563,71 @@
   }
   /* o véu escurece o app inteiro, abas de baixo incluídas, logo abaixo da gaveta */
   html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-veu { z-index: 69; }
+
+  /* --- 6g. CAMPOS E SEGMENTOS no app todo (varredura 31/12: 40 campos davam zoom no iPhone).
+     A regra geral de 16px (acima, seção 0) perdia para regras de página mais fortes; esta vence
+     toda regra sem :not(#id), e as duas com ID levam os 4 :not(#cel…). O segmento (Segmentado.tsx)
+     rola de lado no app inteiro em vez de estourar. --- */
+  html[data-barra-alfa] .v2 :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea):not(#cel-a):not(#cel-b):not(#cel-c):not(#cel-d) { font-size: 16px; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .kb-pro .kb-busca input { font-size: 16px; min-height: 40px; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 td select.inp { font-size: 16px; height: 40px; min-height: 40px; }
+  /* numéricos estreitos onde 16px cortava os dígitos */
+  html[data-barra-alfa] .v2 .sim-step .inp { width: 64px; }
+  html[data-barra-alfa] .v2 .sim-ma input.inp { width: 84px; }
+  /* segmento rolando de lado no app todo (resolve /config/venda 530px e /config/lembrete 434px) */
+  html[data-barra-alfa] .v2 .segm { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  html[data-barra-alfa] .v2 .segm::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa] .v2 .sim-modo .segm { height: auto; }
+  /* /config/atendimento: a linha de status quebra em vez de vazar; campos no dedo */
+  html[data-barra-alfa] .v2 .atd-linha { flex-wrap: wrap; row-gap: 6px; }
+  html[data-barra-alfa] .v2 :is(input.atd-nome, input.atd-desc) { min-width: 0; flex: 1 1 140px; height: 36px; }
+  html[data-barra-alfa] .v2 input.atd-desc { flex: 1 1 100%; order: 5; }
+
+  /* --- 6h. PAINÉIS E FILTROS (varredura 31/12, grupo B) --- */
+  /* Dashboard: as abas (até ~820px) rolam de lado, como o período */
+  html[data-barra-alfa] .v2 .d5-abas { max-width: 100%; }
+  html[data-barra-alfa] .v2 .d5-abas .segm { -webkit-overflow-scrolling: touch; }
+  html[data-barra-alfa] .v2 .d5-abas .segm > button { flex: none; padding-left: 12px; padding-right: 12px; }
+  html[data-barra-alfa] .v2 .d5-calor { -webkit-overflow-scrolling: touch; }
+  /* Kanban: acaba o rolo dentro de rolo — o grupo dos canais estica e só a fileira rola */
+  html[data-barra-alfa]:not(#rv-kb) .v2 .kb-barra .kb-filtro-origem { max-width: none; overflow-x: visible; flex: none; }
+  /* Painel da Allana: período em pílula rola; a sobrelinha quebra em 2 linhas em vez de cortar */
+  html[data-barra-alfa] .v2 .al-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  html[data-barra-alfa] .v2 .al-seg::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa] .v2 .al-seg button { flex: none; }
+  html[data-barra-alfa] .v2 .al-sobrelinha { max-width: 100%; height: auto; min-height: 28px; padding-top: 4px; padding-bottom: 4px; white-space: normal; line-height: 1.35; border-radius: 14px; }
+  /* Scripts: a busca ocupa a linha inteira */
+  html[data-barra-alfa] .v2 .ars-filtros .busca-scripts { width: 100%; }
+  html[data-barra-alfa] .v2 .ars-filtros .inp { min-height: 40px; }
+
+  /* --- 6i. CONTATOS: a tabela rola de lado SEM perder quem é a linha (seleção + nome presos) --- */
+  html[data-barra-alfa] .v2 .pagina :has(> table.mo-tab) { scrollbar-width: none; }
+  html[data-barra-alfa] .v2 .pagina :has(> table.mo-tab)::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa] .v2 .mo-tab th[aria-label="Seleção"],
+  html[data-barra-alfa] .v2 .mo-tab td:first-child:has(> .cbx) {
+    position: sticky; left: 0; z-index: 2;
+    box-sizing: border-box; width: 36px; min-width: 36px; padding-left: 12px; padding-right: 10px;
+    background: var(--cap-cartao, var(--bg-2));
+  }
+  html[data-barra-alfa] .v2 .mo-tab th[aria-label="Seleção"] + th.ini,
+  html[data-barra-alfa] .v2 .mo-tab td:first-child:has(> .cbx) + td.ini {
+    position: sticky; left: 36px; z-index: 2;
+    background: var(--cap-cartao, var(--bg-2)); box-shadow: 1px 0 0 var(--linha);
+  }
+  /* linha selecionada: as células presas acompanham o realce */
+  html[data-barra-alfa] .v2 .mo-tab tr.sel :is(td:first-child:has(> .cbx), td:first-child:has(> .cbx) + td.ini) {
+    background: linear-gradient(rgba(var(--tint), .05), rgba(var(--tint), .05)), var(--cap-cartao, var(--bg-2));
+  }
+  /* os campos de filtro dos Contatos */
+  html[data-barra-alfa] .v2 .cnt-filtros :is(input.inp, select.inp) { font-size: 16px; }
+
+  /* --- 6j. PAINEL DA EQUIPE: carrossel fica (é o padrão de celular), mas no dedo --- */
+  html[data-barra-alfa] .v2 .sv-seta { display: none; }
+  html[data-barra-alfa] .v2 .sv-trilho > .sv-posto { width: min(calc(var(--sv-tel) + 36px), calc(100vw - 2 * var(--cel-gut) - 4px)); }
+  html[data-barra-alfa] .v2 .sv-posto-tel { max-width: 100%; overflow: hidden; justify-content: center; }
+
+  /* --- 6k. TABELAS DA ALLANA (pessoas · disparo · saldo · previsão): um padrão só --- */
+  html[data-barra-alfa] .v2 .al-tab-rolar { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  html[data-barra-alfa] .v2 .al-tab-rolar::-webkit-scrollbar { display: none; }
+  html[data-barra-alfa] .v2 .al-tab-rolar .al-tl { gap: 8px; padding: 0 12px; }
 }
