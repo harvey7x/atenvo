@@ -45,11 +45,11 @@
   html[data-barra-alfa] .v2 .rp-comparador { display: none; }
 
   /* ---------------------------------------------------------------- 1. CASCA ---- */
-  /* barra do topo: título da página à esquerda (sem o botão de abrir a barra — o Menu mora nas abas), sino e conta à direita */
+  /* barra do topo: título da página à esquerda, sino e conta à direita. O ☰ fica (30/12: a aba
+     Menu saiu da barra de baixo, então ele é o único caminho para a gaveta fora da cápsula) */
   html[data-barra-alfa][data-repaginada][data-repaginada] .v2.app-v2 .p-topbar {
     height: var(--cel-topo); padding: env(safe-area-inset-top) var(--cel-gut) 0; gap: 8px; box-sizing: content-box;
   }
-  html[data-barra-alfa] .v2 .p-topbar .ba-alternar { display: none; }
   html[data-barra-alfa] .v2 .ba-topo { gap: 0; }
   html[data-barra-alfa] .v2 .ba-trilha { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
   html[data-barra-alfa] .v2 .ba-trilha-pag { font-weight: 650; }
@@ -365,4 +365,31 @@
   /* na lista, ele sobe para não brigar com a barra de abas; a classe dobrada ganha da regra
      .cp-allana-canto.cp-allana-preso[data-solto] { bottom: 86px } do css da cápsula (0,4,0) */
   html[data-barra-alfa] .v2 .cp-allana-canto.cp-allana-canto { bottom: calc(var(--cel-abas) + 14px + env(safe-area-inset-bottom)); }
+
+  /* --- 6b. A CÁPSULA NO CELULAR (dono 30/12: "o WhatsApp tá num cantinho… tem um negócio em branco…
+     quero ele todo preenchido, tudo alinhado"). A pele da cápsula (reviza-telas-allana.css) solta os
+     painéis do Atendimento como cartões de 310px com raio de 24 e 12px de vão — bonito no computador,
+     mas no celular deixava a lista num cantinho com sobra branca à direita. Aqui cada painel toma a
+     tela inteira, colado nas bordas, como no WhatsApp. Peso: os seletores dela têm 3 :not(#…); estes
+     têm 4, então ganham sempre, em qualquer ordem de carga. --- */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .pagina.cheia:has(.wa-pg) { padding: 0; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-pg { gap: 0; padding: 0; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-pg > :is(.wa-fila, .wa-conv, .wa-ctx) {
+    width: 100%; max-width: none; flex: 1 1 100%;
+    border: 0; border-radius: 0; box-shadow: none;
+  }
+  /* o miolo da ficha também (a cápsula fixa .wa-ctx-inner em 300px) */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-ctx-inner { width: 100%; }
+  /* a lista de ponta a ponta: topo alinhado, busca de 44, conversas em linhas cheias com fio fino */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-ftopo { padding: 10px var(--cel-gut) 8px; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-ftopo input {
+    height: var(--cel-toque); border-radius: 12px; background: rgba(var(--tint), .06); border: 0;
+  }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-lista { padding: 0; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-lista .conv2 {
+    margin: 0; border-radius: 0; padding: 12px var(--cel-gut);
+    border-bottom: 1px solid color-mix(in srgb, var(--linha) 55%, transparent);
+  }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-lista .conv2.ativa { box-shadow: none; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .wa-lista .wa-lista-mais { border: 0; }
 }

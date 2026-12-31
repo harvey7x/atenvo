@@ -1293,12 +1293,13 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
     .map((g) => ({ rotulo: g.rotulo, itens: filtrarItensNav(g.itens).map(itemDaBarra) }))
     .filter((g) => g.itens.length > 0);
   const rodapeBarra: ItemBarra[] = modulo.grupos.filter((g) => g.fixo).flatMap((g) => filtrarItensNav(g.itens)).map(itemDaBarra);
-  // CELULAR (03/12): as 4 abas de baixo = as telas mais usadas do ambiente que a pessoa vê (o resto fica no Menu)
+  // CELULAR (30/12, dono): SÓ as 3 telas que a equipe usa — WhatsApp, Planilha de clientes e
+  // Ligações; sem Kanban, Contatos, Tarefas nem aba de Menu (a gaveta abre no ☰ do topo)
   const abasCelular = abasDoCelular(
     [...gruposBarra.flatMap((g) => g.itens), ...rodapeBarra],
-    modulo.id === 'cobrancas' ? ['cobrancas/painel', 'cobrancas/planilha', 'cobrancas/conversas', 'cobrancas/novos']
-      : modulo.id === 'configuracoes' ? ['config/conta', 'config/whatsapp', 'config/usuarios', 'config/iris']
-      : ['whatsapp', 'kanban', 'contatos', 'tarefas', 'agenda', 'fila-iris', 'scripts'],
+    modulo.id === 'cobrancas' ? ['cobrancas/conversas', 'cobrancas/planilha', 'cobrancas/painel']
+      : modulo.id === 'configuracoes' ? ['config/conta', 'config/whatsapp', 'config/usuarios']
+      : ['whatsapp', 'fila-iris', 'agenda'],
   );
   // ⌘, (Ctrl+, no Windows) abre Configurações — só onde o item está no pé (Atendimento), nunca digitando
   // num campo nem com a busca aberta
@@ -1734,9 +1735,9 @@ export default function AppShellV2({ naoEncontrada = false }: { naoEncontrada?: 
             isRevizaMode ? <BalaoAllanaCanto alta={allanaAlta} admin={admin} /> : <AllanaDoDia aberto={allanaAberto} setAberto={setAllanaAberto} aoContar={setAllanaN} />
           )}
         </main>
-        {/* CELULAR (03/12): a barra de abas embaixo — as telas mais usadas do ambiente e o Menu (abre a gaveta) */}
+        {/* CELULAR (30/12): a barra de abas embaixo — só WhatsApp, Planilha de clientes e Ligações (a gaveta abre no ☰ do topo) */}
         {ALFA && zonaBarra === 'gaveta' && !acessoCarregando && (
-          <BarraCelular itens={abasCelular} menuAberto={sobreposta} aoMenu={alternarBarra} />
+          <BarraCelular itens={abasCelular} />
         )}
 
         {/* portais soltos: intro do dia + aviso de deploy (dono 28/08) + paleta ⌘K */}
