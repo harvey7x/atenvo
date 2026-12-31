@@ -526,4 +526,42 @@
   html[data-barra-alfa] .v2 .lig-pend li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding-block: 8px; min-height: 0; }
   html[data-barra-alfa] .v2 .lig-pend li > .num { grid-column: 1; font-size: 12px; }
   html[data-barra-alfa] .v2 .lig-pend li > .lig-lnk { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+
+  /* --- 6f. A GAVETA DA CÁPSULA no celular (dono 31/12: "a barra lateral melhor para quem está
+     no celular"). Antes abria como a cápsula do computador espremida: pílula de 268px solta a
+     12px das bordas, cantos redondos sob o relógio, véu fraco ABAIXO da barra de abas (que
+     continuava tocável) e atalho ⌘K no rodapé. Aqui ela vira uma gaveta de celular de verdade:
+     de cima a baixo, reta à esquerda e raio só à direita, por cima de tudo, larguras fluidas,
+     itens de 48px no dedo, Buscar e Tema de volta no pé (o computador os tira em telas baixas
+     porque lá existem no topo; no celular a gaveta É o menu) e a troca de área abrindo dentro
+     dela. Os 4 :not(#cel…) seguem o padrão da seção 6b; o único !important rebate o 226px
+     !important do .cap-sub (barra-capsula.css). --- */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] {
+    top: 0; bottom: 0; left: 0; z-index: 70;
+    width: min(84vw, 330px);
+    border-radius: 0 20px 20px 0;
+    box-shadow: 24px 0 64px rgba(0, 0, 0, .38);
+    transition: transform .32s ease;
+  }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] .cap-clip {
+    padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  }
+  /* larguras fluidas no lugar dos 248px fixos do computador */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] :is(.cap-logo, .cap-amb, .cap-sep, .cap-i, .cap-eu, .cap-pasta-filhos) { width: 100%; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] .cap-i.cap-sub { width: 100% !important; }
+  /* alvos do dedo (vencem também os 38px do @media max-height:700 do computador) */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] .cap-i { height: 48px; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] :is(.cap-luz, .cap-realce) { height: 48px; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] .cap-i.cap-sub { height: 46px; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] .cap-eu-ac { width: 40px; height: 40px; }
+  /* sem atalho de teclado no celular; Buscar e Tema voltam ao rodapé */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] .cap-kbd { display: none; }
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] :is(.cap-pe-busca, .cap-pe-tema) { display: flex; }
+  /* a troca de área abre DENTRO da gaveta (antes caía fora da tela, à direita) */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-barra[data-modo="gaveta"] .cap-pop {
+    left: 10px; right: 10px; width: auto; top: calc(env(safe-area-inset-top) + 124px);
+    max-height: 60vh; max-height: 60dvh; overflow-y: auto;
+  }
+  /* o véu escurece o app inteiro, abas de baixo incluídas, logo abaixo da gaveta */
+  html[data-barra-alfa]:not(#cel1):not(#cel2):not(#cel3):not(#cel4) .v2 .cap-veu { z-index: 69; }
 }
