@@ -614,6 +614,18 @@
     position: sticky; left: 36px; z-index: 2;
     background: var(--cap-cartao, var(--bg-2)); box-shadow: 1px 0 0 var(--linha);
   }
+  /* ============ 7. toque de aplicativo (secao7-toque) ============
+     Sem flash cinza ao tocar, sem selecionar texto de botão sem querer, sem o
+     duplo toque dar zoom em controle e sem o puxar-para-baixo recarregar a
+     página no meio de uma lista. Texto de conteúdo continua selecionável. */
+  html[data-barra-alfa] .v2 { -webkit-tap-highlight-color: transparent; }
+  html[data-barra-alfa] .v2 :is(button, [role="button"], [role="tab"], a, label, summary, .segm, .chip, .cap-i, .cel-aba, th) { touch-action: manipulation; }
+  /* sem "a" nem "label" aqui: link de mensagem e número de telefone continuam selecionáveis */
+  html[data-barra-alfa] .v2 :is(button, [role="button"], [role="tab"], summary, .segm, .chip, .cap-i, .cel-aba, th) {
+    -webkit-user-select: none; user-select: none;
+  }
+  html[data-barra-alfa], html[data-barra-alfa] body { overscroll-behavior-y: contain; }
+
   /* linha selecionada: as células presas acompanham o realce */
   html[data-barra-alfa] .v2 .mo-tab tr.sel :is(td:first-child:has(> .cbx), td:first-child:has(> .cbx) + td.ini) {
     background: linear-gradient(rgba(var(--tint), .05), rgba(var(--tint), .05)), var(--cap-cartao, var(--bg-2));

@@ -22,8 +22,12 @@ export function lerTema(escopo?: string, padrao: Tema = 'dark'): Tema {
 
 export function aplicarTema(tema: Tema): void {
   const raiz = document.documentElement;
-  if (raiz.getAttribute('data-tema') === tema) return;
-  semTransicao(() => raiz.setAttribute('data-tema', tema));
+  if (raiz.getAttribute('data-tema') !== tema) {
+    semTransicao(() => raiz.setAttribute('data-tema', tema));
+  }
+  // a barra do navegador (e a moldura do app instalado) acompanha o fundo do tema
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', tema === 'light' ? '#FBFBFD' : '#050506');
 }
 
 export function salvarTema(tema: Tema, escopo?: string): void {
