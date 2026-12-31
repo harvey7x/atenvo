@@ -626,6 +626,22 @@
   }
   html[data-barra-alfa], html[data-barra-alfa] body { overscroll-behavior-y: contain; }
 
+  /* ============ 8. acabamento fino (secao8-fino) ============ */
+  /* os botões de mouse da bolha (Responder/Encaminhar/Reagir/copiar senha) ficavam
+     invisíveis mas TOCÁVEIS ao lado de cada mensagem: toque fantasma no celular.
+     O selo .reacoes (reações já feitas) continua aparecendo. */
+  html[data-barra-alfa] .v2 .bolha :is(.resp-btn, .reagir, .ident-btns) { display: none; }
+  /* tabelas da Allana: o fundo da linha ia só até a janela — rolando, o título
+     ("Custo", "Situação") flutuava fora da linha. A largura vai no CONTAINER comum
+     (.al-tab), nunca linha a linha, senão cada linha alarga diferente e desalinha. */
+  html[data-barra-alfa] .v2 .al-tab-rolar .al-tab { width: max-content; min-width: 100%; }
+  /* placar do dashboard: colunas enxutas para "CONVERSÃO" não encostar na borda */
+  html[data-barra-alfa] .v2 .p2-tr { grid-template-columns: 24px minmax(0, 1.3fr) minmax(72px, 1fr) minmax(60px, 1fr) 62px; gap: 8px; }
+  html[data-barra-alfa] .v2 .p2-tr.cab { font-size: 9.5px; letter-spacing: .03em; }
+  /* eixo dos gráficos da Allana: dias menores e, com muitas barras, um rótulo sim outro não */
+  html[data-barra-alfa] .v2 .al-bc-x { font-size: 9px; }
+  html[data-barra-alfa] .v2 .al-bc-x:has(> span:nth-child(20)) > span:nth-child(2n) { visibility: hidden; }
+
   /* linha selecionada: as células presas acompanham o realce */
   html[data-barra-alfa] .v2 .mo-tab tr.sel :is(td:first-child:has(> .cbx), td:first-child:has(> .cbx) + td.ini) {
     background: linear-gradient(rgba(var(--tint), .05), rgba(var(--tint), .05)), var(--cap-cartao, var(--bg-2));
